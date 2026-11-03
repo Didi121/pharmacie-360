@@ -10,6 +10,7 @@ const etat = {
   jeton: localStorage.getItem("pharmacie_jeton") || null,
   nom: localStorage.getItem("pharmacie_nom") || "",
   role: localStorage.getItem("pharmacie_role") || "",
+  peut_encaisser: localStorage.getItem("pharmacie_encaisser") !== "0",
   monnaie: { code: "XOF", symbole: "FCFA", divisions: 1 },
   panier: [], // [{ medicament_id, nom, prix_vente_min, stock, quantite }]
 };
@@ -91,10 +92,17 @@ const VUES_PAR_ROLE = {
 let vueActive = "tableau";
 
 function appliquerNavigation() {
-  const vues = VUES_PAR_ROLE[etat.role] || VUES_PAR_ROLE.vendeur;
-  for (const bouton of document.querySelectorAll(".barre-navigation button[data-vue]")) {
+  const vues = (VUES_PAR_ROLE[etat.role] || VUES_PAR_ROLE.vendeur).slice();
+  // Encaissement : le pharmacien peut toujours ; les autres seulement si autorisés.
+  if (etat.role !== "pharmacien" && !etat.peut_encaisser) {
+    const index = vues.indexOf("caisse");
+    if (index !== -1) vues.splice(index, 1);
+  }
+  for (const bouton of document.querySelectorAll(".barre-navigation button[data-vue], #barre-admin button[data-vue]")) {
     bouton.classList.toggle("cache", !vues.includes(bouton.dataset.vue));
   }
+  // La barre ADMIN n'existe que pour le pharmacien.
+  $("barre-admin").classList.toggle("cache", etat.role !== "pharmacien");
   $("gestion-comptes").classList.toggle("cache", etat.role !== "pharmacien");
   // Le caissier arrive directement sur la caisse, quel que soit le poste.
   changerVue(etat.role === "caissier" ? "caisse" : "tableau");
@@ -105,7 +113,7 @@ function changerVue(nom) {
   for (const element of document.querySelectorAll(".vue-interne")) {
     element.classList.toggle("cache", element.id !== "vue-" + nom);
   }
-  for (const bouton of document.querySelectorAll(".barre-navigation button[data-vue]")) {
+  for (const bouton of document.querySelectorAll(".barre-navigation button[data-vue], #barre-admin button[data-vue]")) {
     bouton.classList.toggle("actif", bouton.dataset.vue === nom);
   }
   rafraichirVueActive();
@@ -157,9 +165,11 @@ async function seConnecter(evenement) {
     etat.jeton = donnees.jeton;
     etat.nom = donnees.nom_utilisateur;
     etat.role = donnees.role;
+    etat.peut_encaisser = donnees.peut_encaisser !== false;
     localStorage.setItem("pharmacie_jeton", donnees.jeton);
     localStorage.setItem("pharmacie_nom", donnees.nom_utilisateur);
     localStorage.setItem("pharmacie_role", donnees.role);
+    localStorage.setItem("pharmacie_encaisser", etat.peut_encaisser ? "1" : "0");
     $("vue-connexion").classList.add("cache");
     $("vue-app").classList.remove("cache");
     $("champ-mot-de-passe").value = "";
@@ -628,10 +638,27 @@ async function chargerComptes() {
     const comptes = await api("/auth/comptes");
     $("liste-comptes").innerHTML = comptes.map((c) => (
       "<li><div class='infos'><div class='nom'>" + echapper(c.nom_utilisateur) + "</div>" +
-      "<div class='detail'>" + c.role + " · créé le " + c.cree_le.slice(0, 10) + "</div></div>" +
+      "<div class='detail'>" + c.role +
+      " · encaissement : " + (c.peut_encaisser ? "✅" : "🚫") +
+      " · créé le " + c.cree_le.slice(0, 10) + "</div></div>" +
+      "<button data-basculer-encaissement='" + c.id + "' title='Autoriser/interdire l'encaissement'>" +
+      (c.peut_encaisser ? "🚫" : "✅") + "</button>" +
       "<input class='saisie-mdp' type='password' placeholder='Nouveau mdp' data-mdp-compte='" + c.id + "'>" +
       "<button data-reinit-mdp='" + c.id + "' title='Réinitialiser le mot de passe'>🔑</button></li>"
     )).join("");
+  } catch (erreur) {
+    afficherToast(erreur.message, true);
+  }
+}
+
+async function basculerEncaissement(identifiant, autoriser) {
+  try {
+    await api("/auth/comptes/" + identifiant + "/encaissement", {
+      method: "POST",
+      body: JSON.stringify({ autorise: autoriser }),
+    });
+    afficherToast(autoriser ? "Encaissement autorisé ✓" : "Encaissement interdit ✓");
+    chargerComptes();
   } catch (erreur) {
     afficherToast(erreur.message, true);
   }
@@ -646,6 +673,7 @@ async function creerCompte(evenement) {
         nom_utilisateur: $("c-nom").value.trim(),
         mot_de_passe: $("c-mdp").value,
         role: $("c-role").value,
+        peut_encaisser: $("c-encaisser").checked,
       }),
     });
     afficherToast("Compte créé ✓");
@@ -841,7 +869,7 @@ $("bouton-encaisser").addEventListener("click", encaisser);
 $("paiement-mode").addEventListener("change", majAffichagePaiement);
 $("formulaire-chat").addEventListener("submit", envoyerQuestion);
 
-for (const bouton of document.querySelectorAll(".barre-navigation button[data-vue]")) {
+for (const bouton of document.querySelectorAll(".barre-navigation button[data-vue], #barre-admin button[data-vue]")) {
   bouton.addEventListener("click", () => changerVue(bouton.dataset.vue));
 }
 
@@ -858,6 +886,10 @@ document.addEventListener("click", (evenement) => {
   if (cible.dataset.detailVente) chargerDetailVente(cible.dataset.detailVente);
   if (cible.dataset.annulerVente) annulerVente(cible.dataset.annulerVente, cible);
   if (cible.dataset.reinitMdp) reinitialiserMotDePasse(cible.dataset.reinitMdp);
+  if (cible.dataset.basculerEncaissement) {
+    // le bouton affiche l'état ACTUEL : cliquer = inverser
+    basculerEncaissement(cible.dataset.basculerEncaissement, cible.textContent.trim() === "✅");
+  }
   if (cible.dataset.plus) modifierQuantite(cible.dataset.plus, +1);
   if (cible.dataset.moins) modifierQuantite(cible.dataset.moins, -1);
 });

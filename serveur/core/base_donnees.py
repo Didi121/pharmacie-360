@@ -38,13 +38,24 @@ def connexion(chemin: Path | None = None) -> sqlite3.Connection:
 
 
 def initialiser_base(chemin: Path | None = None) -> None:
-    """Crée les tables si elles n'existent pas encore (sans rien écraser)."""
+    """Crée les tables si elles n'existent pas encore (sans rien écraser),
+    puis applique les migrations légères (colonnes ajoutées au fil des versions)."""
     conn = connexion(chemin)
     try:
         conn.executescript(_chemin_schema().read_text(encoding="utf-8"))
+        _migrations(conn)
         conn.commit()
     finally:
         conn.close()
+
+
+def _migrations(conn: sqlite3.Connection) -> None:
+    """Migrations légères : ajoute les colonnes manquantes aux bases existantes."""
+    colonnes = {ligne["name"] for ligne in conn.execute("PRAGMA table_info(utilisateurs)")}
+    if "peut_encaisser" not in colonnes:
+        conn.execute(
+            "ALTER TABLE utilisateurs ADD COLUMN peut_encaisser INTEGER NOT NULL DEFAULT 1"
+        )
 
 
 @contextmanager

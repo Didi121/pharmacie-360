@@ -15,12 +15,18 @@ class ReponseConnexion(BaseModel):
     jeton: str
     nom_utilisateur: str
     role: str
+    peut_encaisser: bool = True
 
 
 class DemandeCompte(BaseModel):
     nom_utilisateur: str = Field(min_length=1, max_length=64)
     mot_de_passe: str = Field(min_length=8, max_length=128)
     role: str = Field(pattern="^(pharmacien|vendeur|caissier)$")
+    peut_encaisser: bool = True
+
+
+class DemandeAutorisationEncaissement(BaseModel):
+    autorise: bool
 
 
 class DemandeMotDePasse(BaseModel):

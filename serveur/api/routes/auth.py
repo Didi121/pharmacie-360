@@ -39,6 +39,7 @@ def connexion(
         ) from exc
     securite.reinitialiser_echecs_connexion(cle)
     jeton = securite.creer_jeton(utilisateur["id"], utilisateur["role"])
+    droits = securite.droits_utilisateur(conn, utilisateur["id"]) or {"peut_encaisser": True}
     securite.journaliser(
         conn, utilisateur["id"], "connexion",
         f"Connexion de {utilisateur['nom_utilisateur']}",
@@ -47,6 +48,7 @@ def connexion(
         jeton=jeton,
         nom_utilisateur=utilisateur["nom_utilisateur"],
         role=utilisateur["role"],
+        peut_encaisser=droits["peut_encaisser"],
     )
 
 
@@ -68,7 +70,8 @@ def creer_compte(
     """Crée un compte utilisateur (réservé aux pharmaciens)."""
     try:
         identifiant = securite.creer_utilisateur(
-            conn, demande.nom_utilisateur, demande.mot_de_passe, demande.role
+            conn, demande.nom_utilisateur, demande.mot_de_passe, demande.role,
+            peut_encaisser=demande.peut_encaisser,
         )
     except securite.NomUtilisateurDejaPris as exc:
         raise HTTPException(
@@ -86,7 +89,27 @@ def creer_compte(
         "id": identifiant,
         "nom_utilisateur": demande.nom_utilisateur.strip().lower(),
         "role": demande.role,
+        "peut_encaisser": demande.peut_encaisser,
     }
+
+
+@routeur.post("/comptes/{utilisateur_id}/encaissement")
+def basculer_encaissement(
+    utilisateur_id: int,
+    demande: schemas.DemandeAutorisationEncaissement,
+    pharmacien_courant: dict = Depends(dependances.pharmacien),
+    conn: sqlite3.Connection = Depends(dependances.obtenir_connexion),
+):
+    """Autorise ou interdit l'encaissement à un compte (réservé aux pharmaciens)."""
+    try:
+        return securite.basculer_encaissement(
+            conn, utilisateur_id, demande.autorise,
+            par_utilisateur_id=pharmacien_courant["id"],
+        )
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)
+        ) from exc
 
 
 @routeur.post("/mot_de_passe")

@@ -30,19 +30,22 @@
   <!-- ===== Application ===== -->
   <section id="vue-app" class="vue cache">
     <nav class="barre-navigation">
-      <button data-vue="tableau" class="actif" title="Tableau de bord">📊</button>
-      <button data-vue="stock" title="Stock">📦</button>
-      <button data-vue="entrees" title="Entrées en stock">📥</button>
-      <button data-vue="inventaire" title="Inventaire">📋</button>
-      <button data-vue="produits" title="Produits">📝</button>
-      <button data-vue="fournisseurs" title="Fournisseurs">🚚</button>
-      <button data-vue="ventes" title="Ventes et factures">🧾</button>
-      <button data-vue="comptes" title="Comptes">👥</button>
-      <button data-vue="journal" title="Journal d'audit">🕵️</button>
-      <button data-vue="caisse" title="Caisse">🛒 <span id="badge-panier">0</span></button>
-      <button data-vue="chat" title="Assistant IA">🤖</button>
-      <button id="bouton-deconnexion" title="Déconnexion">🚪</button>
+      <button data-vue="tableau" class="actif" title="Tableau de bord"><span class="emoji">📊</span><span>bord</span></button>
+      <button data-vue="stock" title="Stock"><span class="emoji">📦</span><span>stock</span></button>
+      <button data-vue="entrees" title="Entrées en stock"><span class="emoji">📥</span><span>entrées</span></button>
+      <button data-vue="inventaire" title="Inventaire"><span class="emoji">📋</span><span>inventaire</span></button>
+      <button data-vue="produits" title="Produits"><span class="emoji">📝</span><span>produits</span></button>
+      <button data-vue="caisse" title="Caisse"><span class="emoji">🛒</span><span>caisse <span id="badge-panier">0</span></span></button>
+      <button data-vue="chat" title="Assistant IA"><span class="emoji">🤖</span><span>assistant</span></button>
+      <button id="bouton-deconnexion" title="Déconnexion"><span class="emoji">🚪</span><span>sortie</span></button>
     </nav>
+    <div id="barre-admin" class="cache">
+      <span class="mention">ADMIN →</span>
+      <button data-vue="fournisseurs">🚚 Fournisseurs</button>
+      <button data-vue="ventes">🧾 Ventes / factures</button>
+      <button data-vue="comptes">👥 Comptes</button>
+      <button data-vue="journal">🕵️ Audit</button>
+    </div>
     <main>
 
       <div id="vue-tableau" class="vue-interne">
@@ -134,6 +137,7 @@
               <option value="caissier">caissier</option>
               <option value="pharmacien">pharmacien</option>
             </select>
+            <label class="case-a-cocher"><input type="checkbox" id="c-encaisser" checked> droit d'encaisser</label>
             <button type="submit" class="principal">➕ Créer le compte</button>
           </form>
           <h3>Comptes existants</h3>

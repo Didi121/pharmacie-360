@@ -31,9 +31,10 @@ def utilisateur_courant(
     identifiants: HTTPAuthorizationCredentials | None = Depends(securite_http),
     conn: sqlite3.Connection = Depends(obtenir_connexion),
 ) -> dict:
-    """Le contenu du jeton ({id, role}) si la connexion est valide, sinon 401.
+    """Les droits courants ({id, role, peut_encaisser}) si la session est valide, sinon 401.
 
-    La session est révoquée si le compte n'existe plus (compte supprimé).
+    La session est révoquée si le compte n'existe plus (compte supprimé), et les
+    droits sont relus en base à CHAQUE requête (un changement est immédiat).
     """
     if identifiants is None:
         raise HTTPException(
@@ -45,12 +46,13 @@ def utilisateur_courant(
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED, detail=str(exc)
         ) from exc
-    if not securite.compte_existe(conn, contenu["id"]):
+    droits = securite.droits_utilisateur(conn, contenu["id"])
+    if droits is None:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Session révoquée : le compte n'existe plus.",
         )
-    return contenu
+    return {"id": contenu["id"], **droits}
 
 
 def exiger_role(role_requis: str):

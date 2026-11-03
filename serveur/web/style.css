@@ -105,18 +105,37 @@ button:active { transform: scale(.98); }
 .barre-navigation button {
   flex: 1 0 12%;
   border: none;
-  font-size: 1rem;
-  padding: .6rem 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: .1rem;
+  padding: .5rem 0;
+  font-size: .6rem;
+  text-transform: uppercase;
+  letter-spacing: .03em;
 }
+.barre-navigation button .emoji { font-size: 1.05rem; }
 .barre-navigation button.actif { background: var(--bord); color: var(--fond); }
 #badge-panier {
   background: var(--bord);
   color: var(--fond);
-  font-size: .7rem;
+  font-size: .6rem;
   padding: .1rem .4rem;
-  position: relative;
-  top: -.5rem;
 }
+
+/* ---- Barre ADMIN (en haut, réservée au pharmacien) ---- */
+#barre-admin {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .4rem;
+  align-items: center;
+  border-bottom: 1px solid var(--bord);
+  padding-bottom: .6rem;
+  margin-bottom: 1rem;
+}
+#barre-admin .mention { margin-right: .3rem; }
+#barre-admin button { padding: .45rem .7rem; font-size: .8rem; }
+#barre-admin button.actif { background: var(--bord); color: var(--fond); }
 
 /* ---- Listes ---- */
 .liste { list-style: none; margin-top: 1rem; }

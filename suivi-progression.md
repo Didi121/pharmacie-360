@@ -148,3 +148,4 @@
 ### E12 — Vérifications de l'ensemble
 - [x] **E12.1** Tests bonus écrits et verts (pytest complet)
 - [x] **E12.2** Vérification navigateur réel (verifier_web étendu) + terminal
+- [x] **E13** Encaissement **sélectif par compte** : l'admin autorise/interdit la caisse à chaque vendeur (interrupteur dans 👥 Comptes, caisse masquée si interdit) + **barre ADMIN libellée** (Fournisseurs · Ventes/factures · Comptes · Audit) — *vérif : 3 tests bonus + web 9/9*

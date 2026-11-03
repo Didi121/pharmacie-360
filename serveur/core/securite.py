@@ -80,6 +80,8 @@ def creer_utilisateur(
     nom_utilisateur: str,
     mot_de_passe: str,
     role: str,
+    *,
+    peut_encaisser: bool = True,
 ) -> int:
     """Crée un compte et renvoie son identifiant."""
     nom = valider_nom_utilisateur(nom_utilisateur)
@@ -89,8 +91,9 @@ def creer_utilisateur(
     try:
         with transaction(conn):
             curseur = conn.execute(
-                "INSERT INTO utilisateurs (nom_utilisateur, mot_de_passe_hash, role) VALUES (?, ?, ?)",
-                (nom, hache, role),
+                "INSERT INTO utilisateurs (nom_utilisateur, mot_de_passe_hash, role, peut_encaisser)"
+                " VALUES (?, ?, ?, ?)",
+                (nom, hache, role, 1 if peut_encaisser else 0),
             )
         return curseur.lastrowid
     except sqlite3.IntegrityError as exc:
@@ -185,12 +188,54 @@ def compte_existe(conn: sqlite3.Connection, utilisateur_id: int) -> bool:
     return ligne is not None
 
 
+def droits_utilisateur(conn: sqlite3.Connection, utilisateur_id: int) -> dict | None:
+    """Les droits courants du compte (rôle + droit d'encaisser), ou None si supprimé."""
+    ligne = conn.execute(
+        "SELECT role, peut_encaisser FROM utilisateurs WHERE id = ?", (utilisateur_id,)
+    ).fetchone()
+    if ligne is None:
+        return None
+    return {"role": ligne["role"], "peut_encaisser": bool(ligne["peut_encaisser"])}
+
+
 def lister_utilisateurs(conn: sqlite3.Connection) -> list[dict]:
     """Les comptes SANS le hachage des mots de passe (jamais exposé)."""
     lignes = conn.execute(
-        "SELECT id, nom_utilisateur, role, cree_le FROM utilisateurs ORDER BY nom_utilisateur"
+        "SELECT id, nom_utilisateur, role, peut_encaisser, cree_le"
+        " FROM utilisateurs ORDER BY nom_utilisateur"
     ).fetchall()
-    return [dict(ligne) for ligne in lignes]
+    return [{**dict(ligne), "peut_encaisser": bool(ligne["peut_encaisser"])} for ligne in lignes]
+
+
+def basculer_encaissement(
+    conn: sqlite3.Connection,
+    utilisateur_id: int,
+    autorise: bool,
+    *,
+    par_utilisateur_id: int | None = None,
+) -> dict:
+    """Autorise ou interdit l'encaissement à un compte (réservé aux pharmaciens)."""
+    ligne = conn.execute(
+        "SELECT * FROM utilisateurs WHERE id = ?", (utilisateur_id,)
+    ).fetchone()
+    if ligne is None:
+        raise ValueError(f"Aucun compte avec l'identifiant {utilisateur_id}.")
+    valeur = 1 if autorise else 0
+    with transaction(conn):
+        conn.execute(
+            "UPDATE utilisateurs SET peut_encaisser = ? WHERE id = ?",
+            (valeur, utilisateur_id),
+        )
+        journaliser_sans_commit(
+            conn, par_utilisateur_id,
+            "autorisation_encaissement" if autorise else "interdiction_encaissement",
+            f"Encaissement {'autorisé' if autorise else 'interdit'} pour « {ligne['nom_utilisateur']} »",
+        )
+    ligne = conn.execute(
+        "SELECT id, nom_utilisateur, role, peut_encaisser FROM utilisateurs WHERE id = ?",
+        (utilisateur_id,),
+    ).fetchone()
+    return {**dict(ligne), "peut_encaisser": bool(ligne["peut_encaisser"])}
 
 
 def changer_mot_de_passe(

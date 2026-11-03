@@ -10,6 +10,7 @@ CREATE TABLE IF NOT EXISTS utilisateurs (
     nom_utilisateur   TEXT NOT NULL UNIQUE,
     mot_de_passe_hash TEXT NOT NULL,                 -- jamais le mot de passe en clair
     role              TEXT NOT NULL CHECK (role IN ('pharmacien', 'vendeur', 'caissier')),
+    peut_encaisser    INTEGER NOT NULL DEFAULT 1 CHECK (peut_encaisser IN (0, 1)),
     cree_le           TEXT NOT NULL DEFAULT (datetime('now'))
 );
 

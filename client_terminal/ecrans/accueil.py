@@ -24,7 +24,9 @@ class EcranAccueil(Screen):
                 f"Connecté : {self.nom_utilisateur} ({self.role})", id="sous-titre"
             )
             yield Button("📦 Stock", variant="primary", id="stock")
-            yield Button("🛒 Caisse — nouvelle vente", variant="success", id="vente")
+            if self.role == "pharmacien" or self.app.api.peut_encaisser:
+                # La caisse est réservée aux comptes autorisés à encaisser.
+                yield Button("🛒 Caisse — nouvelle vente", variant="success", id="vente")
             if self.role != "caissier":
                 # Le profil caissier est dédié à l'encaissement : menu minimal.
                 yield Button("🔔 Alertes de stock", variant="warning", id="alertes")

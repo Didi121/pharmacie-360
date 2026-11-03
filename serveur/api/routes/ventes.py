@@ -19,7 +19,12 @@ def enregistrer(
     utilisateur: dict = Depends(dependances.utilisateur_courant),
     conn: sqlite3.Connection = Depends(dependances.obtenir_connexion),
 ):
-    """Enregistre une vente (tout utilisateur connecté), avec facture normalisée."""
+    """Enregistre une vente (connecté + droit d'encaisser), avec facture normalisée."""
+    if utilisateur["role"] != "pharmacien" and not utilisateur.get("peut_encaisser"):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Encaissement non autorisé pour ce compte (voir l'administrateur).",
+        )
     lignes = [ligne.model_dump() for ligne in demande.lignes]
     try:
         return ventes.enregistrer_vente(

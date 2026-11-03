@@ -96,6 +96,43 @@ def test_caissier_limite_aux_taches_de_caisse(client):
         "ajustements": [{"medicament_id": 1, "stock_reel": 0}]}).status_code == 403
 
 
+def test_encaissement_selectif_par_compte(client):
+    """L'admin peut autoriser/interdire l'encaissement à un vendeur précis."""
+    _creer("ph", "pharmacien")
+    _creer("ven", "vendeur")
+    jeton_ph = _jeton(client, "ph")
+    jeton_ven = _jeton(client, "ven")
+    identifiant = _ajouter_med(client, jeton_ph)
+    # par défaut : le vendeur peut encaisser
+    assert client.post("/api/ventes", headers=_entetes(jeton_ven), json={
+        "lignes": [{"medicament_id": identifiant, "quantite": 1}]}).status_code == 201
+    # l'admin lui interdit l'encaissement
+    comptes = client.get("/api/auth/comptes", headers=_entetes(jeton_ph)).json()
+    vendeur_id = next(c["id"] for c in comptes if c["nom_utilisateur"] == "ven")
+    r = client.post(f"/api/auth/comptes/{vendeur_id}/encaissement",
+                    headers=_entetes(jeton_ph), json={"autorise": False})
+    assert r.status_code == 200
+    assert r.json()["peut_encaisser"] is False
+    # le vendeur ne peut plus encaisser (403)
+    assert client.post("/api/ventes", headers=_entetes(jeton_ven), json={
+        "lignes": [{"medicament_id": identifiant, "quantite": 1}]}).status_code == 403
+    # il peut toujours lire le stock
+    assert client.get("/api/medicaments", headers=_entetes(jeton_ven)).status_code == 200
+    # l'admin ré-autorise → la vente repasse
+    client.post(f"/api/auth/comptes/{vendeur_id}/encaissement",
+                headers=_entetes(jeton_ph), json={"autorise": True})
+    assert client.post("/api/ventes", headers=_entetes(jeton_ven), json={
+        "lignes": [{"medicament_id": identifiant, "quantite": 1}]}).status_code == 201
+
+
+def test_bascule_encaissement_reservee_pharmacien(client):
+    _creer("ph", "pharmacien")
+    _creer("ven", "vendeur")
+    jeton_ven = _jeton(client, "ven")
+    assert client.post("/api/auth/comptes/1/encaissement", headers=_entetes(jeton_ven),
+                       json={"autorise": False}).status_code == 403
+
+
 def test_creation_compte_caissier_par_pharmacien(client):
     """Le pharmacien peut créer des profils caissier."""
     _creer("ph", "pharmacien")
