@@ -1,0 +1,185 @@
+# Plan de tests — Pharmacie 360
+
+> Compagnon de `plan-pharmacie.md`. Chaque test porte un identifiant unique
+> (ex. STO-04). Une tâche n'est **finie** que lorsque ses tests sont cochés.
+> Les cases se cochent dans `suivi-progression.md` (le suivi global) et ici.
+
+---
+
+## 1. Stratégie
+
+| Principe | Détail |
+|---|---|
+| Un test = une preuve | Chaque comportement important a un test qui le prouve |
+| Isolation totale | Les tests s'exécutent sur une **base temporaire** créée pour l'occasion (fixture `conn` de `tests/conftest.py`) — jamais sur les données réelles |
+| Automatique d'abord | Tout ce qui est logique (`core/`) et API est testé par **pytest** |
+| Manuel ensuite | Les interfaces (terminal, web, réseau) sont vérifiées par des scénarios manuels listés ici |
+| Un test rouge = tout s'arrête | On ne code jamais par-dessus un test qui échoue |
+| Test d'abord (si possible) | On écrit le test AVANT la fonction, pour prouver qu'il échoue puis qu'il passe |
+
+### Commandes (depuis la racine du projet)
+
+```bash
+pytest                          # tous les tests
+pytest tests/test_stock.py -v   # un seul fichier, détail par test
+pytest -k "vente"               # uniquement les tests dont le nom contient "vente"
+pytest --maxfail=1              # s'arrêter à la première erreur
+```
+
+### Environnement de test
+- `tests/conftest.py` fournit : une base SQLite temporaire initialisée, un compte
+  pharmacien, un compte vendeur, un médicament de démonstration.
+- `pyproject.toml` configure pytest pour que `serveur` soit importable.
+- Les tests de l'API utilisent `TestClient` (FastAPI) : le serveur tourne en mémoire,
+  aucun port réseau nécessaire.
+
+---
+
+## 2. Inventaire des tests
+
+Légende : ✅ vert = test qui passe · ⬜ à écrire · ❌ rouge = échec à corriger.
+Colonne "Vérifié" à cocher quand le test est écrit ET passe.
+
+### SEC — sécurité (`tests/test_securite.py`, phase 1)
+
+| ID | Test (fonction pytest) | Ce qui est vérifié | Résultat attendu | Vérifié |
+|---|---|---|---|---|
+| SEC-01 | `test_creation_et_hachage` | le mot de passe n'est jamais en clair dans la base | la colonne `mot_de_passe_hash` ne contient pas le mot de passe | ⬜ |
+| SEC-02 | `test_verification_mot_de_passe` | la comparaison bon/mauvais mot de passe | bon → `True`, mauvais → `False` | ⬜ |
+| SEC-03 | `test_authentification_reussie` | la connexion avec les bons identifiants | renvoie id, nom et rôle | ⬜ |
+| SEC-04 | `test_authentification_inconnu` | connexion avec un utilisateur inexistant | `ErreurAuthentification` | ⬜ |
+| SEC-05 | `test_authentification_mauvais_mot_de_passe` | même message d'erreur que SEC-04 (ne révèle pas si le compte existe) | `ErreurAuthentification`, même texte | ⬜ |
+| SEC-06 | `test_mot_de_passe_trop_court` | refus d'un mot de passe < 8 caractères | `ValueError` avec message clair | ⬜ |
+| SEC-07 | `test_role_invalide` | refus d'un rôle autre que pharmacien/vendeur | `ValueError` | ⬜ |
+| SEC-08 | `test_nom_utilisateur_duplique` | refus d'un nom déjà pris | `ValueError` | ⬜ |
+| SEC-09 | `test_jeton_creation_decodage` | un jeton valide se décode | contient le bon id et le bon rôle | ⬜ |
+| SEC-10 | `test_jeton_modifie` | un jeton altéré est refusé | `ErreurAuthentification` | ⬜ |
+
+### STO — stock (`tests/test_stock.py`, phase 1)
+
+| ID | Test | Ce qui est vérifié | Résultat attendu | Vérifié |
+|---|---|---|---|---|
+| STO-01 | `test_ajout_et_obtention` | ajouter puis relire un médicament | tous les champs sont corrects (dont prix en unités mineures) | ⬜ |
+| STO-02 | `test_code_duplique` | refus d'un code déjà utilisé | `ErreurStock` | ⬜ |
+| STO-03 | `test_validation_champs_invalides` | prix négatif, stock négatif, code vide, nom vide | `ErreurStock` à chaque fois | ⬜ |
+| STO-04 | `test_modification` | modifier prix et stock puis relire | nouvelles valeurs + `modifie_le` mis à jour | ⬜ |
+| STO-05 | `test_modification_inconnu` | modifier un identifiant inexistant | `MedicamentIntrouvable` | ⬜ |
+| STO-06 | `test_suppression` | supprimer puis relire | `MedicamentIntrouvable` | ⬜ |
+| STO-07 | `test_suppression_avec_ventes` | supprimer un médicament déjà vendu | `ErreurStock` (l'historique est protégé) | ⬜ |
+| STO-08 | `test_recherche` | recherche par nom ou par code | seuls les résultats pertinents reviennent | ⬜ |
+| STO-09 | `test_alertes` | stock ≤ seuil → dans les alertes, sinon absent | liste exacte | ⬜ |
+| STO-10 | `test_reapprovisionnement` | ajouter du stock | stock augmenté + entrée au journal | ⬜ |
+| STO-11 | `test_journal_actions` | ajout/modification/suppression | une entrée d'audit par action | ⬜ |
+| STO-12 | `test_liste_triee_par_nom` | ordre alphabétique insensible à la casse | liste triée par nom | ⬜ |
+
+### VEN — ventes (`tests/test_ventes.py`, phase 1)
+
+| ID | Test | Ce qui est vérifié | Résultat attendu | Vérifié |
+|---|---|---|---|---|
+| VEN-01 | `test_vente_simple` | une vente de plusieurs articles | total exact en unités mineures, stock décrémenté | ⬜ |
+| VEN-02 | `test_panier_vide` | refus d'une vente sans articles | `ErreurVente` | ⬜ |
+| VEN-03 | `test_quantite_invalide` | quantité 0 ou négative | `ErreurVente` | ⬜ |
+| VEN-04 | `test_stock_insuffisant_annule_tout` | stock manquant au milieu du panier | `ErreurVente` ET **rien n'est modifié** (stock intact, aucune vente créée) | ⬜ |
+| VEN-05 | `test_lignes_dupliquees_agregees` | deux lignes pour le même article (5 + 3, stock 6) | `ErreurVente` : le stock ne devient jamais négatif | ⬜ |
+| VEN-06 | `test_medicament_inconnu` | vendre un article inexistant | `ErreurVente` | ⬜ |
+| VEN-07 | `test_historique` | liste des ventes | la plus récente d'abord, avec le nom du vendeur | ⬜ |
+| VEN-08 | `test_obtention_vente_avec_lignes` | détail d'une vente | lignes complètes (nom, quantité, prix unitaire) | ⬜ |
+| VEN-09 | `test_statistiques` | compteurs et total du jour | chiffres exacts | ⬜ |
+| VEN-10 | `test_vente_journalisee` | chaque vente est tracée | entrée "vente" au journal | ⬜ |
+
+### API — routes (`tests/test_api.py`, phase 2)
+
+| ID | Test | Ce qui est vérifié | Résultat attendu | Vérifié |
+|---|---|---|---|---|
+| API-01 | `test_sante` | la route de santé + profil monnaie | `GET /api/sante` → 200 avec `{"etat": "ok", "monnaie": {"code", "symbole", "divisions"}}` | ⬜ |
+| API-02 | `test_acces_sans_jeton` | accès sans connexion | 401 | ⬜ |
+| API-03 | `test_connexion_valide` | connexion avec bons identifiants | 200 + jeton + rôle | ⬜ |
+| API-04 | `test_connexion_mauvais_mot_de_passe` | connexion avec mauvais mot de passe | 401, message neutre | ⬜ |
+| API-05 | `test_creation_compte_par_pharmacien` | créer un compte | 201 | ⬜ |
+| API-06 | `test_creation_compte_par_vendeur` | un vendeur tente de créer un compte | 403 | ⬜ |
+| API-07 | `test_creation_compte_duplique` | nom d'utilisateur déjà pris | 409 | ⬜ |
+| API-08 | `test_ajout_medicament_par_pharmacien` | ajouter un médicament | 201 | ⬜ |
+| API-09 | `test_ajout_medicament_par_vendeur` | un vendeur tente d'ajouter | 403 | ⬜ |
+| API-10 | `test_modification_medicament` | modifier un champ | 200, valeur changée | ⬜ |
+| API-11 | `test_suppression_medicament` | supprimer | 204 puis introuvable | ⬜ |
+| API-12 | `test_validation_entrees` | quantité 0, stock négatif, rôle bidon | 422 (refus avant d'entrer dans la logique) | ⬜ |
+| API-13 | `test_vente_complete` | pharmacien crée l'article, vendeur vend | 201, total correct, stock décrémenté | ⬜ |
+| API-14 | `test_vente_stock_insuffisant` | vente au-delà du stock | 400 | ⬜ |
+| API-15 | `test_historique_ventes_reserve_pharmacien` | accès à l'historique | vendeur → 403, pharmacien → 200 | ⬜ |
+| API-16 | `test_alertes_endpoint` | article sous le seuil | présent dans `GET /api/alertes` | ⬜ |
+| API-17 | `test_stats_endpoint` | chiffres du tableau de bord | cohérents avec la base | ⬜ |
+
+### TUI — client terminal (phase 3, tests **manuels** sur le PC)
+
+| ID | Scénario | Comment vérifier | Vérifié |
+|---|---|---|---|
+| TUI-01 | L'application démarre sans erreur | `python -m client_terminal` ne produit aucune erreur | ⬜ |
+| TUI-02 | La connexion fonctionne | bon compte → écran d'accueil ; mauvais → message clair | ⬜ |
+| TUI-03 | Le stock s'affiche en tableau | colonnes lisibles : code, nom, stock, prix | ⬜ |
+| TUI-04 | La recherche filtre | taper "para" ne montre que les correspondances | ⬜ |
+| TUI-05 | Tout est faisable à la souris ET au clavier | chaque action a un bouton cliquable + un raccourci | ⬜ |
+| TUI-06 | Une vente complète fonctionne | panier → encaissement → le stock affiché diminue | ⬜ |
+| TUI-07 | L'interface ne se fige jamais | pendant un appel réseau lent, l'écran reste réactif | ⬜ |
+| TUI-08 | Cohérence avec le web | une vente au terminal est visible sur le web (et inversement) | ⬜ |
+
+### WEB — client web (phase 4, tests **manuels** sur téléphone/tablette)
+
+| ID | Scénario | Comment vérifier | Vérifié |
+|---|---|---|---|
+| WEB-01 | La page se charge sur le téléphone | même Wi-Fi, ouvrir `http://<IP-du-PC>:8000` | ⬜ |
+| WEB-02 | Connexion au doigt | champs tactiles, clavier adapté | ⬜ |
+| WEB-03 | Tableau de bord | alertes, ventes du jour, total du jour corrects | ⬜ |
+| WEB-04 | Stock + recherche | la liste défile bien, la recherche filtre | ⬜ |
+| WEB-05 | Caisse tactile | une vente complète se fait au doigt | ⬜ |
+| WEB-06 | Mise en page étroite | aucun défilement horizontal, boutons larges | ⬜ |
+| WEB-07 | Temps réel | une vente faite au terminal apparaît sur le web sans recharger la page | ⬜ |
+
+### IA — assistant (phase 5)
+
+| ID | Scénario | Comment vérifier | Vérifié |
+|---|---|---|---|
+| IA-01 | L'interface `Assistant` est branchée sans toucher à `core/` ni aux écrans | revue du code : seul `services/` est concerné | ⬜ |
+| IA-02 | Ollama répond | test avec un modèle factice (mock) puis un vrai modèle local | ⬜ |
+| IA-03 | Aucune donnée sensible n'est envoyée | vérifier ce que reçoit le modèle : ni prix, ni données personnelles | ⬜ |
+| IA-04 | Le chat fonctionne dans le terminal | poser une question depuis l'écran assistant | ⬜ |
+| IA-05 | Le chat fonctionne sur le web | poser une question depuis le téléphone | ⬜ |
+| IA-06 | Le modèle est remplaçable | changer Ollama → cloud en modifiant un seul fichier (revue) | ⬜ |
+
+### SYS — mise en service (phase 6)
+
+| ID | Scénario | Comment vérifier | Vérifié |
+|---|---|---|---|
+| SYS-01 | Accès depuis la 4G | ouvrir l'URL Tailscale sur le téléphone, cadenas HTTPS vert | ⬜ |
+| SYS-02 | Redémarrage automatique | éteindre/rallumer le PC : tout se relance seul | ⬜ |
+| SYS-03 | Sauvegarde quotidienne | une sauvegarde datée existe chaque jour dans `data/sauvegardes/` | ⬜ |
+| SYS-04 | Restauration testée | restaurer une sauvegarde sur une copie, vérifier les données | ⬜ |
+| SYS-05 | Secret fort | `.env` contient un vrai secret (pas celui par défaut) | ⬜ |
+| SYS-06 | Journal d'audit actif | connexions et ventes apparaissent dans le journal | ⬜ |
+
+---
+
+## 3. Définition de fini (une tâche n'est finie que si…)
+
+1. ✅ Tous les tests de la tâche sont écrits et **verts** (`pytest` complet, pas seulement les nouveaux).
+2. ✅ Le critère « ça marche si » de la phase est vérifié (voir `plan-pharmacie.md`).
+3. ✅ Les cases correspondantes sont cochées ici **et** dans `suivi-progression.md`.
+4. ✅ Un commit git porte le nom de la tâche (ex. `T1.3 securite.py`).
+5. ✅ L'utilisateur a vu le résultat et validé.
+
+---
+
+## 4. Tableau de bord des tests
+
+| Groupe | Automatiques | Manuels | Total | État |
+|---|---|---|---|---|
+| SEC | 10 | 0 | 10 | 0/10 ⬜ |
+| STO | 12 | 0 | 12 | 0/12 ⬜ |
+| VEN | 10 | 0 | 10 | 0/10 ⬜ |
+| API | 17 | 0 | 17 | 0/17 ⬜ |
+| TUI | 0 | 8 | 8 | 0/8 ⬜ |
+| WEB | 0 | 7 | 7 | 0/7 ⬜ |
+| IA | 0 | 6 | 6 | 0/6 ⬜ |
+| SYS | 0 | 6 | 6 | 0/6 ⬜ |
+| **Total** | **49** | **27** | **76** | **0/76** |
+
+Mettre à jour cette ligne à chaque session : `X/76 tests vérifiés`.

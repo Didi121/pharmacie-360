@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pharmacie 360 — Tableau de bord</title>
+<style>
+  :root {
+    --fond: #f4f6f8;
+    --carte: #ffffff;
+    --texte: #1f2937;
+    --doux: #6b7280;
+    --bord: #e5e7eb;
+    --vert: #16a34a;
+    --vert-fond: #ecfdf5;
+    --orange: #d97706;
+    --orange-fond: #fffbeb;
+    --bleu: #2563eb;
+    --rouge: #dc2626;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: var(--fond);
+    color: var(--texte);
+    line-height: 1.5;
+  }
+  header {
+    background: var(--carte);
+    border-bottom: 1px solid var(--bord);
+    padding: 1rem 1.25rem;
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    box-shadow: 0 1px 4px rgba(0,0,0,.05);
+  }
+  h1 { margin: 0; font-size: 1.25rem; }
+  .sous-titre { margin: .25rem 0 0; color: var(--doux); font-size: .85rem; }
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: .6rem;
+    margin-top: .8rem;
+  }
+  .stat {
+    background: var(--fond);
+    border: 1px solid var(--bord);
+    border-radius: .6rem;
+    padding: .5rem .75rem;
+  }
+  .stat .valeur { font-size: 1.15rem; font-weight: 700; }
+  .stat .nom { font-size: .75rem; color: var(--doux); }
+  .barre {
+    height: 8px;
+    background: var(--bord);
+    border-radius: 999px;
+    overflow: hidden;
+    margin-top: .5rem;
+  }
+  .barre > div {
+    height: 100%;
+    background: var(--bleu);
+    border-radius: 999px;
+    transition: width .3s ease;
+  }
+  main {
+    max-width: 900px;
+    margin: 1rem auto 4rem;
+    padding: 0 1rem;
+  }
+  .carte {
+    background: var(--carte);
+    border: 1px solid var(--bord);
+    border-radius: .8rem;
+    padding: 1rem 1.25rem;
+    margin-bottom: 1rem;
+  }
+  .en-tete-carte {
+    display: flex;
+    align-items: center;
+    gap: .6rem;
+    flex-wrap: wrap;
+  }
+  .en-tete-carte h2 { margin: 0; font-size: 1.05rem; flex: 1; }
+  .badge {
+    font-size: .72rem;
+    font-weight: 600;
+    padding: .15rem .6rem;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+  .badge.non-commencee { background: var(--fond); color: var(--doux); border: 1px solid var(--bord); }
+  .badge.en-cours      { background: var(--orange-fond); color: var(--orange); border: 1px solid #fde68a; }
+  .badge.validee       { background: var(--vert-fond); color: var(--vert); border: 1px solid #bbf7d0; }
+  .tache {
+    display: flex;
+    gap: .5rem;
+    align-items: flex-start;
+    padding: .45rem 0;
+    border-bottom: 1px dashed var(--bord);
+  }
+  .tache:last-child { border-bottom: none; }
+  .tache input { margin-top: .2rem; flex-shrink: 0; width: 1.05rem; height: 1.05rem; accent-color: var(--vert); }
+  .tache .id { font-weight: 700; font-family: ui-monospace, monospace; font-size: .85rem; white-space: nowrap; }
+  .tache .libelle { flex: 1; }
+  .tache .verif { color: var(--doux); font-size: .78rem; }
+  .tache.faite .libelle { color: var(--doux); text-decoration: line-through; }
+  details.groupe-tests { border: 1px solid var(--bord); border-radius: .6rem; margin-bottom: .6rem; background: var(--carte); }
+  details.groupe-tests summary {
+    cursor: pointer;
+    padding: .6rem .9rem;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: .6rem;
+    flex-wrap: wrap;
+    list-style: none;
+  }
+  details.groupe-tests summary::-webkit-details-marker { display: none; }
+  details.groupe-tests[open] summary { border-bottom: 1px solid var(--bord); }
+  .compteur { font-size: .78rem; color: var(--doux); font-weight: 500; }
+  .tests { padding: .3rem .9rem .6rem; }
+  .test {
+    display: flex;
+    gap: .5rem;
+    align-items: center;
+    padding: .2rem 0;
+    font-size: .9rem;
+  }
+  .test input { accent-color: var(--vert); }
+  .test .id { font-family: ui-monospace, monospace; font-size: .8rem; font-weight: 700; min-width: 4.2rem; }
+  .type { font-size: .68rem; padding: .1rem .45rem; border-radius: 999px; border: 1px solid var(--bord); color: var(--doux); }
+  footer {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    background: var(--carte);
+    border-top: 1px solid var(--bord);
+    padding: .6rem 1rem;
+    display: flex;
+    gap: .5rem;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  button {
+    font: inherit;
+    font-size: .85rem;
+    padding: .45rem .8rem;
+    border-radius: .5rem;
+    border: 1px solid var(--bord);
+    background: var(--carte);
+    cursor: pointer;
+  }
+  button:hover { background: var(--fond); }
+  button.principal { background: var(--bleu); border-color: var(--bleu); color: #fff; }
+  button.principal:hover { background: #1d4ed8; }
+  button.danger { color: var(--rouge); }
+  #sauvegarde-info { font-size: .75rem; color: var(--doux); margin-left: auto; }
+  .toast {
+    position: fixed;
+    top: 5rem;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #111827;
+    color: #fff;
+    padding: .5rem 1rem;
+    border-radius: .5rem;
+    font-size: .85rem;
+    opacity: 0;
+    transition: opacity .25s ease;
+    pointer-events: none;
+  }
+  .toast.visible { opacity: 1; }
+  @media (max-width: 560px) {
+    h1 { font-size: 1.05rem; }
+    .tache { flex-wrap: wrap; }
+    .tache .verif { width: 100%; margin-left: 1.7rem; }
+    footer { position: static; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🏥 Pharmacie 360 — Tableau de bord</h1>
+  <p class="sous-titre">
+    Suivi visuel du projet · la source officielle reste
+    <code>suivi-progression.md</code> et <code>plan-tests.md</code> ·
+    utiliser « Copier l'état » pour les resynchroniser.
+  </p>
+  <div class="stats">
+    <div class="stat"><div class="valeur" id="stat-taches">0/45</div><div class="nom">Tâches terminées</div><div class="barre"><div id="barre-taches" style="width:0%"></div></div></div>
+    <div class="stat"><div class="valeur" id="stat-tests">0/76</div><div class="nom">Tests vérifiés</div><div class="barre"><div id="barre-tests" style="width:0%"></div></div></div>
+    <div class="stat"><div class="valeur" id="stat-phases">0/7</div><div class="nom">Phases validées</div><div class="barre"><div id="barre-phases" style="width:0%"></div></div></div>
+  </div>
+</header>
+
+<main id="contenu"></main>
+
+<footer>
+  <button class="principal" onclick="copierEtatTaches()">📋 Copier l'état des tâches (Markdown)</button>
+  <button onclick="copierEtatTests()">📋 Copier l'état des tests (Markdown)</button>
+  <button class="danger" onclick="toutReinitialiser()">↺ Réinitialiser</button>
+  <span id="sauvegarde-info"></span>
+</footer>
+
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+
+/* ============================================================
+   Données du projet (miroir exact de suivi-progression.md
+   et plan-tests.md — à mettre à jour ensemble si le plan évolue)
+   ============================================================ */
+
+const PHASES = [
+  { id: 0, nom: "Socle du projet", taches: [
+    { id: "T0.1", libelle: "Créer le dossier pharmacie/ avec l'arborescence du plan", verif: "l'arborescence correspond au plan" },
+    { id: "T0.2", libelle: "Créer .venv et installer requirements.txt", verif: "import fastapi, textual, httpx, bcrypt, jwt, dotenv : aucune erreur" },
+    { id: "T0.3", libelle: "Créer .gitignore, .env.example, README.md, pyproject.toml", verif: "4 fichiers existent ; README : présentation, installation, démarrage ; .env, *.db, .venv/ exclus" },
+    { id: "T0.4", libelle: "git init + premier commit", verif: "git log affiche au moins un commit" },
+    { id: "T0.5", libelle: "serveur/main.py minimal : /api/sante (état + monnaie) + page d'accueil provisoire", verif: "le serveur démarre, API-01 passe" },
+    { id: "T0.6", libelle: "Validation de phase 0", verif: "critère « ça marche si » du plan vérifié" },
+  ]},
+  { id: 1, nom: "Cœur métier (serveur/core/)", taches: [
+    { id: "T1.1", libelle: "config.py + base_donnees.py + schema.sql (5 tables, WAL, transactions)", verif: "la base s'initialise sans erreur" },
+    { id: "T1.2", libelle: "securite.py : bcrypt, comptes, JWT, rôles, journal", verif: "SEC-01 à SEC-10 verts" },
+    { id: "T1.3", libelle: "stock.py : CRUD, recherche, alertes, réapprovisionnement", verif: "STO-01 à STO-12 verts" },
+    { id: "T1.4", libelle: "ventes.py : vente transactionnelle, historique, stats", verif: "VEN-01 à VEN-10 verts" },
+    { id: "T1.5", libelle: "tests/conftest.py + configuration pytest (pyproject.toml)", verif: "pytest s'exécute depuis la racine" },
+    { id: "T1.6", libelle: "scripts/demo.py : démonstration de bout en bout (base temporaire)", verif: "la démo s'exécute, scénario complet" },
+    { id: "T1.7", libelle: "Validation de phase 1", verif: "pytest 100 % vert (32 tests) + démo + commit" },
+  ]},
+  { id: 2, nom: "API (serveur/api/)", taches: [
+    { id: "T2.1", libelle: "schemas.py : validation Pydantic des entrées", verif: "API-12 vert" },
+    { id: "T2.2", libelle: "dependances.py : connexion BD, jeton → utilisateur, rôles", verif: "API-02 vert" },
+    { id: "T2.3", libelle: "routes/auth.py : connexion + création de compte", verif: "API-03 à API-07 verts" },
+    { id: "T2.4", libelle: "routes/stock.py : CRUD, alertes, réapprovisionnement", verif: "API-08 à API-11, API-16 verts" },
+    { id: "T2.5", libelle: "routes/ventes.py : ventes, historique, statistiques", verif: "API-13 à API-15, API-17 verts" },
+    { id: "T2.6", libelle: "scripts/creer_compte.py : création du premier compte", verif: "compte créé + connexion OK" },
+    { id: "T2.7", libelle: "Validation de phase 2", verif: "pytest 100 % vert (49 tests) + curl complet + commit" },
+  ]},
+  { id: 3, nom: "Client terminal (Textual)", taches: [
+    { id: "T3.1", libelle: "main.py : application Textual + navigation", verif: "TUI-01" },
+    { id: "T3.2", libelle: "api_client.py : client HTTP asynchrone", verif: "TUI-07" },
+    { id: "T3.3", libelle: "Écran connexion", verif: "TUI-02" },
+    { id: "T3.4", libelle: "Écran accueil : menu cliquable", verif: "TUI-05" },
+    { id: "T3.5", libelle: "Écran stock : tableau, recherche, alertes", verif: "TUI-03, TUI-04" },
+    { id: "T3.6", libelle: "Écran caisse : panier + encaissement", verif: "TUI-06" },
+    { id: "T3.7", libelle: "Validation de phase 3", verif: "TUI-01 à TUI-08 + commit" },
+  ]},
+  { id: 4, nom: "Client web (mobile)", taches: [
+    { id: "T4.1", libelle: "index.html : structure mobile-first", verif: "WEB-01" },
+    { id: "T4.2", libelle: "style.css : design tactile, boutons larges", verif: "WEB-06" },
+    { id: "T4.3", libelle: "app.js : appels fetch vers l'API", verif: "WEB-03" },
+    { id: "T4.4", libelle: "Écrans : connexion, tableau de bord, stock, caisse", verif: "WEB-02, WEB-04, WEB-05" },
+    { id: "T4.5", libelle: "Temps réel terminal ↔ web", verif: "WEB-07" },
+    { id: "T4.6", libelle: "Validation de phase 4", verif: "WEB-01 à WEB-07 sur un vrai téléphone + commit" },
+  ]},
+  { id: 5, nom: "Assistant IA", taches: [
+    { id: "T5.1", libelle: "assistant.py : interface abstraite + liste blanche", verif: "IA-01, IA-03" },
+    { id: "T5.2", libelle: "Implémentation Ollama (modèle local)", verif: "IA-02" },
+    { id: "T5.3", libelle: "Chat dans le terminal", verif: "IA-04" },
+    { id: "T5.4", libelle: "Chat sur le web", verif: "IA-05" },
+    { id: "T5.5", libelle: "Remplaçabilité Ollama → cloud (1 fichier)", verif: "IA-06" },
+    { id: "T5.6", libelle: "Validation de phase 5", verif: "IA-01 à IA-06 + commit" },
+  ]},
+  { id: 6, nom: "Mise en service", taches: [
+    { id: "T6.1", libelle: "Tailscale sur le PC et le téléphone", verif: "SYS-01 (accès 4G, HTTPS vert)" },
+    { id: "T6.2", libelle: "scripts/sauvegarde.sh + cron quotidien", verif: "SYS-03" },
+    { id: "T6.3", libelle: "pharmacie.service (systemd)", verif: "SYS-02 (test après reboot)" },
+    { id: "T6.4", libelle: "Restauration d'une sauvegarde testée", verif: "SYS-04" },
+    { id: "T6.5", libelle: "Comptes réels + secret .env fort + reinitialiser_mot_de_passe.py", verif: "SYS-05, SYS-06, réinitialisation testée" },
+    { id: "T6.6", libelle: "Validation de phase 6", verif: "SYS-01 à SYS-06 + commit final" },
+  ]},
+];
+
+const GROUPES_TESTS = [
+  { id: "SEC", nom: "Sécurité", fichier: "tests/test_securite.py", phase: 1, auto: true, tests: [
+    "creation_et_hachage", "verification_mot_de_passe", "authentification_reussie",
+    "authentification_inconnu", "authentification_mauvais_mot_de_passe", "mot_de_passe_trop_court",
+    "role_invalide", "nom_utilisateur_duplique", "jeton_creation_decodage", "jeton_modifie" ]},
+  { id: "STO", nom: "Stock", fichier: "tests/test_stock.py", phase: 1, auto: true, tests: [
+    "ajout_et_obtention", "code_duplique", "validation_champs_invalides", "modification",
+    "modification_inconnu", "suppression", "suppression_avec_ventes", "recherche",
+    "alertes", "reapprovisionnement", "journal_actions", "liste_triee_par_nom" ]},
+  { id: "VEN", nom: "Ventes", fichier: "tests/test_ventes.py", phase: 1, auto: true, tests: [
+    "vente_simple", "panier_vide", "quantite_invalide", "stock_insuffisant_annule_tout",
+    "lignes_dupliquees_agregees", "medicament_inconnu", "historique",
+    "obtention_vente_avec_lignes", "statistiques", "vente_journalisee" ]},
+  { id: "API", nom: "API (routes)", fichier: "tests/test_api.py", phase: 2, auto: true, tests: [
+    "sante", "acces_sans_jeton", "connexion_valide", "connexion_mauvais_mot_de_passe",
+    "creation_compte_par_pharmacien", "creation_compte_par_vendeur", "creation_compte_duplique",
+    "ajout_medicament_par_pharmacien", "ajout_medicament_par_vendeur", "modification_medicament",
+    "suppression_medicament", "validation_entrees", "vente_complete", "vente_stock_insuffisant",
+    "historique_ventes_reserve_pharmacien", "alertes_endpoint", "stats_endpoint" ]},
+  { id: "TUI", nom: "Client terminal (manuel)", phase: 3, auto: false, tests: [
+    "demarrage_sans_erreur", "connexion_fonctionne", "stock_en_tableau", "recherche_filtre",
+    "souris_et_clavier", "vente_complete", "jamais_fige", "coherence_avec_web" ]},
+  { id: "WEB", nom: "Client web (manuel)", phase: 4, auto: false, tests: [
+    "chargement_telephone", "connexion_tactile", "tableau_de_bord", "stock_recherche",
+    "caisse_tactile", "mise_en_page_etroite", "temps_reel" ]},
+  { id: "IA", nom: "Assistant IA", phase: 5, auto: false, tests: [
+    "interface_branchee", "ollama_repond", "aucune_donnee_sensible", "chat_terminal",
+    "chat_web", "modele_remplacable" ]},
+  { id: "SYS", nom: "Mise en service", phase: 6, auto: false, tests: [
+    "acces_4g", "redemarrage_auto", "sauvegarde_quotidienne", "restauration_testee",
+    "secret_fort", "journal_audit_actif" ]},
+];
+
+/* ============================================================
+   État + persistance (localStorage du navigateur)
+   ============================================================ */
+
+const CLE_ETAT = "pharmacie360-etat-v1";
+let etat = { taches: {}, tests: {} };
+
+function chargerEtat() {
+  try {
+    const brut = localStorage.getItem(CLE_ETAT);
+    if (brut) etat = JSON.parse(brut);
+  } catch (e) { /* localStorage indisponible : on continue en mémoire */ }
+}
+function sauverEtat() {
+  try {
+    localStorage.setItem(CLE_ETAT, JSON.stringify(etat));
+    const h = new Date();
+    document.getElementById("sauvegarde-info").textContent =
+      "Enregistré à " + h.toLocaleTimeString("fr-FR") + " · (données dans CE navigateur)";
+  } catch (e) { /* ignore */ }
+}
+
+/* ============================================================
+   Rendu
+   ============================================================ */
+
+function idTache(p, t) { return p.id + "-" + t.id; }
+function idTest(g, i) { return g.id + "-" + String(i + 1).padStart(2, "0"); }
+
+function rendreTout() {
+  const contenu = document.getElementById("contenu");
+  contenu.innerHTML = "";
+
+  let nbTaches = 0, nbTachesFaites = 0, nbTests = 0, nbTestsFaits = 0, phasesValidees = 0;
+
+  for (const phase of PHASES) {
+    const faites = phase.taches.filter(t => etat.taches[idTache(phase, t)]).length;
+    const total = phase.taches.length;
+    nbTaches += total; nbTachesFaites += faites;
+    let statut = "non-commencee", badge = "⬜ non commencée";
+    if (faites === total) { statut = "validee"; badge = "✅ validée"; phasesValidees++; }
+    else if (faites > 0) { statut = "en-cours"; badge = "🔄 en cours"; }
+
+    const carte = document.createElement("section");
+    carte.className = "carte";
+    carte.innerHTML =
+      '<div class="en-tete-carte">' +
+        "<h2>Phase " + phase.id + " — " + phase.nom + "</h2>" +
+        '<span class="badge ' + statut + '">' + badge + "</span>" +
+        '<span class="compteur">' + faites + "/" + total + "</span>" +
+      "</div>" +
+      '<div class="barre"><div style="width:' + (total ? Math.round(faites / total * 100) : 0) + '%"></div></div>';
+    contenu.appendChild(carte);
+
+    for (const t of phase.taches) {
+      const ligne = document.createElement("div");
+      ligne.className = "tache" + (etat.taches[idTache(phase, t)] ? " faite" : "");
+      const caseCoch = document.createElement("input");
+      caseCoch.type = "checkbox";
+      caseCoch.checked = !!etat.taches[idTache(phase, t)];
+      caseCoch.onchange = () => {
+        etat.taches[idTache(phase, t)] = caseCoch.checked;
+        sauverEtat(); rendreTout();
+      };
+      const idSpan = document.createElement("span");
+      idSpan.className = "id"; idSpan.textContent = t.id;
+      const lib = document.createElement("div");
+      lib.className = "libelle";
+      lib.textContent = t.libelle;
+      const verif = document.createElement("span");
+      verif.className = "verif"; verif.textContent = "vérif : " + t.verif;
+      ligne.append(caseCoch, idSpan, lib, verif);
+      carte.appendChild(ligne);
+    }
+  }
+
+  /* --- Section tests --- */
+  const titre = document.createElement("h2");
+  titre.textContent = "🧪 Tests (" + GROUPES_TESTS.length + " groupes)";
+  contenu.appendChild(titre);
+
+  for (const g of GROUPES_TESTS) {
+    const faits = g.tests.filter((_, i) => etat.tests[idTest(g, i)]).length;
+    nbTests += g.tests.length; nbTestsFaits += faits;
+
+    const detail = document.createElement("details");
+    detail.className = "groupe-tests";
+    detail.innerHTML = "<summary>" + g.id + " — " + g.nom +
+      ' <span class="type">' + (g.auto ? "pytest" : "manuel") + "</span>" +
+      ' <span class="type">phase ' + g.phase + "</span>" +
+      ' <span class="compteur">' + faits + "/" + g.tests.length + "</span></summary>";
+    const zone = document.createElement("div");
+    zone.className = "tests";
+
+    g.tests.forEach((nom, i) => {
+      const cle = idTest(g, i);
+      const ligne = document.createElement("div");
+      ligne.className = "test";
+      const caseCoch = document.createElement("input");
+      caseCoch.type = "checkbox";
+      caseCoch.checked = !!etat.tests[cle];
+      caseCoch.onchange = () => { etat.tests[cle] = caseCoch.checked; sauverEtat(); rendreTout(); };
+      const idSpan = document.createElement("span");
+      idSpan.className = "id"; idSpan.textContent = cle;
+      const lib = document.createElement("span");
+      lib.textContent = nom;
+      ligne.append(caseCoch, idSpan, lib);
+      zone.appendChild(ligne);
+    });
+    detail.appendChild(zone);
+    contenu.appendChild(detail);
+  }
+
+  /* --- Compteurs globaux --- */
+  const pTaches = Math.round(nbTachesFaites / nbTaches * 100);
+  const pTests = Math.round(nbTestsFaits / nbTests * 100);
+  const pPhases = Math.round(phasesValidees / PHASES.length * 100);
+  document.getElementById("stat-taches").textContent = nbTachesFaites + "/" + nbTaches;
+  document.getElementById("stat-tests").textContent = nbTestsFaits + "/" + nbTests;
+  document.getElementById("stat-phases").textContent = phasesValidees + "/" + PHASES.length;
+  document.getElementById("barre-taches").style.width = pTaches + "%";
+  document.getElementById("barre-tests").style.width = pTests + "%";
+  document.getElementById("barre-phases").style.width = pPhases + "%";
+}
+
+/* ============================================================
+   Export Markdown (pour resynchroniser les fichiers .md)
+   ============================================================ */
+
+function genererMdTaches() {
+  let out = "# État des tâches (généré par le tableau de bord)\n\n";
+  for (const phase of PHASES) {
+    out += "## Phase " + phase.id + " — " + phase.nom + "\n";
+    for (const t of phase.taches) {
+      const coche = etat.taches[idTache(phase, t)] ? "x" : " ";
+      out += "- [" + coche + "] **" + t.id + "** " + t.libelle + " — *vérif : " + t.verif + "*\n";
+    }
+    out += "\n";
+  }
+  return out;
+}
+
+function genererMdTests() {
+  let out = "# État des tests (généré par le tableau de bord)\n\n";
+  for (const g of GROUPES_TESTS) {
+    out += "## " + g.id + " — " + g.nom + "\n";
+    g.tests.forEach((nom, i) => {
+      const coche = etat.tests[idTest(g, i)] ? "x" : " ";
+      out += "- [" + coche + "] " + idTest(g, i) + " " + nom + "\n";
+    });
+    out += "\n";
+  }
+  return out;
+}
+
+function copierTexte(texte, message) {
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(texte).then(() => montrerToast(message), () => copierSecours(texte, message));
+  } else {
+    copierSecours(texte, message);
+  }
+}
+function copierSecours(texte, message) {
+  const zone = document.createElement("textarea");
+  zone.value = texte;
+  document.body.appendChild(zone);
+  zone.select();
+  try { document.execCommand("copy"); montrerToast(message); }
+  catch (e) { montrerToast("Copie impossible — sélectionner le texte manuellement."); }
+  document.body.removeChild(zone);
+}
+function copierEtatTaches() { copierTexte(genererMdTaches(), "État des tâches copié ✅ (à coller dans suivi-progression.md)"); }
+function copierEtatTests()  { copierTexte(genererMdTests(),  "État des tests copié ✅ (à coller dans plan-tests.md)"); }
+
+function toutReinitialiser() {
+  if (confirm("Remettre toutes les cases à zéro ? (les fichiers .md ne sont pas modifiés)")) {
+    etat = { taches: {}, tests: {} };
+    sauverEtat(); rendreTout();
+    montrerToast("Tableau de bord réinitialisé.");
+  }
+}
+
+let minuteurToast = null;
+function montrerToast(message) {
+  const toast = document.getElementById("toast");
+  toast.textContent = message;
+  toast.classList.add("visible");
+  clearTimeout(minuteurToast);
+  minuteurToast = setTimeout(() => toast.classList.remove("visible"), 3000);
+}
+
+/* ============================================================
+   Démarrage
+   ============================================================ */
+
+chargerEtat();
+rendreTout();
+sauverEtat();
+</script>
+</body>
+</html>

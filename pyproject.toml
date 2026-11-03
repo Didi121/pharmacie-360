@@ -1,0 +1,5 @@
+[tool.pytest.ini_options]
+# Permet d'importer le paquet "serveur" depuis la racine du projet
+# quand on lance simplement "pytest".
+pythonpath = ["."]
+testpaths = ["tests"]

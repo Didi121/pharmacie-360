@@ -1,0 +1,58 @@
+# Journal de bord du projet — Pharmacie 360
+
+> **Pourquoi ce fichier** : garder la mémoire du projet entre les sessions.
+> Le modèle IA ne se souvient pas d'une session à l'autre — ce fichier, si.
+> **Règle** : à chaque séance, ajouter une entrée en haut (date, ce qui a été fait,
+> décisions, questions). Ne jamais effacer les anciennes entrées : l'historique fait foi.
+
+---
+
+## Séance du 2026-11-03 — Préparation du projet
+
+**Ce qui a été fait** : rédaction de l'ensemble des documents de préparation :
+plan d'architecture, plan de tests, suivi de progression, règles du modèle,
+guide de maintenance, dépannage, sécurité, glossaire, journal des versions.
+
+**Décisions actées** (à ne pas remettre en question sans bonne raison) :
+- Architecture **client-serveur** : un seul serveur, une seule base ; terminal, web et IA s'y connectent.
+- **Cœur métier pur** (`serveur/core/`) séparé de l'API et des interfaces : testable et réutilisable.
+- Interface terminal : **Textual** (cliquable à la souris, moderne).
+- Interface mobile : **web responsive** servi par le serveur (pas de Textual dans le navigateur).
+- Base : **SQLite** côté serveur uniquement ; montants **en entiers (unités mineures de la monnaie configurée)** ; dates en UTC.
+- API : **FastAPI** ; sécurité : **bcrypt + jetons JWT** ; rôles : pharmacien / vendeur.
+- Accès distant : **Tailscale** uniquement (jamais de port ouvert sur Internet).
+- IA : interface abstraite, **Ollama local** d'abord, cloud en option (un seul fichier à changer).
+- Interface et code commenté **en français** ; le modèle suit strictement `agent.md`.
+
+**Questions en suspens** (à trancher avant/au fil des phases — voir `plan-pharmacie.md` §12) :
+- [ ] Nom du projet (par défaut : `pharmacie`)
+- [x] Monnaie d'affichage — **résolu le 2026-11-03** : FCFA (XOF) en priorité ; euro/dollar possibles plus tard via 3 valeurs de configuration (voir `plan-pharmacie.md` §5)
+- [ ] Matériel serveur (PC de la pharmacie, ordinateur dédié, Raspberry Pi)
+- [ ] Nombre d'utilisateurs simultanés attendu
+- [ ] Rôles : `pharmacien` et `vendeur` suffisent-ils pour démarrer ?
+
+**Prochaine étape** : Phase 0 — Socle du projet (tâches T0.1 → T0.6 dans `suivi-progression.md`).
+Les documents de préparation seront copiés dans le dossier `pharmacie/` à la création.
+
+---
+
+## Modèle d'entrée (à copier-coller pour chaque séance)
+
+```
+## Séance du AAAA-MM-JJ — titre court
+
+**Ce qui a été fait** :
+- …
+
+**Décisions prises** :
+- …
+
+**Problèmes rencontrés et solutions** :
+- …
+
+**Questions en suspens** :
+- [ ] …
+
+**Prochaine étape** :
+- tâche suivante selon `suivi-progression.md`
+```

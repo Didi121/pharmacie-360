@@ -1,0 +1,16 @@
+# Environnement
+.venv/
+__pycache__/
+*.py[cod]
+
+# Secrets — JAMAIS versionnés
+.env
+
+# Données réelles — JAMAIS versionnées
+serveur/data/
+*.db
+*.db-wal
+*.db-shm
+
+# Outils
+.pytest_cache/

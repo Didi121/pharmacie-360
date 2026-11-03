@@ -1,0 +1,415 @@
+# Plan — Gestion de pharmacie "360" (Python)
+
+> Document de référence du projet. Toute décision technique y est consignée.
+> Version : 1.0 — novembre 2026
+
+---
+
+## 1. Objectif
+
+Construire une application de gestion de pharmacie **simple, légère, robuste et évolutive**,
+successeur moderne de Cryptoterm (logiciel terminal de l'époque DOS) :
+
+- **Rapide** : interface terminal instantanée sur le PC de la pharmacie.
+- **Accessible partout** : téléphone, tablette ou autre système via le navigateur (gestion 360).
+- **Sécurisée** : données de santé = données sensibles.
+- **Évolutive** : connectable à un modèle d'IA (assistant) via API, sans réécrire le code.
+- **Pédagogique** : conçue pour un développeur novice, code commenté en français.
+
+Livres de référence (dossier `~/Bureau/py`) :
+- *Learn Python the Hard Way* → bases du langage
+- *Coding Projects in Python* → projets pratiques
+- *Clean Code in Python* → architecture et bonnes pratiques
+- *Fluent Python* → perfectionnement (lecture conseillée plus tard)
+
+Documents d'accompagnement (même dossier) :
+- `plan-tests.md` → inventaire des 76 tests (SEC, STO, VEN, API, TUI, WEB, IA, SYS)
+- `suivi-progression.md` → les 45 tâches cochables, phase par phase, avec leur vérification
+- `agent.md` → règles de conduite du modèle (anti-dérive), à relire à chaque session
+- `GUIDE-MAINTENANCE.md` → exploitation au quotidien (démarrage, sauvegardes, restauration, comptes)
+- `DEPANNAGE.md` → symptômes, causes probables et solutions
+- `SECURITE.md` → secrets, règles permanentes, conduite en cas d'incident
+- `CHANGELOG.md` → journal des versions livrées
+- `JOURNAL-PROJET.md` → journal de bord des décisions entre sessions
+- `GLOSSAIRE.md` → les termes du projet expliqués simplement
+- `Makefile` → commandes courtes (`make test`, `make run`, `make sauvegarde`…)
+- `tableau-de-bord.html` → vue visuelle interactive du suivi (45 tâches, 76 tests), à ouvrir dans un navigateur
+
+---
+
+## 2. Architecture générale : client-serveur
+
+**Principe fondateur** : un seul serveur ("le cerveau") détient les données.
+Tous les appareils s'y connectent ; personne ne touche jamais la base directement.
+
+```
+                 ┌───────────────────────┐
+   PC pharmacie  │   client-terminal     │  interface terminal cliquable (Textual)
+                 └──────────┬────────────┘
+                            │ HTTP/HTTPS (API)
+   Téléphone /    ┌──────────▼────────────┐
+   tablette       │   client-web          │  pages web tactiles (HTML/CSS/JS)
+                 └──────────┬────────────┘
+                            │ HTTP/HTTPS (API)
+                 ┌──────────▼────────────┐
+   (plus tard)   │   assistant IA        │  modèle local (Ollama) ou cloud
+                 └──────────┬────────────┘
+                            │ HTTP (API dédiée)
+                 ┌──────────▼────────────┐
+                 │        SERVEUR        │  FastAPI
+                 │  api/  ──►  core/     │  logique métier pure
+                 │            │          │
+                 │            ▼          │
+                 │      SQLite (WAL)     │  base unique + sauvegardes
+                 └───────────────────────┘
+```
+
+**Pourquoi ce découpage ?**
+- Un seul point de vérité : le stock modifié au PC apparaît instantanément sur le téléphone.
+- La logique métier (`core/`) ne connaît ni l'écran, ni le réseau, ni le navigateur :
+  elle est **testable, réutilisable et interchangeable** (ajouter une nouvelle interface
+  ne touche jamais à la logique).
+- Le modèle IA n'a accès qu'à ce qu'on choisit de lui donner.
+
+---
+
+## 3. Arborescence complète du projet
+
+Le projet vivra dans `~/Bureau/py/pharmacie/` :
+
+```
+pharmacie/
+├── README.md                  # présentation, démarrage rapide
+├── plan.md                    # copie de ce document
+├── requirements.txt           # dépendances (liste ci-dessous)
+├── .env.example               # modèle de configuration (secrets)
+├── .gitignore                 # exclut .venv/, *.db, .env, __pycache__/
+│
+├── serveur/                   # LE CERVEAU — tourne sur le PC de la pharmacie
+│   ├── __init__.py
+│   ├── main.py                # app FastAPI : monte /api puis les fichiers web
+│   ├── core/                  # logique métier PURE (aucune dépendance web)
+│   │   ├── __init__.py
+│   │   ├── config.py          # lit .env / variables d'environnement
+│   │   ├── base_donnees.py    # connexion SQLite (WAL, clés étrangères)
+│   │   ├── schema.sql         # création des tables
+│   │   ├── securite.py        # hachage bcrypt, jetons JWT, rôles
+│   │   ├── stock.py           # CRUD médicaments + alertes de stock
+│   │   └── ventes.py          # panier, vente (transaction), historique
+│   ├── api/                   # porte d'entrée UNIQUE pour tous les appareils
+│   │   ├── __init__.py
+│   │   ├── dependances.py     # extrait l'utilisateur courant du jeton
+│   │   ├── schemas.py         # modèles Pydantic (validation des entrées)
+│   │   └── routes/
+│   │       ├── __init__.py
+│   │       ├── auth.py        # connexion, création de comptes
+│   │       ├── stock.py       # médicaments, alertes
+│   │       └── ventes.py      # ventes, historique, statistiques
+│   ├── services/
+│   │   ├── __init__.py
+│   │   └── assistant.py       # interface abstraite du modèle IA (phase E)
+│   ├── data/                  # ⚠ créée à l'exécution, JAMAIS versionnée (git)
+│   │   ├── pharmacie.db       # base SQLite (une seule copie, côté serveur)
+│   │   └── sauvegardes/       # copies horodatées automatiques
+│   └── web/                   # client web (téléphone / tablette)
+│       ├── index.html         # page unique, responsive mobile-first
+│       ├── style.css
+│       └── app.js             # JavaScript simple (fetch), sans framework
+│
+├── client-terminal/           # interface PC : moderne, cliquable, rapide
+│   ├── __init__.py
+│   ├── __main__.py            # permet : python -m client_terminal
+│   ├── main.py                # application Textual
+│   ├── api_client.py          # client HTTP asynchrone (httpx) vers l'API
+│   ├── ecrans/
+│   │   ├── __init__.py
+│   │   ├── connexion.py       # écran de connexion
+│   │   ├── accueil.py         # menu principal cliquable
+│   │   ├── stock.py           # tableau du stock, recherche, alertes
+│   │   └── vente.py           # caisse : panier + encaissement
+│   └── widgets/
+│       └── __init__.py        # composants réutilisables
+│
+├── tests/                     # tests de la logique et de l'API
+│   ├── conftest.py            # base de test temporaire et isolée
+│   ├── test_securite.py
+│   ├── test_stock.py
+│   ├── test_ventes.py
+│   └── test_api.py
+│
+└── scripts/
+    ├── __init__.py                 # permet « python -m scripts.… »
+    ├── sauvegarde.sh               # sauvegarde manuelle/automatique (cron)
+    ├── pharmacie.service           # démarrage automatique du serveur (systemd)
+    ├── creer_compte.py             # création du premier compte (amorçage, phase 2)
+    ├── reinitialiser_mot_de_passe.py  # réinitialisation d'un mot de passe perdu (phase 6)
+    └── demo.py                     # démonstration du cœur métier (base temporaire)
+```
+
+---
+
+## 4. Choix techniques
+
+| Besoin | Choix | Justification |
+|---|---|---|
+| Langage | Python **3.11+** (3.12 recommandé) | Moderne, lisible, idéal pour débuter |
+| API | **FastAPI** + uvicorn | Léger, rapide, validation automatique des entrées |
+| Interface terminal | **Textual** | CLI moderne **cliquable à la souris**, boutons, tableaux, thèmes, très actif |
+| Interface mobile | HTML/CSS/JS **sans framework** | Léger, zéro dépendance, chargé instantanément |
+| Base de données | **SQLite** (module stdlib) | Zéro installation, un seul fichier, largement suffisant pour une pharmacie |
+| Mots de passe | **bcrypt** | Hachage lent = résistant aux attaques par dictionnaire |
+| Sessions | **PyJWT** (jetons signés) | Connexion valide N heures sans stocker de session serveur |
+| Appels HTTP | **httpx** | Client moderne, synchrone + asynchrone |
+| Configuration | `python-dotenv` + fichier `.env` | Secrets jamais versionnés dans git |
+| Tests | **pytest** (+ TestClient FastAPI) | Garantit la robustesse à chaque évolution |
+| Accès distant | **Tailscale** | VPN gratuit, chiffré de bout en bout, configuration minimale |
+| Modèle IA (phase E) | **Ollama** (local) puis option cloud | Données de santé restent sur la machine ; gratuit |
+
+### `requirements.txt` prévu
+
+```
+fastapi>=0.115
+uvicorn[standard]>=0.34
+textual>=1.0
+httpx>=0.27
+bcrypt>=4.2
+PyJWT>=2.9
+python-dotenv>=1.0
+pytest>=8.3
+```
+
+### Règle de légèreté
+On n'ajoute une dépendance que si elle apporte une vraie valeur :
+- interface terminal riche → Textual (oui)
+- sécurité correcte → bcrypt, PyJWT (oui)
+- base de données → **non**, `sqlite3` est dans la stdlib.
+
+---
+
+## 5. Modèle de données (SQLite)
+
+Deux décisions importantes, motivées par la robustesse :
+
+1. **Les montants sont stockés en entiers, en « unités mineures » de la monnaie**
+   (la plus petite unité utilisable) — jamais en nombres à virgule flottante,
+   pour éviter toute erreur d'arrondi sur les prix et totaux.
+   - **FCFA (XOF), monnaie par défaut** : 1 unité mineure = 1 FCFA (divisions = 1)
+     → 2 500 FCFA est stocké `2500`.
+   - **Euro / dollar (plus tard)** : 1 unité mineure = 1 centime (divisions = 100)
+     → 25,00 € est stocké `2500`.
+   La monnaie se règle dans `.env` : `PHARMACIE_MONNAIE=XOF`,
+   `PHARMACIE_SYMBOLE_MONNAIE=FCFA`, `PHARMACIE_DIVISIONS=1`. Passer à l'euro ou au
+   dollar = changer 3 valeurs, **sans toucher aux données ni au code**. Les clients
+   reçoivent le profil monnaie via `GET /api/sante` et affichent tous de la même façon.
+2. **Les dates sont stockées en UTC** ; la conversion en heure locale se fait à l'affichage.
+
+```sql
+PRAGMA journal_mode=WAL;      -- lectures et écritures simultanées sans blocage
+PRAGMA foreign_keys=ON;       -- intégrité des relations
+
+CREATE TABLE IF NOT EXISTS utilisateurs (
+    id                INTEGER PRIMARY KEY AUTOINCREMENT,
+    nom_utilisateur   TEXT NOT NULL UNIQUE,
+    mot_de_passe_hash TEXT NOT NULL,                 -- jamais le mot de passe en clair
+    role              TEXT NOT NULL CHECK (role IN ('pharmacien', 'vendeur')),
+    cree_le           TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS medicaments (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    code         TEXT NOT NULL UNIQUE,               -- code CIP ou référence interne
+    nom          TEXT NOT NULL,
+    dosage       TEXT NOT NULL DEFAULT '',
+    forme        TEXT NOT NULL DEFAULT '',           -- comprimé, sirop, gel...
+    prix_achat_min  INTEGER NOT NULL DEFAULT 0,      -- unités mineures (1 FCFA = 1 ; 1 € = 100)
+    prix_vente_min  INTEGER NOT NULL DEFAULT 0,      -- unités mineures
+    stock        INTEGER NOT NULL DEFAULT 0,
+    seuil_alerte INTEGER NOT NULL DEFAULT 5,         -- alerte si stock <= seuil
+    cree_le      TEXT NOT NULL DEFAULT (datetime('now')),
+    modifie_le   TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS ventes (
+    id             INTEGER PRIMARY KEY AUTOINCREMENT,
+    utilisateur_id INTEGER NOT NULL REFERENCES utilisateurs(id),
+    total_min      INTEGER NOT NULL DEFAULT 0,       -- unités mineures
+    cree_le        TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS lignes_vente (
+    id                 INTEGER PRIMARY KEY AUTOINCREMENT,
+    vente_id           INTEGER NOT NULL REFERENCES ventes(id) ON DELETE CASCADE,
+    medicament_id      INTEGER NOT NULL REFERENCES medicaments(id),
+    quantite           INTEGER NOT NULL CHECK (quantite > 0),
+    prix_unitaire_min   INTEGER NOT NULL            -- unités mineures
+);
+
+CREATE TABLE IF NOT EXISTS journal (                   -- piste d'audit
+    id             INTEGER PRIMARY KEY AUTOINCREMENT,
+    utilisateur_id INTEGER REFERENCES utilisateurs(id),
+    action         TEXT NOT NULL,
+    details        TEXT NOT NULL DEFAULT '',
+    cree_le        TEXT NOT NULL DEFAULT (datetime('now'))
+);
+```
+
+**Règles métier (implémentées et testées dans `core/`)** :
+- Une vente décrémente le stock **dans une transaction** : si un article manque, tout est annulé.
+- Stock jamais négatif ; quantité saisie toujours validée (> 0, entier).
+- Toute action sensible (connexion, vente, modification de stock) est consignée dans `journal`.
+- Un médicament dont le stock passe sous le seuil apparaît dans les **alertes**.
+
+---
+
+## 6. API — point d'accès unique
+
+Tous les échanges passent par **JSON** sur HTTP(S). Authentification par en-tête
+`Authorization: Bearer <jeton>`.
+
+| Méthode | Route | Rôle | Description |
+|---|---|---|---|
+| POST | `/api/auth/connexion` | public | Connexion → renvoie un jeton |
+| POST | `/api/auth/comptes` | pharmacien | Créer un compte utilisateur |
+| GET | `/api/medicaments` | connecté | Liste + recherche (`?recherche=`) |
+| POST | `/api/medicaments` | pharmacien | Ajouter un médicament |
+| PUT | `/api/medicaments/{id}` | pharmacien | Modifier (dont réapprovisionnement) |
+| DELETE | `/api/medicaments/{id}` | pharmacien | Supprimer |
+| GET | `/api/alertes` | connecté | Médicaments sous le seuil |
+| POST | `/api/ventes` | connecté | Enregistrer une vente (panier) |
+| GET | `/api/ventes` | pharmacien | Historique des ventes |
+| GET | `/api/stats` | pharmacien | Chiffres du tableau de bord |
+| POST | `/api/assistant/chat` | connecté | Question au modèle IA (phase E) |
+
+**Règles d'API** :
+- Entrées validées par des modèles **Pydantic** avant de toucher au code métier.
+- Sans jeton valide → `401` ; sans le bon rôle → `403`.
+- Messages d'erreur **en français**, clairs et sans fuite d'information technique.
+- L'API est la **seule** porte d'entrée : ni le client terminal, ni le client web ne
+  touchent à SQLite directement.
+
+---
+
+## 7. Sécurité
+
+Les données de santé imposent une discipline stricte :
+
+| Menace | Parade |
+|---|---|
+| Vol de mot de passe | hachage **bcrypt** ; jamais stocké en clair |
+| Session volée | jetons **JWT signés** avec expiration (12 h) et secret dans `.env` |
+| Accès non autorisé | **rôles** : `pharmacien` (tout) / `vendeur` (ventes + lecture stock) |
+| Espionnage réseau | **HTTPS** partout (assuré par Tailscale à distance) |
+| Intrusion silencieuse | **journal d'audit** : qui a fait quoi, quand |
+| Perte de données | **sauvegardes automatiques** quotidiennes + avant chaque mise à jour |
+| Fuite vers l'IA | l'assistant ne reçoit **que** la question posée + un contexte explicitement autorisé |
+
+Règles d'hygiène :
+- `.env` (secrets) et `data/` (base) **jamais** versionnés dans git.
+- Le port 8000 n'est **jamais** ouvert directement sur Internet : on passe par Tailscale.
+- Tout est commenté pour que le propriétaire comprenne sa propre sécurité.
+
+---
+
+## 8. Phases de réalisation
+
+Chaque phase se termine par des tests qui passent et un **commit git**. On ne passe à la
+phase suivante qu'après validation ensemble.
+
+### Phase 0 — Socle du projet
+- Créer `pharmacie/`, `venv`, `git init`, `requirements.txt`, `.gitignore`, `.env.example`, `README.md`.
+- `serveur/main.py` minimal (page d'accueil + route `/api/sante` : état du serveur + profil monnaie).
+- **Ça marche si** : `uvicorn serveur.main:app --reload` démarre et répond.
+
+### Phase 1 — Cœur métier (`serveur/core/`) — la base de tout
+- `base_donnees.py` (connexion SQLite, WAL, clés étrangères), `schema.sql`.
+- `securite.py` : création de compte, connexion, hachage bcrypt, rôles, jetons JWT.
+- `stock.py` : ajouter/modifier/supprimer/rechercher, réapprovisionner, alertes.
+- `ventes.py` : enregistrer une vente (transaction + décrément du stock), historique.
+- Tests : `test_securite.py`, `test_stock.py`, `test_ventes.py` (base temporaire isolée).
+- **Ça marche si** : `pytest` est vert ; un petit script de démonstration gère stock et ventes de bout en bout.
+
+### Phase 2 — API (`serveur/api/`)
+- `schemas.py` (validation Pydantic), `dependances.py` (jeton → utilisateur courant).
+- Routes auth / stock / ventes / alertes / stats, avec rôles et journal d'audit.
+- Tests : `test_api.py` (TestClient : connexion, 401/403, vente complète).
+- **Ça marche si** : `pytest` est vert ; un `curl` permet de se connecter, lister le stock, vendre ; sans jeton → 401.
+
+### Phase 3 — Client terminal (`client-terminal/`) — le PC de la pharmacie
+- App **Textual** : écrans connexion → accueil → stock → caisse.
+- **Cliquable à la souris** (boutons, tableau triable) + navigation clavier.
+- `api_client.py` : appels HTTP **asynchrones** (l'interface ne se fige jamais).
+- **Ça marche si** : on se connecte au PC, on voit le stock, on vend ; les données sont identiques à celles vues ensuite sur le téléphone.
+
+### Phase 4 — Client web (`serveur/web/`) — téléphone et tablette
+- Page unique **mobile-first** : connexion, tableau de bord, stock, caisse.
+- JavaScript simple (`fetch`), gros boutons tactiles, affichage des prix en monnaie locale.
+- Servi par FastAPI à la racine (`/`), l'API restant sous `/api/`.
+- **Ça marche si** : sur le même Wi-Fi, le téléphone ouvre `http://<IP-du-PC>:8000` et tout fonctionne au doigt.
+
+### Phase 5 — Assistant IA (`serveur/services/`)
+- `assistant.py` : **interface abstraite** `Assistant` → le reste du code ne sait pas quel modèle répond.
+- Première implémentation : **Ollama** (modèle local, gratuit, données privées).
+- Seconde implémentation (optionnelle) : modèle cloud (OpenAI/Claude/Mistral) — un seul fichier à changer.
+- Écrans de chat ajoutés au terminal et au web.
+- **Règles de confidentialité** : seules la question et une liste de médicaments (sans prix ni données personnelles) partent vers le modèle.
+- **Ça marche si** : poser une question ("quel sirop contre la toux avons-nous ?") produit une réponse utile sans aucune donnée sensible envoyée.
+
+### Phase 6 — Mise en service et accès partout
+- **Tailscale** sur le PC et le téléphone → accès distant chiffré : `https://<machine>.ts.net`.
+- Sauvegarde automatique : `scripts/sauvegarde.sh` + tâche cron quotidienne.
+- Démarrage automatique du serveur : unité systemd `pharmacie.service`.
+- Activation du journal d'audit, création des comptes réels, changement du secret.
+- **Ça marche si** : on accède depuis la 4G ; après redémarrage du PC tout se relance seul ; une sauvegarde datée existe chaque jour.
+
+---
+
+## 9. Conventions de code
+
+- **Noms** : modules et fonctions en `snake_case`, classes en `PascalCase` (PEP 8).
+- **Français** pour le domaine métier (`ajouter_medicament`, `enregistrer_vente`) ;
+  anglais pour les mots techniques imposés (routes, classes Textual).
+- **Types** : annotations de type partout (aide à éviter les bugs et documente le code).
+- **Erreurs** : exceptions métier dédiées avec messages en français
+  (`ErreurStock`, `ErreurAuthentification`) — jamais de message brut de base de données.
+- **Tests** : chaque fonction métier est testée ; on n'ajoute pas de fonction sans test.
+- **Commentaires** : en français, orientés "pourquoi" plutôt que "quoi".
+
+---
+
+## 10. Risques et points d'attention
+
+| Risque | Réponse |
+|---|---|
+| Erreurs d'arrondi sur les prix | montants en **entiers (unités mineures)**, dès le départ |
+| Deux utilisateurs modifient en même temps | un seul processus écrit (le serveur) + SQLite **WAL** |
+| L'interface fige pendant un appel réseau | appels **asynchrones** (httpx async, fetch) |
+| Mot de passe faible | règle de longueur minimale à la création, hachage bcrypt |
+| Panne du PC | sauvegardes quotidiennes + restauration documentée |
+| Le modèle IA reçoit des données sensibles | couche `services/` avec liste blanche stricte |
+| Dépendance à un seul appareil | la base est sur le serveur ; n'importe quel navigateur suffit |
+
+---
+
+## 11. Hors périmètre (pour l'instant, non oubliés)
+
+- Impression de tickets de caisse (imprimante thermique ESC/POS) — faisable plus tard
+- Lecteur de code-barres — s'intègre comme un clavier, faisable plus tard
+- Gestion des ordonnances et des stocks de stupéfiants réglementés
+- Interface en langues multiples (défaut : **français**)
+
+---
+
+## 12. Questions ouvertes
+
+1. Nom du projet : `pharmacie` te convient-il (ou un nom de marque) ?
+2. ~~Monnaie locale~~ **Résolu le 2026-11-03** : **FCFA (XOF) en priorité** ; euro/dollar possibles plus tard via 3 valeurs de configuration (voir §5).
+3. Matériel serveur : le PC de la pharmacie, un petit ordinateur dédié, ou un Raspberry Pi ?
+4. Nombre approximatif d'utilisateurs simultanés ? (SQLite tient très bien jusqu'à ~10-20)
+5. Rôles suffisants pour démarrer : `pharmacien` et `vendeur` ?
+
+---
+
+## 13. Prochaine étape
+
+Passer en **mode Build** pour démarrer la **Phase 0**, puis enchaîner les phases une à une,
+chacune validée par les tests (`pytest`) et un essai manuel avant de passer à la suivante.
