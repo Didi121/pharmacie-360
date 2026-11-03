@@ -64,7 +64,8 @@ CREATE TABLE IF NOT EXISTS lignes_vente (
     vente_id          INTEGER NOT NULL REFERENCES ventes(id) ON DELETE CASCADE,
     medicament_id     INTEGER NOT NULL REFERENCES medicaments(id),
     quantite          INTEGER NOT NULL CHECK (quantite > 0),
-    prix_unitaire_min INTEGER NOT NULL               -- unités mineures
+    prix_unitaire_min INTEGER NOT NULL,               -- prix de vente TTC, unités mineures
+    prix_achat_min    INTEGER NOT NULL DEFAULT 0      -- prix d'achat FIGÉ à la vente (marge exacte)
 );
 
 -- Commandes fournisseurs : préparation, envoi, réception (entrée en stock).

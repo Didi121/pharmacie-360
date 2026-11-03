@@ -64,6 +64,11 @@ def _migrations(conn: sqlite3.Connection) -> None:
         conn.execute(
             "ALTER TABLE utilisateurs ADD COLUMN permissions TEXT NOT NULL DEFAULT ''"
         )
+    colonnes_ventes = {ligne["name"] for ligne in conn.execute("PRAGMA table_info(lignes_vente)")}
+    if "prix_achat_min" not in colonnes_ventes:
+        conn.execute(
+            "ALTER TABLE lignes_vente ADD COLUMN prix_achat_min INTEGER NOT NULL DEFAULT 0"
+        )
 
 
 @contextmanager

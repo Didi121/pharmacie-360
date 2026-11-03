@@ -103,16 +103,18 @@ def test_obtention_vente_avec_lignes(conn, pharmacien, paracetamol):
 
 # VEN-09 : les statistiques sont exactes, avant et après une vente.
 def test_statistiques(conn, pharmacien, paracetamol):
-    assert ventes.statistiques(conn) == {
-        "nb_medicaments": 1,
-        "nb_alertes": 0,
-        "total_ventes_jour_min": 0,
-        "nb_ventes_jour": 0,
-    }
+    stats = ventes.statistiques(conn)
+    assert stats["nb_medicaments"] == 1
+    assert stats["nb_alertes"] == 0
+    assert stats["total_ventes_jour_min"] == 0
+    assert stats["marge_jour_min"] == 0
+    assert stats["tva_jour_min"] == 0
+    assert stats["nb_ventes_jour"] == 0
     ventes.enregistrer_vente(conn, [{"medicament_id": paracetamol, "quantite": 2}], pharmacien)
     stats = ventes.statistiques(conn)
     assert stats["nb_ventes_jour"] == 1
     assert stats["total_ventes_jour_min"] == 600
+    assert stats["marge_jour_min"] == 300          # 2 × (300 - 150)
 
 
 # VEN-10 : chaque vente est tracée dans le journal d'audit.

@@ -44,6 +44,11 @@ IA_URL = os.getenv("PHARMACIE_IA_URL", "http://localhost:11434")
 # lors de l'immatriculation fiscale de l'établissement.
 FACTURE_PREFIXE = os.getenv("PHARMACIE_FACTURE_PREFIXE", "F")
 
+# --- Fiscalité ---
+# Taux de TVA « en dedans » : les prix de vente sont TTC ; HT = TTC / (1 + taux).
+# 0.18 = 18 % (taux UEMOA par défaut). Mettre 0 pour une activité non assujettie.
+TVA_TAUX = float(os.getenv("PHARMACIE_TVA", "0.18"))
+
 # --- Sécurité de la connexion ---
 # Limite anti force-brute : nombre maximal d'échecs par compte/adresse, par fenêtre.
 MAX_ECHECS_CONNEXION = int(os.getenv("PHARMACIE_MAX_ECHECS", "5"))

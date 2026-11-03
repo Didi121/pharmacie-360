@@ -92,7 +92,8 @@ def export_csv(
     ecrivain = csv.DictWriter(
         tampon,
         fieldnames=["id", "cree_le", "vendeur", "client_nom", "facture_numero",
-                    "total_min", "mode_paiement", "statut"],
+                    "total_min", "marge_min", "mode_paiement", "statut"],
+        delimiter=";",
     )
     ecrivain.writeheader()
     for ligne in lignes:

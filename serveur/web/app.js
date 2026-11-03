@@ -235,6 +235,8 @@ async function chargerTableau() {
       $("stat-medicaments").textContent = stats.nb_medicaments;
       $("stat-ventes").textContent = stats.nb_ventes_jour;
       $("stat-total").textContent = formaterPrix(stats.total_ventes_jour_min);
+      $("stat-marge").textContent = formaterPrix(stats.marge_jour_min);
+      $("stat-tva").textContent = formaterPrix(stats.tva_jour_min);
     } else {
       $("message-tableau").textContent = "Tableau de bord détaillé réservé au pharmacien.";
     }
@@ -401,19 +403,24 @@ async function chargerFournisseursPourFormulaire() {
 async function chargerProduits() {
   try {
     produitsCache = await api("/medicaments");
-    $("liste-produits").innerHTML = produitsCache.map((m) => (
-      "<li>" +
-      "<div class='infos'><div class='nom'>" + echapper(m.nom) + "</div>" +
-      "<div class='detail'>" + echapper(m.code) + " · achat " + formaterPrix(m.prix_achat_min) +
-      " · vente " + formaterPrix(m.prix_vente_min) + " · stock " + m.stock +
-      " (seuil " + m.seuil_alerte + ")" +
-      (m.numero_lot ? " · lot " + echapper(m.numero_lot) : "") +
-      (m.date_peremption ? " · péremption " + m.date_peremption : "") +
-      "</div></div>" +
-      "<button data-editer-produit='" + m.id + "' title='Modifier'>✏️</button>" +
-      "<button data-supprimer-produit='" + m.id + "' title='Supprimer'>🗑</button>" +
-      "</li>"
-    )).join("");
+    $("liste-produits").innerHTML = produitsCache.map((m) => {
+      const marge = m.prix_vente_min - m.prix_achat_min;
+      const margePourcent = m.prix_achat_min > 0 ? Math.round(marge / m.prix_achat_min * 100) : 0;
+      return (
+        "<li>" +
+        "<div class='infos'><div class='nom'>" + echapper(m.nom) + "</div>" +
+        "<div class='detail'>" + echapper(m.code) + " · achat " + formaterPrix(m.prix_achat_min) +
+        " · vente " + formaterPrix(m.prix_vente_min) +
+        " · marge " + formaterPrix(marge) + " (" + margePourcent + " %)" +
+        " · stock " + m.stock + " (seuil " + m.seuil_alerte + ")" +
+        (m.numero_lot ? " · lot " + echapper(m.numero_lot) : "") +
+        (m.date_peremption ? " · péremption " + m.date_peremption : "") +
+        "</div></div>" +
+        "<button data-editer-produit='" + m.id + "' title='Modifier'>✏️</button>" +
+        "<button data-supprimer-produit='" + m.id + "' title='Supprimer'>🗑</button>" +
+        "</li>"
+      );
+    }).join("");
     if (produitsCache.length === 0) {
       $("liste-produits").innerHTML = "<li class='sous-titre'>Aucun produit.</li>";
     }
@@ -602,14 +609,21 @@ async function chargerCommandes() {
       "<div class='detail'>" + c.cree_le.slice(0, 16).replace("T", " ") + " · " + c.nb_lignes +
       " ligne(s) · " + c.nb_articles + " article(s) · " + c.statut + "</div></div>" +
       "<button data-detail-commande='" + c.id + "'>👁</button>" +
+      "<button data-exporter-commande='" + c.id + "' title='Exporter CSV'>⬇</button>" +
       (c.statut === "brouillon" ? "<button data-statut-commande='" + c.id + "' data-statut='envoyee' title='Marquer envoyée'>✉️</button>" : "") +
-      (c.statut === "envoyee" ? "<button data-statut-commande='" + c.id + "' data-statut='recue' title='Réceptionner (entrée en stock)'>📦</button>" : "") +
+      (c.statut === "envoyee" ? "<button data-receptionner-commande='" + c.id + "' title='Réceptionner (quantités réelles)'>📥</button>" : "") +
+      (c.statut === "envoyee" ? "<button data-statut-commande='" + c.id + "' data-statut='recue' title='Tout reçu d'un coup'>📦</button>" : "") +
       (c.statut === "brouillon" ? "<button data-supprimer-commande='" + c.id + "'>🗑</button>" : "") +
       "</li>"
     )).join("");
     if (commandes.length === 0) {
       $("liste-commandes").innerHTML = "<li class='sous-titre'>Aucune commande pour l'instant.</li>";
     }
+
+    // menu des fournisseurs pour l'import CSV
+    const fournisseurs = await api("/fournisseurs");
+    $("import-fournisseur").innerHTML = "<option value=''>Fournisseur…</option>" +
+      fournisseurs.map((f) => "<option value='" + f.id + "'>" + echapper(f.nom) + "</option>").join("");
   } catch (erreur) {
     afficherToast(erreur.message, true);
   }
@@ -687,6 +701,157 @@ async function chargerDetailCommande(identifiant) {
   }
 }
 
+// --- Réception guidée (quantités réelles + lot/péremption) --------------------
+async function ouvrirReception(identifiant) {
+  try {
+    const c = await api("/commandes/" + identifiant);
+    $("reception-commande").innerHTML =
+      "<div class='carte' id='reception-formulaire'>" +
+      "<h3>📥 Réception de la commande n° " + c.id + " — " + echapper(c.fournisseur_nom) + "</h3>" +
+      "<p class='sous-titre'>Saisir la quantité réellement livrée, le lot et la péremption.</p>" +
+      "<label>Remplir depuis un CSV (code;quantite;lot;peremption) : <input type='file' id='fichier-reception' accept='.csv,text/csv'></label>" +
+      c.lignes.map((l) => (
+        "<li class='detail' data-ligne-reception data-medicament='" + l.medicament_id + "'>" +
+        "<div class='nom'>" + echapper(l.nom) + " (" + echapper(l.code) + ") — commandé : " + l.quantite + "</div>" +
+        "<div class='champs-entree'>" +
+        "<input class='saisie-quantite' type='number' min='1' value='" + l.quantite + "' data-quantite-reception> " +
+        "<input class='saisie-lot' placeholder='N° lot' data-lot-reception> " +
+        "<input class='saisie-peremption' type='date' data-peremption-reception>" +
+        "</div></li>"
+      )).join("") +
+      "<button id='bouton-valider-reception' class='principal' data-commande='" + c.id + "'>✅ Valider la réception (entrée en stock)</button>" +
+      "<button onclick=\"document.getElementById('reception-commande').innerHTML=''\">✕ Fermer</button>" +
+      "</div>";
+    $("reception-commande").scrollIntoView({ behavior: "smooth" });
+  } catch (erreur) {
+    afficherToast(erreur.message, true);
+  }
+}
+
+async function validerReception(identifiant) {
+  const lignes = [];
+  for (const bloc of document.querySelectorAll("[data-ligne-reception]")) {
+    const quantite = parseInt(bloc.querySelector("[data-quantite-reception]").value, 10);
+    if (!quantite || quantite <= 0) {
+      afficherToast("Quantité invalide pour une ligne.", true);
+      return;
+    }
+    lignes.push({
+      medicament_id: parseInt(bloc.dataset.medicament, 10),
+      quantite,
+      numero_lot: bloc.querySelector("[data-lot-reception]").value.trim(),
+      date_peremption: bloc.querySelector("[data-peremption-reception]").value,
+    });
+  }
+  try {
+    await api("/commandes/" + identifiant + "/receptionner", {
+      method: "POST",
+      body: JSON.stringify({ lignes }),
+    });
+    afficherToast("Réception enregistrée — stock entré ✓");
+    $("reception-commande").innerHTML = "";
+    chargerCommandes();
+  } catch (erreur) {
+    afficherToast(erreur.message, true);
+  }
+}
+
+// --- CSV : téléchargement, parsing, import -------------------------------------
+async function telechargerCsv(chemin, nomFichier) {
+  try {
+    const reponse = await fetch("/api" + chemin, {
+      headers: { Authorization: "Bearer " + etat.jeton },
+    });
+    if (!reponse.ok) { afficherToast("Export impossible.", true); return; }
+    const blob = await reponse.blob();
+    const lien = document.createElement("a");
+    lien.href = URL.createObjectURL(blob);
+    lien.download = nomFichier;
+    lien.click();
+    URL.revokeObjectURL(lien.href);
+  } catch (erreur) {
+    afficherToast(erreur.message, true);
+  }
+}
+
+function parserCsv(texte) {
+  // Format attendu : entête facultative (première cellule « code »), séparateur « ; ».
+  const lignes = texte.split(/\r?\n/).filter((l) => l.trim() !== "");
+  const resultat = lignes.map((l) => l.split(";").map((c) => c.trim()));
+  if (resultat.length > 0 && resultat[0][0].toLowerCase() === "code") {
+    resultat.shift();
+  }
+  return resultat;
+}
+
+async function importerCommandeCsv() {
+  const fichier = $("fichier-import-commande");
+  const fournisseurId = parseInt($("import-fournisseur").value || "0", 10);
+  if (!fournisseurId) { afficherToast("Choisissez d'abord le fournisseur.", true); return; }
+  if (!fichier.files.length) return;
+  const texte = await fichier.files[0].text();
+  const lignes = parserCsv(texte);
+  if (lignes.length === 0) { afficherToast("CSV vide.", true); return; }
+  const medicaments = await api("/medicaments");
+  const parCode = new Map(medicaments.map((m) => [m.code, m.id]));
+  const commande = [];
+  const inconnus = [];
+  for (const [code, quantiteBrute] of lignes) {
+    const quantite = parseInt(quantiteBrute, 10);
+    const identifiant = parCode.get(code);
+    if (!identifiant) { inconnus.push(code); continue; }
+    if (!quantite || quantite <= 0) { inconnus.push(code + " (quantité invalide)"); continue; }
+    commande.push({ medicament_id: identifiant, quantite });
+  }
+  if (inconnus.length > 0) {
+    afficherToast("Codes inconnus ou invalides : " + inconnus.join(", "), true);
+    return;
+  }
+  if (commande.length === 0) { afficherToast("Aucune ligne valide.", true); return; }
+  try {
+    await api("/commandes", {
+      method: "POST",
+      body: JSON.stringify({ fournisseur_id: fournisseurId, lignes: commande }),
+    });
+    afficherToast("Commande importée (" + commande.length + " ligne(s)) ✓");
+    fichier.value = "";
+    chargerCommandes();
+  } catch (erreur) {
+    afficherToast(erreur.message, true);
+  }
+}
+
+async function importerReceptionCsv(evenement) {
+  // Remplit le formulaire de réception depuis code;quantite;lot;peremption
+  const fichier = evenement.target.files[0];
+  if (!fichier) return;
+  const texte = await fichier.text();
+  const lignes = parserCsv(texte);
+  const blocs = document.querySelectorAll("[data-ligne-reception]");
+  const parMedicament = new Map();
+  // On retrouve le code de chaque ligne via la commande courante (déjà chargée dans chargerCommandes ? non : recharger).
+  try {
+    const commande = await api("/commandes/" + $("bouton-valider-reception").dataset.commande);
+    for (const l of commande.lignes) {
+      parMedicament.set(String(l.medicament_id), l);
+    }
+  } catch (_) { /* formulaire déjà fermé */ }
+  let remplis = 0;
+  for (const [code, quantite, lot, peremption] of lignes) {
+    for (const bloc of blocs) {
+      const commandeLigne = parMedicament.get(bloc.dataset.medicament);
+      if (commandeLigne && commandeLigne.code === code) {
+        bloc.querySelector("[data-quantite-reception]").value = quantite || "";
+        bloc.querySelector("[data-lot-reception]").value = lot || "";
+        bloc.querySelector("[data-peremption-reception]").value = peremption || "";
+        remplis += 1;
+        break;
+      }
+    }
+  }
+  afficherToast(remplis > 0 ? "CSV appliqué : " + remplis + " ligne(s) ✓" : "Aucune ligne reconnue.", !remplis);
+}
+
 // --- Ventes, factures, annulation, export (pharmacien) ------------------------
 async function chargerVentes() {
   try {
@@ -727,7 +892,10 @@ async function chargerDetailVente(identifiant) {
       (v.client_nom ? "<p class='detail'>Client : " + echapper(v.client_nom) +
         (v.client_telephone ? " · " + echapper(v.client_telephone) : "") + "</p>" : "") +
       "<ul class='liste'>" + lignes + "</ul>" +
-      "<p class='total'>Total : " + formaterPrix(v.total_min) + "</p>" +
+      "<p class='detail'>Total HT : " + formaterPrix(v.ht_min) + "</p>" +
+      "<p class='detail'>TVA : " + formaterPrix(v.tva_min) + "</p>" +
+      "<p class='total'>Total TTC : " + formaterPrix(v.total_min) + "</p>" +
+      "<p class='detail'>Marge : " + formaterPrix(v.marge_min) + "</p>" +
       "<p class='detail'>Paiement : " + v.mode_paiement +
         (v.reference_paiement ? " · réf. " + echapper(v.reference_paiement) : "") + "</p>" +
       (v.statut === "annulee" ? "<p class='stock-faible'>⚠ VENTE ANNULÉE</p>" : "") +
@@ -1035,6 +1203,8 @@ $("bouton-annuler-produit").addEventListener("click", viderFormulaireProduit);
 $("formulaire-fournisseur").addEventListener("submit", enregistrerFournisseur);
 $("bouton-export-ventes").addEventListener("click", exporterVentes);
 $("bouton-creer-commandes").addEventListener("click", creerCommandesSuggestions);
+$("bouton-export-suggestions").addEventListener("click", () => telechargerCsv("/export/suggestions", "suggestions.csv"));
+$("fichier-import-commande").addEventListener("change", importerCommandeCsv);
 $("formulaire-compte").addEventListener("submit", creerCompte);
 $("formulaire-mon-mdp").addEventListener("submit", changerMonMotDePasse);
 $("bouton-encaisser").addEventListener("click", encaisser);
@@ -1060,6 +1230,9 @@ document.addEventListener("click", (evenement) => {
   if (cible.dataset.detailCommande) chargerDetailCommande(cible.dataset.detailCommande);
   if (cible.dataset.statutCommande) changerStatutCommande(cible.dataset.statutCommande, cible.dataset.statut);
   if (cible.dataset.supprimerCommande) supprimerCommande(cible.dataset.supprimerCommande, cible);
+  if (cible.dataset.exporterCommande) telechargerCsv("/export/commandes/" + cible.dataset.exporterCommande, "commande-" + cible.dataset.exporterCommande + ".csv");
+  if (cible.dataset.receptionnerCommande) ouvrirReception(cible.dataset.receptionnerCommande);
+  if (cible.id === "bouton-valider-reception") validerReception(cible.dataset.commande);
   if (cible.dataset.reinitMdp) reinitialiserMotDePasse(cible.dataset.reinitMdp);
   if (cible.dataset.plus) modifierQuantite(cible.dataset.plus, +1);
   if (cible.dataset.moins) modifierQuantite(cible.dataset.moins, -1);
@@ -1070,6 +1243,7 @@ document.addEventListener("change", (evenement) => {
   const cible = evenement.target;
   if (cible.dataset.compteModule) enregistrerModules(cible.dataset.compteModule);
   if (cible.dataset.comptePermission) enregistrerPermissions(cible.dataset.comptePermission);
+  if (cible.id === "fichier-reception") importerReceptionCsv(evenement);
 });
 
 // --- Démarrage ---------------------------------------------------------------

@@ -135,3 +135,14 @@ class DemandeCommande(BaseModel):
 
 class DemandeStatutCommande(BaseModel):
     statut: str = Field(pattern="^(brouillon|envoyee|recue)$")
+
+
+class LigneReception(BaseModel):
+    medicament_id: int = Field(gt=0)
+    quantite: int = Field(gt=0)
+    numero_lot: str = Field(default="", max_length=100)
+    date_peremption: str = Field(default="", max_length=10)
+
+
+class DemandeReception(BaseModel):
+    lignes: list[LigneReception] = Field(min_length=1)

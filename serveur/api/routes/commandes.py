@@ -1,9 +1,11 @@
 """Routes des commandes fournisseurs : préparation, suggestions, envoi, réception."""
 from __future__ import annotations
 
+import csv
+import io
 import sqlite3
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 
 from .. import dependances, schemas
 from ...core import commandes
@@ -83,6 +85,76 @@ def changer_statut(
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)
         ) from exc
+
+
+@routeur.post("/commandes/{commande_id}/receptionner")
+def receptionner(
+    commande_id: int,
+    demande: schemas.DemandeReception,
+    autorise: dict = Depends(dependances.exiger_permission("recevoir_commande")),
+    conn: sqlite3.Connection = Depends(dependances.obtenir_connexion),
+):
+    """Réceptionne une commande envoyée : les quantités réellement livrées entrent en stock."""
+    try:
+        return commandes.receptionner_commande(
+            conn, commande_id,
+            [ligne.model_dump() for ligne in demande.lignes],
+            utilisateur_id=autorise["id"],
+        )
+    except commandes.ErreurCommande as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)
+        ) from exc
+
+
+@routeur.get("/export/commandes/{commande_id}")
+def export_commande_csv(
+    commande_id: int,
+    _autorise: dict = Depends(dependances.exiger_module("commandes")),
+    conn: sqlite3.Connection = Depends(dependances.obtenir_connexion),
+):
+    """Export CSV d'une commande (à transmettre au fournisseur)."""
+    try:
+        commande = commandes.obtenir_commande(conn, commande_id)
+    except commandes.ErreurCommande as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)
+        ) from exc
+    tampon = io.StringIO()
+    ecrivain = csv.DictWriter(tampon, fieldnames=["code", "nom", "quantite"], delimiter=";")
+    ecrivain.writeheader()
+    for ligne in commande["lignes"]:
+        ecrivain.writerow({"code": ligne["code"], "nom": ligne["nom"], "quantite": ligne["quantite"]})
+    return Response(
+        content=tampon.getvalue(),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="commande-{commande_id}.csv"'},
+    )
+
+
+@routeur.get("/export/suggestions")
+def export_suggestions_csv(
+    _autorise: dict = Depends(dependances.exiger_module("commandes")),
+    conn: sqlite3.Connection = Depends(dependances.obtenir_connexion),
+):
+    """Export CSV de la suggestion de fin de journée."""
+    tampon = io.StringIO()
+    ecrivain = csv.DictWriter(
+        tampon,
+        fieldnames=["code", "nom", "fournisseur", "stock", "besoin", "a_commander"],
+        delimiter=";",
+    )
+    ecrivain.writeheader()
+    for s in commandes.suggestions(conn):
+        ecrivain.writerow({
+            "code": s["code"], "nom": s["nom"], "fournisseur": s["fournisseur_nom"],
+            "stock": s["stock"], "besoin": s["besoin"], "a_commander": s["a_commander"],
+        })
+    return Response(
+        content=tampon.getvalue(),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="suggestions.csv"'},
+    )
 
 
 @routeur.delete("/commandes/{commande_id}", status_code=status.HTTP_204_NO_CONTENT)

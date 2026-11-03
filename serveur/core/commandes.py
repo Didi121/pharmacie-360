@@ -10,6 +10,7 @@ import sqlite3
 
 from .base_donnees import transaction
 from .securite import journaliser_sans_commit
+from .stock import _valider_date
 
 STATUTS: tuple[str, ...] = ("brouillon", "envoyee", "recue")
 
@@ -198,3 +199,72 @@ def supprimer_commande(
         journaliser_sans_commit(
             conn, utilisateur_id, "suppression_commande", f"Suppression de la commande n°{commande_id}"
         )
+
+
+def receptionner_commande(
+    conn: sqlite3.Connection,
+    commande_id: int,
+    lignes: list[dict],
+    *,
+    utilisateur_id: int | None = None,
+) -> dict:
+    """Réceptionne une commande émise : les quantités RÉELLEMENT livrées entrent en stock.
+
+    lignes : liste de {"medicament_id": int, "quantite": int, "numero_lot": str,
+    "date_peremption": str}. Le fournisseur est celui de la commande. Chaque
+    réception est journalisée avec le numéro de commande (traçabilité).
+    """
+    commande = obtenir_commande(conn, commande_id)
+    if commande["statut"] != "envoyee":
+        raise ErreurCommande("Seule une commande « envoyee » peut être réceptionnée.")
+    if not lignes:
+        raise ErreurCommande("La réception est vide.")
+    medicaments_commande = {l["medicament_id"] for l in commande["lignes"]}
+    with transaction(conn):
+        for ligne in lignes:
+            try:
+                medicament_id = int(ligne["medicament_id"])
+                quantite = int(ligne["quantite"])
+            except (KeyError, TypeError, ValueError) as exc:
+                raise ErreurCommande(
+                    "Chaque ligne doit contenir medicament_id et quantite (entiers)."
+                ) from exc
+            if medicament_id not in medicaments_commande:
+                raise ErreurCommande(
+                    f"L'article n°{medicament_id} ne fait pas partie de la commande n°{commande_id}."
+                )
+            if quantite <= 0:
+                raise ErreurCommande("La quantité reçue doit être un entier strictement positif.")
+            medicament = conn.execute(
+                "SELECT * FROM medicaments WHERE id = ?", (medicament_id,)
+            ).fetchone()
+            lot = str(ligne.get("numero_lot", "")).strip()
+            peremption = str(ligne.get("date_peremption", "")).strip()
+            conn.execute(
+                "UPDATE medicaments SET stock = stock + ?, modifie_le = datetime('now') WHERE id = ?",
+                (quantite, medicament_id),
+            )
+            champs: dict[str, object] = {}
+            if lot:
+                champs["numero_lot"] = lot
+            if peremption:
+                champs["date_peremption"] = _valider_date(peremption)
+            if champs:
+                assignments = ", ".join(f"{champ} = ?" for champ in champs)
+                conn.execute(
+                    f"UPDATE medicaments SET {assignments}, modifie_le = datetime('now') WHERE id = ?",
+                    (*champs.values(), medicament_id),
+                )
+            details = (
+                f"Réception commande n°{commande_id} : +{quantite} pour « {medicament['nom']} »"
+            )
+            if lot:
+                details += f" (lot {lot})"
+            if peremption:
+                details += f" (péremption {peremption})"
+            journaliser_sans_commit(conn, utilisateur_id, "reception_commande", details)
+        conn.execute(
+            "UPDATE commandes SET statut = 'recue', envoye_le = datetime('now') WHERE id = ?",
+            (commande_id,),
+        )
+    return obtenir_commande(conn, commande_id)

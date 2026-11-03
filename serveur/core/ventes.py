@@ -8,11 +8,22 @@ from __future__ import annotations
 import sqlite3
 from datetime import datetime
 
-from . import facturation, partenaires, stock
+from . import config, facturation, partenaires, stock
 from .base_donnees import transaction
 from .securite import journaliser_sans_commit
 
 MODES_PAIEMENT: tuple[str, ...] = ("especes", "momo", "carte")
+
+
+def decomposition_ttc(total_ttc_min: int) -> dict:
+    """Décompose un total TTC en HT / TVA (TVA « en dedans »).
+
+    HT = TTC / (1 + taux), TVA = TTC - HT. Arrondis au franc près.
+    """
+    if config.TVA_TAUX <= 0:
+        return {"ht_min": total_ttc_min, "tva_min": 0, "ttc_min": total_ttc_min}
+    ht = round(total_ttc_min / (1 + config.TVA_TAUX))
+    return {"ht_min": ht, "tva_min": total_ttc_min - ht, "ttc_min": total_ttc_min}
 
 
 class ErreurVente(Exception):
@@ -89,10 +100,11 @@ def enregistrer_vente(
         for medicament, quantite in detail:
             conn.execute(
                 """
-                INSERT INTO lignes_vente (vente_id, medicament_id, quantite, prix_unitaire_min)
-                VALUES (?, ?, ?, ?)
+                INSERT INTO lignes_vente (vente_id, medicament_id, quantite, prix_unitaire_min, prix_achat_min)
+                VALUES (?, ?, ?, ?, ?)
                 """,
-                (vente_id, medicament["id"], quantite, medicament["prix_vente_min"]),
+                (vente_id, medicament["id"], quantite,
+                 medicament["prix_vente_min"], medicament["prix_achat_min"]),
             )
             conn.execute(
                 "UPDATE medicaments SET stock = stock - ?, modifie_le = datetime('now') WHERE id = ?",
@@ -131,13 +143,18 @@ def obtenir_vente(conn: sqlite3.Connection, vente_id: int) -> dict:
         raise ErreurVente(f"Aucune vente avec l'identifiant {vente_id}.")
     lignes = conn.execute(
         """
-        SELECT l.quantite, l.prix_unitaire_min, m.nom, m.code
+        SELECT l.quantite, l.prix_unitaire_min, l.prix_achat_min, m.nom, m.code
         FROM lignes_vente l
         JOIN medicaments m ON m.id = l.medicament_id
         WHERE l.vente_id = ?
         """,
         (vente_id,),
     ).fetchall()
+    marge_min = sum(
+        (ligne["prix_unitaire_min"] - ligne["prix_achat_min"]) * ligne["quantite"]
+        for ligne in lignes
+    )
+    fiscal = decomposition_ttc(vente["total_min"])
     return {
         "id": vente["id"],
         "utilisateur_id": vente["utilisateur_id"],
@@ -145,7 +162,10 @@ def obtenir_vente(conn: sqlite3.Connection, vente_id: int) -> dict:
         "client_id": vente["client_id"],
         "client_nom": vente["client_nom"],
         "client_telephone": vente["client_telephone"],
-        "total_min": vente["total_min"],
+        "total_min": vente["total_min"],           # TTC
+        "ht_min": fiscal["ht_min"],
+        "tva_min": fiscal["tva_min"],
+        "marge_min": marge_min,                    # marge brute (vente - achat figé)
         "mode_paiement": vente["mode_paiement"],
         "reference_paiement": vente["reference_paiement"],
         "statut": vente["statut"],
@@ -157,17 +177,20 @@ def obtenir_vente(conn: sqlite3.Connection, vente_id: int) -> dict:
 
 
 def lister_ventes(conn: sqlite3.Connection, *, limite: int = 100) -> list[dict]:
-    """L'historique des ventes, la plus récente en premier, avec vendeur, facture et client."""
+    """L'historique des ventes, la plus récente en premier, avec vendeur, facture, client et marge."""
     lignes = conn.execute(
         """
         SELECT v.id, v.total_min, v.mode_paiement, v.statut, v.cree_le,
                u.nom_utilisateur AS vendeur,
                COALESCE(c.nom, '') AS client_nom,
-               f.numero AS facture_numero
+               f.numero AS facture_numero,
+               COALESCE(SUM(l.quantite * (l.prix_unitaire_min - l.prix_achat_min)), 0) AS marge_min
         FROM ventes v
         JOIN utilisateurs u ON u.id = v.utilisateur_id
         LEFT JOIN clients c ON c.id = v.client_id
         LEFT JOIN factures f ON f.vente_id = v.id
+        LEFT JOIN lignes_vente l ON l.vente_id = v.id
+        GROUP BY v.id
         ORDER BY v.id DESC
         LIMIT ?
         """,
@@ -177,7 +200,10 @@ def lister_ventes(conn: sqlite3.Connection, *, limite: int = 100) -> list[dict]:
 
 
 def statistiques(conn: sqlite3.Connection) -> dict:
-    """Quelques chiffres pour le tableau de bord (ventes valides uniquement)."""
+    """Quelques chiffres pour le tableau de bord (ventes valides uniquement).
+
+    Marge = ventes TTC - achats figés à la vente ; TVA collectée sur la journée.
+    """
     nb_medicaments = conn.execute(
         "SELECT COUNT(*) AS n FROM medicaments"
     ).fetchone()["n"]
@@ -186,14 +212,21 @@ def statistiques(conn: sqlite3.Connection) -> dict:
     ).fetchone()["n"]
     jour = conn.execute(
         """
-        SELECT COALESCE(SUM(total_min), 0) AS total, COUNT(*) AS nb
-        FROM ventes WHERE statut = 'validee' AND date(cree_le) = date('now')
+        SELECT COALESCE(SUM(v.total_min), 0) AS total,
+               COALESCE(SUM(l.quantite * (l.prix_unitaire_min - l.prix_achat_min)), 0) AS marge,
+               COUNT(DISTINCT v.id) AS nb
+        FROM ventes v
+        LEFT JOIN lignes_vente l ON l.vente_id = v.id
+        WHERE v.statut = 'validee' AND date(v.cree_le) = date('now')
         """
     ).fetchone()
+    fiscal = decomposition_ttc(jour["total"])
     return {
         "nb_medicaments": nb_medicaments,
         "nb_alertes": nb_alertes,
         "total_ventes_jour_min": jour["total"],
+        "marge_jour_min": jour["marge"],
+        "tva_jour_min": fiscal["tva_min"],
         "nb_ventes_jour": jour["nb"],
     }
 

@@ -211,6 +211,12 @@ def modifier_medicament(
         date_peremption=fusion.get("date_peremption", ""),
         fournisseur_id=fusion.get("fournisseur_id"),
     )
+    # Suivi des prix : tout changement d'achat ou de vente est journalisé (ancien → nouveau).
+    changements = []
+    if "prix_vente_min" in champs and champs["prix_vente_min"] != medicament["prix_vente_min"]:
+        changements.append(f"prix de vente : {medicament['prix_vente_min']} → {champs['prix_vente_min']}")
+    if "prix_achat_min" in champs and champs["prix_achat_min"] != medicament["prix_achat_min"]:
+        changements.append(f"prix d'achat : {medicament['prix_achat_min']} → {champs['prix_achat_min']}")
     fusion.update(valeurs)
     assignments = ", ".join(f"{champ} = :{champ}" for champ in CHAMPS_MODIFIABLES)
     with transaction(conn):
@@ -218,9 +224,11 @@ def modifier_medicament(
             f"UPDATE medicaments SET {assignments}, modifie_le = datetime('now') WHERE id = :id",
             {**{champ: fusion[champ] for champ in CHAMPS_MODIFIABLES}, "id": medicament_id},
         )
+        details = f"Modification de « {medicament['nom']} »"
+        if changements:
+            details += " (" + "; ".join(changements) + ")"
         journaliser_sans_commit(
-            conn, utilisateur_id, "modification_medicament",
-            f"Modification du médicament n°{medicament_id}",
+            conn, utilisateur_id, "modification_medicament", details,
         )
     return obtenir_medicament(conn, medicament_id)
 

@@ -296,7 +296,7 @@ def test_export_csv(client):
     r = client.get("/api/export/ventes", headers=_entetes(jeton))
     assert r.status_code == 200
     assert "text/csv" in r.headers["content-type"]
-    lignes = list(csv.DictReader(io.StringIO(r.text)))
+    lignes = list(csv.DictReader(io.StringIO(r.text), delimiter=";"))
     assert len(lignes) == 1
     assert lignes[0]["facture_numero"].startswith("F-")
 
@@ -334,6 +334,111 @@ def test_entree_stock_peremption_invalide(client):
     r = client.post(f"/api/medicaments/{identifiant}/reapprovisionner",
                     headers=_entetes(jeton), json={"quantite": 5, "date_peremption": "30/06/2028"})
     assert r.status_code == 400
+
+
+# --- Fiscalité, marges, réception de commandes (2026-11-05) ----------------------
+
+def test_facture_fiscale_ht_tva_marge(client):
+    """La facture décompose HT / TVA (18 % en dedans) et la marge est exacte."""
+    _creer("ph")
+    jeton = _jeton(client, "ph")
+    identifiant = _ajouter_med(client, jeton)   # achat 150, vente 300
+    vente = client.post("/api/ventes", headers=_entetes(jeton), json={
+        "lignes": [{"medicament_id": identifiant, "quantite": 2}]}).json()
+    assert vente["total_min"] == 600
+    assert vente["ht_min"] == round(600 / 1.18)   # 508
+    assert vente["tva_min"] == 600 - round(600 / 1.18)
+    assert vente["marge_min"] == 300               # 2 × (300 - 150)
+
+
+def test_marge_figee_a_la_vente(client):
+    """La marge d'une vente passée ne change pas si le prix d'achat change ensuite."""
+    _creer("ph")
+    jeton = _jeton(client, "ph")
+    identifiant = _ajouter_med(client, jeton)
+    vente = client.post("/api/ventes", headers=_entetes(jeton), json={
+        "lignes": [{"medicament_id": identifiant, "quantite": 2}]}).json()
+    assert vente["marge_min"] == 300
+    client.put(f"/api/medicaments/{identifiant}", headers=_entetes(jeton),
+               json={"prix_achat_min": 500})
+    detail = client.get(f"/api/ventes/{vente['id']}", headers=_entetes(jeton)).json()
+    assert detail["marge_min"] == 300   # figée
+
+
+def test_changement_prix_journalise(client):
+    """Chaque changement de prix est tracé avec l'ancien et le nouveau."""
+    _creer("ph")
+    jeton = _jeton(client, "ph")
+    identifiant = _ajouter_med(client, jeton)
+    client.put(f"/api/medicaments/{identifiant}", headers=_entetes(jeton),
+               json={"prix_vente_min": 350})
+    journal = client.get("/api/journal", headers=_entetes(jeton)).json()
+    entree = next(e for e in journal if e["action"] == "modification_medicament")
+    assert "prix de vente : 300 → 350" in entree["details"]
+
+
+def test_reception_commande_quantites_reelles(client):
+    """La réception d'une commande émise entre la quantité réellement livrée + lot/péremption."""
+    _creer("ph")
+    jeton = _jeton(client, "ph")
+    f = client.post("/api/fournisseurs", headers=_entetes(jeton), json={"nom": "Labo"}).json()["id"]
+    identifiant = _ajouter_med(client, jeton, fournisseur_id=f, stock=2)
+    commande = client.post("/api/commandes", headers=_entetes(jeton), json={
+        "fournisseur_id": f, "lignes": [{"medicament_id": identifiant, "quantite": 18}]}).json()
+    client.post(f"/api/commandes/{commande['id']}/statut", headers=_entetes(jeton),
+                json={"statut": "envoyee"})
+    r = client.post(f"/api/commandes/{commande['id']}/receptionner", headers=_entetes(jeton), json={
+        "lignes": [{"medicament_id": identifiant, "quantite": 15,
+                    "numero_lot": "LOT-REC-1", "date_peremption": "2028-05-01"}]})
+    assert r.status_code == 200
+    assert r.json()["statut"] == "recue"
+    med = client.get("/api/medicaments", headers=_entetes(jeton)).json()[0]
+    assert med["stock"] == 17            # 2 + 15 (quantité réelle)
+    assert med["numero_lot"] == "LOT-REC-1"
+    assert med["date_peremption"] == "2028-05-01"
+    assert med["fournisseur_id"] == f
+    journal = client.get("/api/journal", headers=_entetes(jeton)).json()
+    entree = next(e for e in journal if e["action"] == "reception_commande")
+    assert "commande n°" + str(commande["id"]) in entree["details"]
+
+
+def test_reception_article_hors_commande_refusee(client):
+    _creer("ph")
+    jeton = _jeton(client, "ph")
+    f = client.post("/api/fournisseurs", headers=_entetes(jeton), json={"nom": "Labo"}).json()["id"]
+    identifiant = _ajouter_med(client, jeton, fournisseur_id=f)
+    autre = _ajouter_med(client, jeton, code="CIP-AUTRE", fournisseur_id=f)
+    commande = client.post("/api/commandes", headers=_entetes(jeton), json={
+        "fournisseur_id": f, "lignes": [{"medicament_id": identifiant, "quantite": 5}]}).json()
+    client.post(f"/api/commandes/{commande['id']}/statut", headers=_entetes(jeton),
+                json={"statut": "envoyee"})
+    r = client.post(f"/api/commandes/{commande['id']}/receptionner", headers=_entetes(jeton), json={
+        "lignes": [{"medicament_id": autre, "quantite": 3}]})
+    assert r.status_code == 400
+
+
+def test_export_commande_csv(client):
+    _creer("ph")
+    jeton = _jeton(client, "ph")
+    f = client.post("/api/fournisseurs", headers=_entetes(jeton), json={"nom": "Labo"}).json()["id"]
+    identifiant = _ajouter_med(client, jeton, fournisseur_id=f)
+    commande = client.post("/api/commandes", headers=_entetes(jeton), json={
+        "fournisseur_id": f, "lignes": [{"medicament_id": identifiant, "quantite": 8}]}).json()
+    r = client.get(f"/api/export/commandes/{commande['id']}", headers=_entetes(jeton))
+    assert r.status_code == 200
+    assert "text/csv" in r.headers["content-type"]
+    assert "code;nom;quantite" in r.text
+    assert "CIP-X" in r.text
+
+
+def test_export_suggestions_csv(client):
+    _creer("ph")
+    jeton = _jeton(client, "ph")
+    f = client.post("/api/fournisseurs", headers=_entetes(jeton), json={"nom": "Labo"}).json()["id"]
+    _ajouter_med(client, jeton, fournisseur_id=f, stock=2, seuil=10)
+    r = client.get("/api/export/suggestions", headers=_entetes(jeton))
+    assert r.status_code == 200
+    assert "code;nom;fournisseur" in r.text
 
 
 # --- Permissions par opération (2026-11-04) ------------------------------------

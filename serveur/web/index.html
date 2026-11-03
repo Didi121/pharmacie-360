@@ -55,7 +55,9 @@
           <div class="stat"><div class="valeur" id="stat-medicaments">—</div><div class="nom">Médicaments</div></div>
           <div class="stat"><div class="valeur" id="stat-alertes">—</div><div class="nom">Alertes</div></div>
           <div class="stat"><div class="valeur" id="stat-ventes">—</div><div class="nom">Ventes du jour</div></div>
-          <div class="stat"><div class="valeur" id="stat-total">—</div><div class="nom">Total du jour</div></div>
+          <div class="stat"><div class="valeur" id="stat-total">—</div><div class="nom">Total TTC du jour</div></div>
+          <div class="stat"><div class="valeur" id="stat-marge">—</div><div class="nom">Marge du jour</div></div>
+          <div class="stat"><div class="valeur" id="stat-tva">—</div><div class="nom">TVA collectée</div></div>
         </div>
         <p id="message-tableau" class="sous-titre"></p>
         <h3>🔔 Alertes de stock</h3>
@@ -126,9 +128,14 @@
         <p class="sous-titre">Produits à réapprovisionner (besoin = max(seuil × 2, ventes sur 7 jours)).</p>
         <ul id="liste-suggestions" class="liste"></ul>
         <button id="bouton-creer-commandes" class="principal">📦 Créer les commandes (une par fournisseur)</button>
+        <button id="bouton-export-suggestions">⬇ Exporter les suggestions (CSV)</button>
         <p id="resultat-commandes" class="sous-titre"></p>
+        <h3>➕ Importer une commande (CSV : <code>code;quantite</code>)</h3>
+        <select id="import-fournisseur"><option value="">Fournisseur…</option></select>
+        <input id="fichier-import-commande" type="file" accept=".csv,text/csv">
         <h3>📋 Commandes existantes</h3>
         <ul id="liste-commandes" class="liste"></ul>
+        <div id="reception-commande"></div>
       </div>
 
       <div id="vue-ventes" class="vue-interne cache">
