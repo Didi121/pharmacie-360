@@ -7,6 +7,23 @@
 
 ---
 
+## Séance du 2026-11-04 (suite) — WEB-02→07 et IA-05 vérifiés dans un vrai navigateur ✅
+
+**Ce qui a été fait** :
+- **Client web vérifié 8/8 en navigateur réel** (Firefox headless 360 px, `scripts/verifier_web.py`) :
+  connexion, tableau de bord (1 alerte sirop), stock + recherche, caisse complète, chat,
+  temps réel (stock mis à jour sans recharger — le polling 10 s fonctionne), mise en page sans débordement.
+- Cause du blocage : `execute/sync` (JS multi-instructions) échoue de façon intermittente dans
+  Firefox headless → contourné par les commandes WebDriver **natives** (element/click/value).
+- geckodriver snap : ne se laisse pas tuer par les signaux (AppArmor) → arrêt via
+  `systemctl --user stop` des scopes, intégré au script.
+- Suivi : **38/45 tâches, 72/76 tests** ; phases 0-4 validées.
+
+**Prochaine étape** : les 4 derniers tests demandent les appareils réels — IA-02 (Ollama, reporté),
+SYS-01 (Tailscale), SYS-02 (systemd/reboot), SYS-03 (cron).
+
+---
+
 ## Séance du 2026-11-04 — Tests restants : TUI-07 vérifié, navigateur prêt pour l'utilisateur
 
 **Ce qui a été fait** :

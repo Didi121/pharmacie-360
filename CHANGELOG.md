@@ -38,7 +38,10 @@
   terminal apparaît sur le web sans recharger)
 - Stock affiché dans la liste des articles du web
 - `scripts/verifier_web.py` : vérification dans un vrai navigateur (Firefox headless, 360 px)
-- Vérifié : page, CSS et JS servis (200), syntaxe JS validée (`node --check`)
+### Vérifié
+- **8/8 étapes en navigateur réel** (2026-11-04) : connexion, tableau de bord, stock + recherche,
+  caisse complète, chat, temps réel (stock mis à jour sans recharger), mise en page 360 px sans
+  débordement — via les commandes WebDriver natives (plus fiables que execute/sync en headless)
 
 ## [0.4.0] — 2026-11-03
 ### Ajouté

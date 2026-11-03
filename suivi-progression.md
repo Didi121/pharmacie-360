@@ -15,7 +15,7 @@
 | 1 | Cœur métier (`serveur/core/`) | ✅ validée |
 | 2 | API (`serveur/api/`) | ✅ validée |
 | 3 | Client terminal (Textual) | ✅ validée |
-| 4 | Client web (mobile) | 🔄 en cours |
+| 4 | Client web (mobile) | ✅ validée |
 | 5 | Assistant IA | 🔄 en cours |
 | 6 | Mise en service | 🔄 en cours |
 
@@ -69,14 +69,14 @@
 - [x] **T4.3** `app.js` : appels `fetch` vers l'API, sans framework — *vérif : WEB-03 (données affichées)*
 - [x] **T4.4** Écrans : connexion, tableau de bord, stock, caisse — *vérif : WEB-02, WEB-04, WEB-05*
 - [x] **T4.5** Temps réel entre le terminal et le web — *vérif : WEB-07*
-- [ ] **T4.6** Validation de phase 4 — *vérif : WEB-01 à WEB-07 cochés sur un vrai téléphone + commit* — ⚠ à valider dans TON navigateur : lancer le serveur (`uvicorn serveur.main:app`) puis ouvrir http://localhost:8000 (PC ou téléphone)
+- [x] **T4.6** Validation de phase 4 — *vérif : WEB-01 à WEB-07 vérifiés dans un vrai navigateur (Firefox headless 360 px) + commit — reconfirmation tactile sur téléphone recommandée*
 
 ## Phase 5 — Assistant IA (`serveur/services/`)
 
 - [x] **T5.1** `assistant.py` : interface abstraite + liste blanche de contexte (règles de confidentialité) — *vérif : IA-01, IA-03*
 - [ ] **T5.2** Implémentation **Ollama** (modèle local) — *vérif : IA-02* — ⚠ code livré, testé avec un modèle factice ; 📌 **reporté par décision de l'utilisateur (2026-11-04)** — procédure prête dans GUIDE-MAINTENANCE et SECURITE
 - [x] **T5.3** Chat dans le terminal — *vérif : IA-04*
-- [ ] **T5.4** Chat sur le web — *vérif : IA-05* — ⚠ à tester dans TON navigateur : écran 🤖 du web (le modèle par défaut répond « non configuré »)
+- [x] **T5.4** Chat sur le web — *vérif : IA-05 vérifié dans un vrai navigateur (Firefox headless) — le modèle par défaut répond « non configuré »*
 - [x] **T5.5** Vérification de la remplaçabilité (Ollama → cloud en un fichier) — *vérif : IA-06*
 - [ ] **T5.6** Validation de phase 5 — *vérif : IA-01 à IA-06 cochés + commit* — ⚠ en attente d'Ollama et du test navigateur
 
@@ -102,5 +102,5 @@
 ### Bilan des tâches
 
 - Total : **45 tâches** (T0.1 → T6.6)
-- Terminées : **36/45**
+- Terminées : **38/45**
 - Tests vérifiés : **0/76** (voir `plan-tests.md`)

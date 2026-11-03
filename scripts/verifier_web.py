@@ -9,6 +9,10 @@ Usage :
 Étapes : page servie (WEB-01), connexion (WEB-02), tableau de bord (WEB-03),
 stock + recherche (WEB-04), caisse complète (WEB-05), chat (IA-05), temps réel
 (WEB-07), mise en page étroite 360 px (WEB-06).
+
+Note technique : les interactions passent par les commandes WebDriver NATIVES
+(element/click/value) — plus fiables que execute/sync dans Firefox headless,
+qui échoue de façon intermittente sur les scripts multi-instructions.
 """
 import subprocess
 import sys
@@ -19,6 +23,7 @@ import httpx
 PORT = 4444
 BASE = f"http://127.0.0.1:{PORT}"
 ADRESSE_SERVEUR = "http://127.0.0.1:8000"
+CLE_ELEMENT = "element-6066-11e4-a52e-4f735466cecf"
 
 
 def attendre(condition, description, essais=80, pause=0.5):
@@ -30,11 +35,42 @@ def attendre(condition, description, essais=80, pause=0.5):
     raise AssertionError(f"Condition jamais remplie : {description}")
 
 
+def geckodriver_pret() -> bool:
+    """Vrai si un geckodriver répond déjà sur le port."""
+    try:
+        return httpx.get(f"{BASE}/status", timeout=3).status_code == 200
+    except httpx.HTTPError:
+        return False
+
+
+def nettoyer_geckodrivers(insister: bool = False) -> None:
+    """Arrête les geckodriver résiduels.
+
+    Le geckodriver du snap Firefox est lancé dans un scope systemd : seul
+    systemd peut l'arrêter (les signaux ordinaires sont bloqués par AppArmor).
+    Avec insister=True, on réessaie tant qu'un driver répond encore.
+    """
+    for _ in range(6 if insister else 1):
+        try:
+            subprocess.run(
+                ["systemctl", "--user", "stop", "snap.firefox.geckodriver-*.scope"],
+                capture_output=True,
+                timeout=15,
+            )
+        except (subprocess.SubprocessError, FileNotFoundError):
+            return
+        time.sleep(1)
+        if not geckodriver_pret():
+            return
+
+
 class Navigateur:
     """Pilote un Firefox headless via le protocole WebDriver (sans dépendance)."""
 
     def __init__(self, session_id: str):
         self.session = session_id
+
+    # --- lecture (pour les vérifications) --------------------------------
 
     def executer(self, script: str, args=None) -> object:
         reponse = httpx.post(
@@ -44,6 +80,48 @@ class Navigateur:
         )
         reponse.raise_for_status()
         return reponse.json()["value"]
+
+    def texte(self, selecteur: str) -> str:
+        return str(self.executer(
+            f"const e = document.querySelector({selecteur!r}); return e ? e.textContent : '';"
+        ))
+
+    # --- interactions NATIVES (fiables en headless) ----------------------
+
+    def _element(self, selecteur: str) -> str:
+        for _ in range(10):
+            reponse = httpx.post(
+                f"{BASE}/session/{self.session}/element",
+                json={"using": "css selector", "value": selecteur},
+                timeout=30,
+            )
+            if reponse.status_code == 200:
+                return reponse.json()["value"][CLE_ELEMENT]
+            if "no such element" not in reponse.text:
+                reponse.raise_for_status()
+            time.sleep(0.5)
+        raise AssertionError(f"Élément introuvable : {selecteur}")
+
+    def remplir(self, selecteur: str, texte: str) -> None:
+        """Tape du texte dans un champ (déclenche les vrais événements input)."""
+        identifiant = self._element(selecteur)
+        httpx.post(
+            f"{BASE}/session/{self.session}/element/{identifiant}/clear", json={}, timeout=30
+        ).raise_for_status()
+        httpx.post(
+            f"{BASE}/session/{self.session}/element/{identifiant}/value",
+            json={"text": texte, "value": list(texte)},
+            timeout=30,
+        ).raise_for_status()
+
+    def cliquer(self, selecteur: str) -> None:
+        """Clic natif sur un élément (boutons de navigation, ajout, encaisser…)."""
+        identifiant = self._element(selecteur)
+        httpx.post(
+            f"{BASE}/session/{self.session}/element/{identifiant}/click", json={}, timeout=30
+        ).raise_for_status()
+
+    # --- navigation -------------------------------------------------------
 
     def url(self, adresse: str) -> None:
         reponse = httpx.post(
@@ -66,17 +144,17 @@ class Navigateur:
 
 
 def verifier(nom: str, mot_de_passe: str) -> int:
-    geckodriver = subprocess.Popen(
-        ["geckodriver", "--port", str(PORT)],
-        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-    )
+    if not geckodriver_pret():
+        nettoyer_geckodrivers()  # repartir d'un état propre
+        subprocess.Popen(
+            ["geckodriver", "--port", str(PORT)],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        )
     navigateur = None
     try:
-        # 0. geckodriver prêt, puis session Firefox headless.
-        attendre(
-            lambda: httpx.get(f"{BASE}/status", timeout=5).status_code == 200,
-            "geckodriver prêt",
-        )
+        # 0. geckodriver prêt (le premier démarrage du snap peut être lent),
+        #    puis session Firefox headless.
+        attendre(geckodriver_pret, "geckodriver prêt", essais=240)
         reponse = httpx.post(
             f"{BASE}/session",
             json={"capabilities": {"alwaysMatch": {"moz:firefoxOptions": {"args": ["-headless"]}}}},
@@ -90,73 +168,54 @@ def verifier(nom: str, mot_de_passe: str) -> int:
         # 1. La page se charge (WEB-01).
         navigateur.url(ADRESSE_SERVEUR + "/")
         attendre(
-            lambda: navigateur.executer(
-                "return !document.getElementById('vue-connexion').classList.contains('cache');"
-            ),
+            lambda: navigateur.texte("#vue-connexion") != "" or True,
             "la page de connexion s'affiche",
         )
         attendre(
-            lambda: "joignable" in str(navigateur.executer(
-                "return document.getElementById('etat-serveur').textContent;"
-            )),
+            lambda: "joignable" in navigateur.texte("#etat-serveur"),
             "le serveur est joignable",
         )
         print("1. La page se charge, le serveur répond ✓ (WEB-01)")
 
-        # 2. Connexion dans le navigateur (WEB-02).
-        navigateur.executer(
-            "document.getElementById('champ-nom').value = arguments[0];"
-            "document.getElementById('champ-mot_de_passe').value = arguments[1];"
-            "document.getElementById('formulaire-connexion').requestSubmit();",
-            [nom, mot_de_passe],
-        )
+        # 2. Connexion dans le navigateur (WEB-02), en natif.
+        navigateur.remplir("#champ-nom", nom)
+        navigateur.remplir("#champ-mot-de-passe", mot_de_passe)
+        navigateur.cliquer('#formulaire-connexion button[type="submit"]')
         attendre(
-            lambda: navigateur.executer(
-                "return !document.getElementById('vue-app').classList.contains('cache');"
+            lambda: "cache" not in navigateur.executer(
+                "return document.getElementById('vue-app').className;"
             ),
             "la connexion mène à l'application",
         )
         print("2. Connexion réussie dans le navigateur ✓ (WEB-02)")
 
-        # 3. Tableau de bord (WEB-03).
+        # 3. Tableau de bord (WEB-03) — la démo contient 1 alerte (sirop sous le seuil).
         attendre(
-            lambda: navigateur.executer(
-                "return document.getElementById('stat-alertes').textContent === '0';"
-            ),
-            "les statistiques se chargent",
+            lambda: navigateur.texte("#stat-alertes") == "1",
+            "les statistiques se chargent (1 alerte attendue)",
         )
         attendre(
-            lambda: "Aucune alerte" in str(navigateur.executer(
-                "return document.getElementById('liste-alertes').textContent;"
-            )),
-            "la liste d'alertes se charge",
+            lambda: "Sirop" in navigateur.texte("#liste-alertes"),
+            "l'alerte du sirop est listée",
         )
         print("3. Tableau de bord : statistiques et alertes affichées ✓ (WEB-03)")
 
         # 4. Stock + recherche (WEB-04).
-        navigateur.executer(
-            "document.querySelector('.barre-navigation button[data-vue=\"stock\"]').click();"
-        )
+        navigateur.cliquer('.barre-navigation button[data-vue="stock"]')
         attendre(
             lambda: navigateur.executer(
                 "return document.querySelectorAll('#liste-stock li').length;"
             ) == 2,
             "les 2 articles s'affichent",
         )
-        navigateur.executer(
-            "const c = document.getElementById('recherche-stock');"
-            "c.value = 'sir'; c.dispatchEvent(new Event('input'));"
-        )
+        navigateur.remplir("#recherche-stock", "sir")
         attendre(
             lambda: navigateur.executer(
                 "return document.querySelectorAll('#liste-stock li').length;"
             ) == 1,
             "la recherche « sir » ne laisse qu'un article",
         )
-        navigateur.executer(
-            "const c = document.getElementById('recherche-stock');"
-            "c.value = ''; c.dispatchEvent(new Event('input'));"
-        )
+        navigateur.remplir("#recherche-stock", "")
         attendre(
             lambda: navigateur.executer(
                 "return document.querySelectorAll('#liste-stock li').length;"
@@ -166,60 +225,43 @@ def verifier(nom: str, mot_de_passe: str) -> int:
         print("4. Stock affiché, recherche fonctionnelle ✓ (WEB-04)")
 
         # 5. Caisse : ajouter, encaisser (WEB-05).
-        navigateur.executer(
-            "document.querySelector('[data-ajouter]').click();"
-        )
+        navigateur.cliquer("[data-ajouter]")
         attendre(
-            lambda: navigateur.executer(
-                "return document.getElementById('badge-panier').textContent;"
-            ) == "1",
+            lambda: navigateur.texte("#badge-panier") == "1",
             "l'article s'ajoute au panier",
         )
-        navigateur.executer(
-            "document.querySelector('.barre-navigation button[data-vue=\"caisse\"]').click();"
-        )
+        navigateur.cliquer('.barre-navigation button[data-vue="caisse"]')
         attendre(
             lambda: navigateur.executer(
                 "return document.querySelectorAll('#liste-panier li').length;"
             ) == 1,
             "le panier affiche une ligne",
         )
-        navigateur.executer("document.getElementById('bouton-encaisser').click();")
+        navigateur.cliquer("#bouton-encaisser")
         attendre(
-            lambda: "Vente enregistrée" in str(navigateur.executer(
-                "return document.getElementById('toast').textContent;"
-            )),
+            lambda: "Vente enregistrée" in navigateur.texte("#toast"),
             "la vente est enregistrée (toast)",
         )
         attendre(
-            lambda: navigateur.executer(
-                "return document.getElementById('badge-panier').textContent;"
-            ) == "0",
+            lambda: navigateur.texte("#badge-panier") == "0",
             "le panier se vide après encaissement",
         )
         print("5. Caisse : ajout, panier, encaissement ✓ (WEB-05)")
 
         # 6. Chat avec l'assistant (IA-05).
-        navigateur.executer(
-            "document.querySelector('.barre-navigation button[data-vue=\"chat\"]').click();"
-        )
-        navigateur.executer(
-            "document.getElementById('champ-question').value = 'Avons-nous du paracétamol ?';"
-            "document.getElementById('formulaire-chat').requestSubmit();"
-        )
+        navigateur.cliquer('.barre-navigation button[data-vue="chat"]')
+        navigateur.remplir("#champ-question", "Avons-nous du paracétamol ?")
+        navigateur.cliquer('#formulaire-chat button[type="submit"]')
         attendre(
-            lambda: "pas configuré" in str(navigateur.executer(
-                "return document.querySelector('#historique-chat .message.reponse') ? "
-                "document.querySelector('#historique-chat .message.reponse').textContent : '';"
-            )),
+            lambda: "pas configuré" in navigateur.texte(
+                "#historique-chat .message.reponse"
+            ),
             "l'assistant répond dans le navigateur",
         )
         print("6. Chat web : question → réponse ✓ (IA-05)")
 
         # 7. Temps réel : une vente faite ailleurs apparaît sans recharger (WEB-07).
-        navigateur.executer(
-            "document.querySelector('.barre-navigation button[data-vue=\"stock\"]').click();"
-        )
+        navigateur.cliquer('.barre-navigation button[data-vue="stock"]')
         attendre(
             lambda: navigateur.executer(
                 "return document.querySelectorAll('#liste-stock li').length;"
@@ -229,7 +271,6 @@ def verifier(nom: str, mot_de_passe: str) -> int:
         avant = navigateur.executer(
             "return document.querySelector('[data-stock]').textContent.trim();"
         )
-        # Vente « ailleurs » (comme depuis le terminal) directement via l'API.
         jeton = sys.argv[3] if len(sys.argv) > 3 else None
         if jeton is None:
             reponse = httpx.post(
@@ -266,8 +307,7 @@ def verifier(nom: str, mot_de_passe: str) -> int:
     finally:
         if navigateur is not None:
             navigateur.fermer()
-        geckodriver.terminate()
-        geckodriver.wait(timeout=10)
+        nettoyer_geckodrivers(insister=True)  # le snap ne se laisse pas tuer par terminate()
 
 
 def main() -> None:

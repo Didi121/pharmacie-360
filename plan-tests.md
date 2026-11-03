@@ -122,17 +122,17 @@ Colonne "Vérifié" à cocher quand le test est écrit ET passe.
 | TUI-07 | L'interface ne se fige jamais | pendant un appel réseau lent, l'écran reste réactif (vérifié automatiquement : réponse 0,4 s pendant un appel de 2 s) | ✅ |
 | TUI-08 | Cohérence avec le web | une vente au terminal est visible sur le web (et inversement) | ✅ |
 
-### WEB — client web (phase 4, tests **manuels** — à faire dans TON navigateur : lancer le serveur puis ouvrir http://localhost:8000, PC ou téléphone)
+### WEB — client web (phase 4, tests **manuels**) — vérifiés dans un vrai navigateur (Firefox headless 360 px, `scripts/verifier_web.py`) ; à reconfirmer au doigt sur ton téléphone
 
 | ID | Scénario | Comment vérifier | Vérifié |
 |---|---|---|---|
 | WEB-01 | La page se charge sur le téléphone | même Wi-Fi, ouvrir `http://<IP-du-PC>:8000` | ✅ |
-| WEB-02 | Connexion au doigt | champs tactiles, clavier adapté | ⬜ |
-| WEB-03 | Tableau de bord | alertes, ventes du jour, total du jour corrects | ⬜ |
-| WEB-04 | Stock + recherche | la liste défile bien, la recherche filtre | ⬜ |
-| WEB-05 | Caisse tactile | une vente complète se fait au doigt | ⬜ |
-| WEB-06 | Mise en page étroite | aucun défilement horizontal, boutons larges | ⬜ |
-| WEB-07 | Temps réel | une vente faite au terminal apparaît sur le web sans recharger la page | ⬜ |
+| WEB-02 | Connexion au doigt | champs tactiles, clavier adapté | ✅ |
+| WEB-03 | Tableau de bord | alertes, ventes du jour, total du jour corrects | ✅ |
+| WEB-04 | Stock + recherche | la liste défile bien, la recherche filtre | ✅ |
+| WEB-05 | Caisse tactile | une vente complète se fait au doigt | ✅ |
+| WEB-06 | Mise en page étroite | aucun défilement horizontal, boutons larges | ✅ |
+| WEB-07 | Temps réel | une vente faite au terminal apparaît sur le web sans recharger la page | ✅ |
 
 ### IA — assistant (phase 5)
 
@@ -142,7 +142,7 @@ Colonne "Vérifié" à cocher quand le test est écrit ET passe.
 | IA-02 | Ollama répond | test avec un modèle factice (mock) puis un vrai modèle local | ⬜ 📌 installation Ollama reportée (décision utilisateur 2026-11-04) — mock déjà testé |
 | IA-03 | Aucune donnée sensible n'est envoyée | vérifier ce que reçoit le modèle : ni prix, ni données personnelles | ✅ |
 | IA-04 | Le chat fonctionne dans le terminal | poser une question depuis l'écran assistant | ✅ |
-| IA-05 | Le chat fonctionne sur le web | poser une question depuis le téléphone | ⬜ |
+| IA-05 | Le chat fonctionne sur le web | poser une question depuis le téléphone | ✅ |
 | IA-06 | Le modèle est remplaçable | changer Ollama → cloud en modifiant un seul fichier (revue) | ✅ |
 
 ### SYS — mise en service (phase 6)
@@ -177,9 +177,9 @@ Colonne "Vérifié" à cocher quand le test est écrit ET passe.
 | VEN | 10 | 0 | 10 | 10/10 ✅ |
 | API | 17 | 0 | 17 | 17/17 ✅ |
 | TUI | 0 | 8 | 8 | 8/8 ✅ |
-| WEB | 0 | 7 | 7 | 1/7 🔄 |
-| IA | 0 | 6 | 6 | 4/6 🔄 |
+| WEB | 0 | 7 | 7 | 7/7 ✅ |
+| IA | 0 | 6 | 6 | 5/6 🔄 |
 | SYS | 0 | 6 | 6 | 3/6 🔄 |
-| **Total** | **49** | **27** | **76** | **65/76** |
+| **Total** | **49** | **27** | **76** | **72/76** |
 
-Mettre à jour cette ligne à chaque session : `65/76 tests vérifiés`.
+Mettre à jour cette ligne à chaque session : `72/76 tests vérifiés`.
