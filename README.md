@@ -59,12 +59,13 @@ Pour un modèle **local** (gratuit, données privées) :
 2. `ollama pull llama3.2`
 3. Dans `.env` : `PHARMACIE_IA_FOURNISSEUR=ollama` puis redémarrer le serveur.
 
-## Les trois profils
+## Les quatre profils
 
 | Profil | Peut faire | Menu |
 |---|---|---|
 | **pharmacien** 👑 | tout : produits, entrées, inventaire, fournisseurs, commandes, ventes, factures, comptes, journal, chiffres | complet |
-| **vendeur** | ventes + lecture du stock, alertes, assistant | réduit |
+| **assistant** | ventes + lecture, **peut dispenser les produits contrôlés** | réduit |
+| **vendeur** | ventes + lecture du stock, alertes, assistant (pas de produits contrôlés) | réduit |
 | **caissier** | encaissement uniquement (depuis n'importe quel poste) | minimal (stock + caisse) |
 
 Le **pharmacien est l'administrateur**. Dans **👥 Comptes**, il peut **cocher les modules

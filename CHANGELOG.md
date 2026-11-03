@@ -64,8 +64,12 @@
 - **Secret obligatoire** : en `PHARMACIE_MODE=prod`, refus de démarrer sans
   `PHARMACIE_SECRET` ≥ 32 caractères (tolérance en mode dev)
 - **CI GitHub Actions** : pytest automatique à chaque push
-- **Vérifié** : 113 tests verts (5 nouveaux), contrôlé réel (caissier bloqué, pharmacien OK,
-  audit infalsifiable)
+- **Profil assistant** (assistant pharmacien) : 4ᵉ rôle, peut dispenser les produits
+  contrôlés (préréglage `gerer_produits_controles`) ; case « contrôlé » cochable sur les
+  formulaires produits web ET terminal ; migration automatique de la contrainte des rôles
+- **Journal filtrable** : filtre par personne et par action dans 🕵️ Audit + bouton
+  « tracer » sur chaque compte — traçabilité en un clic
+- **Vérifié** : 115 tests verts, assistant vérifié en réel (vente contrôlée 201, caissier bloqué)
 
 ---
 
