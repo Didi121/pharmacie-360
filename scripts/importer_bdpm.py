@@ -1,7 +1,12 @@
 """Importe une sélection de médicaments depuis la base BDPM/ANSM (dossier Med/).
 
 Usage (depuis la racine du projet) :
-    python -m scripts.importer_bdpm [dossier_med] [nb_par_dci]
+    python -m scripts.importer_bdpm [dossier_med] [nb_par_dci] [nb_max_total]
+
+- nb_par_dci (défaut 1) : combien de spécialités garder par substance cherchée
+- nb_max_total (défaut 0 = illimité) : nombre maximal de spécialités importées
+  au total ; la sélection DCI vient d'abord, puis les autres médicaments
+  commercialisés (ordre de la base)
 
 Ce qui est extrait de la base publique :
 - code        = code-barres CIP13 (unique, idéal pour le lecteur)
@@ -98,14 +103,13 @@ def main() -> int:
             continue
         compositions.setdefault(ligne[0], []).append((ligne[3].strip(), ligne[4].strip()))
 
-    # Sélection : pour chaque DCI, le premier CIS commercialisé avec CIP13 et prix.
+    # Sélection : DCI d'abord, puis les autres spécialités commercialisées.
     selection: list[dict] = []
+    reste: list[dict] = []
     vus: set[str] = set()
     for cis, specialite in specialites.items():
         substances = compositions.get(cis, [])
         if not substances or specialite["etat_commercialisation"] != "Commercialisée":
-            continue
-        if not any(s[0].upper() in DCI_RECHERCHEES for s in substances):
             continue
         codes = presentations.get(cis, [])
         code_avec_prix = next((c for c in codes if c[1]), None) or (codes[0] if codes else None)
@@ -113,7 +117,7 @@ def main() -> int:
             continue
         vus.add(code_avec_prix[0])
         controles = [s[0] for s in substances if s[0].upper() in SUBSTANCES_CONTROLEES]
-        selection.append({
+        entree = {
             "code": code_avec_prix[0],
             "nom": specialite["nom"],
             "forme": specialite["forme"],
@@ -121,7 +125,16 @@ def main() -> int:
             "prix_vente_min": code_avec_prix[1] or 0,
             "controle": bool(controles),
             "substances": [s[0] for s in substances[:3]],
-        })
+        }
+        if any(s[0].upper() in DCI_RECHERCHEES for s in substances):
+            selection.append(entree)
+        else:
+            reste.append(entree)
+    selection.extend(reste)
+
+    nb_max = int(sys.argv[3]) if len(sys.argv) > 3 else 0
+    if nb_max:
+        selection = selection[:nb_max]
 
     print(f"Sélection : {len(selection)} spécialités.")
 
