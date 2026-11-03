@@ -1,4 +1,4 @@
--- Schéma de la base Pharmacie 360 (5 tables).
+-- Schéma de la base Pharmacie 360.
 -- Montants : unités mineures entières (1 FCFA = 1 ; 1 € = 100) — jamais de flottants.
 -- Dates : UTC (datetime('now')).
 
@@ -13,25 +13,47 @@ CREATE TABLE IF NOT EXISTS utilisateurs (
     cree_le           TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
+CREATE TABLE IF NOT EXISTS fournisseurs (
+    id        INTEGER PRIMARY KEY AUTOINCREMENT,
+    nom       TEXT NOT NULL UNIQUE,
+    telephone TEXT NOT NULL DEFAULT '',
+    email     TEXT NOT NULL DEFAULT '',
+    cree_le   TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS clients (
+    id        INTEGER PRIMARY KEY AUTOINCREMENT,
+    nom       TEXT NOT NULL,
+    telephone TEXT NOT NULL DEFAULT '',
+    cree_le   TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
 CREATE TABLE IF NOT EXISTS medicaments (
-    id             INTEGER PRIMARY KEY AUTOINCREMENT,
-    code           TEXT NOT NULL UNIQUE,             -- code CIP ou référence interne
-    nom            TEXT NOT NULL,
-    dosage         TEXT NOT NULL DEFAULT '',
-    forme          TEXT NOT NULL DEFAULT '',         -- comprimé, sirop, gel...
-    prix_achat_min INTEGER NOT NULL DEFAULT 0,       -- unités mineures
-    prix_vente_min INTEGER NOT NULL DEFAULT 0,       -- unités mineures
-    stock          INTEGER NOT NULL DEFAULT 0,
-    seuil_alerte   INTEGER NOT NULL DEFAULT 5,       -- alerte si stock <= seuil
-    cree_le        TEXT NOT NULL DEFAULT (datetime('now')),
-    modifie_le     TEXT NOT NULL DEFAULT (datetime('now'))
+    id               INTEGER PRIMARY KEY AUTOINCREMENT,
+    code             TEXT NOT NULL UNIQUE,           -- code CIP ou référence interne
+    nom              TEXT NOT NULL,
+    dosage           TEXT NOT NULL DEFAULT '',
+    forme            TEXT NOT NULL DEFAULT '',       -- comprimé, sirop, gel...
+    prix_achat_min   INTEGER NOT NULL DEFAULT 0,     -- unités mineures
+    prix_vente_min   INTEGER NOT NULL DEFAULT 0,     -- unités mineures
+    stock            INTEGER NOT NULL DEFAULT 0,
+    seuil_alerte     INTEGER NOT NULL DEFAULT 5,     -- alerte si stock <= seuil
+    fournisseur_id   INTEGER REFERENCES fournisseurs(id),
+    numero_lot       TEXT NOT NULL DEFAULT '',       -- n° de lot (traçabilité)
+    date_peremption  TEXT NOT NULL DEFAULT '',       -- AAAA-MM-JJ (vide = inconnue)
+    cree_le          TEXT NOT NULL DEFAULT (datetime('now')),
+    modifie_le       TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
 CREATE TABLE IF NOT EXISTS ventes (
-    id             INTEGER PRIMARY KEY AUTOINCREMENT,
-    utilisateur_id INTEGER NOT NULL REFERENCES utilisateurs(id),
-    total_min      INTEGER NOT NULL DEFAULT 0,       -- unités mineures
-    cree_le        TEXT NOT NULL DEFAULT (datetime('now'))
+    id                 INTEGER PRIMARY KEY AUTOINCREMENT,
+    utilisateur_id     INTEGER NOT NULL REFERENCES utilisateurs(id),
+    client_id          INTEGER REFERENCES clients(id),
+    total_min          INTEGER NOT NULL DEFAULT 0,   -- unités mineures
+    mode_paiement      TEXT NOT NULL DEFAULT 'especes' CHECK (mode_paiement IN ('especes', 'momo', 'carte')),
+    reference_paiement TEXT NOT NULL DEFAULT '',     -- référence de transaction (ex. MoMo)
+    statut             TEXT NOT NULL DEFAULT 'validee' CHECK (statut IN ('validee', 'annulee')),
+    cree_le            TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
 CREATE TABLE IF NOT EXISTS lignes_vente (
@@ -42,9 +64,25 @@ CREATE TABLE IF NOT EXISTS lignes_vente (
     prix_unitaire_min INTEGER NOT NULL               -- unités mineures
 );
 
+-- Factures normalisées : chaque vente validée reçoit un numéro unique
+-- (format MECeF local : F-AAAA-NNNNNNNNN — à confirmer lors de l'immatriculation
+-- auprès de l'administration fiscale, voir plan §14 et GUIDE-MAINTENANCE).
+CREATE TABLE IF NOT EXISTS factures (
+    id       INTEGER PRIMARY KEY AUTOINCREMENT,
+    vente_id INTEGER NOT NULL UNIQUE REFERENCES ventes(id),
+    numero   TEXT NOT NULL UNIQUE,
+    cree_le  TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+-- Compteurs internes (séquence de facturation par année).
+CREATE TABLE IF NOT EXISTS compteurs (
+    cle    TEXT PRIMARY KEY,
+    valeur INTEGER NOT NULL DEFAULT 0
+);
+
 CREATE TABLE IF NOT EXISTS journal (                 -- piste d'audit
     id             INTEGER PRIMARY KEY AUTOINCREMENT,
-    utilisateur_id INTEGER REFERENCES utilisateurs(id),
+    utilisateur_id INTEGER REFERENCES utilisateurs(id) ON DELETE SET NULL,
     action         TEXT NOT NULL,
     details        TEXT NOT NULL DEFAULT '',
     cree_le        TEXT NOT NULL DEFAULT (datetime('now'))

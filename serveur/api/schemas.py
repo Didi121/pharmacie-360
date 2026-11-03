@@ -23,6 +23,17 @@ class DemandeCompte(BaseModel):
     role: str = Field(pattern="^(pharmacien|vendeur|caissier)$")
 
 
+class DemandeMotDePasse(BaseModel):
+    """Changement de mot de passe par l'utilisateur lui-même."""
+    mot_de_passe_actuel: str = Field(min_length=1, max_length=128)
+    nouveau_mot_de_passe: str = Field(min_length=8, max_length=128)
+
+
+class DemandeReinitialisation(BaseModel):
+    """Réinitialisation d'un mot de passe par un pharmacien."""
+    nouveau_mot_de_passe: str = Field(min_length=8, max_length=128)
+
+
 class DemandeMedicament(BaseModel):
     code: str = Field(min_length=1, max_length=64)
     nom: str = Field(min_length=1, max_length=128)
@@ -32,6 +43,9 @@ class DemandeMedicament(BaseModel):
     prix_vente_min: int = Field(ge=0)
     stock: int = Field(ge=0)
     seuil_alerte: int = Field(default=5, ge=0)
+    fournisseur_id: int | None = Field(default=None, gt=0)
+    numero_lot: str = Field(default="", max_length=100)
+    date_peremption: str = Field(default="", max_length=10)
 
 
 class DemandeModificationMedicament(BaseModel):
@@ -43,6 +57,9 @@ class DemandeModificationMedicament(BaseModel):
     prix_vente_min: int | None = Field(default=None, ge=0)
     stock: int | None = Field(default=None, ge=0)
     seuil_alerte: int | None = Field(default=None, ge=0)
+    fournisseur_id: int | None = Field(default=None, gt=0)
+    numero_lot: str | None = Field(default=None, max_length=100)
+    date_peremption: str | None = Field(default=None, max_length=10)
 
 
 class DemandeReapprovisionnement(BaseModel):
@@ -56,10 +73,10 @@ class LignePanier(BaseModel):
 
 class DemandeVente(BaseModel):
     lignes: list[LignePanier] = Field(min_length=1)
-
-
-class DemandeQuestion(BaseModel):
-    question: str = Field(min_length=1, max_length=1000)
+    mode_paiement: str = Field(default="especes", pattern="^(especes|momo|carte)$")
+    reference_paiement: str = Field(default="", max_length=100)
+    client_nom: str = Field(default="", max_length=128)
+    client_telephone: str = Field(default="", max_length=32)
 
 
 class LigneInventaire(BaseModel):
@@ -69,3 +86,24 @@ class LigneInventaire(BaseModel):
 
 class DemandeInventaire(BaseModel):
     ajustements: list[LigneInventaire] = Field(min_length=1)
+
+
+class DemandeQuestion(BaseModel):
+    question: str = Field(min_length=1, max_length=1000)
+
+
+class DemandeFournisseur(BaseModel):
+    nom: str = Field(min_length=1, max_length=128)
+    telephone: str = Field(default="", max_length=32)
+    email: str = Field(default="", max_length=128)
+
+
+class DemandeModificationFournisseur(BaseModel):
+    nom: str | None = Field(default=None, min_length=1, max_length=128)
+    telephone: str | None = Field(default=None, max_length=32)
+    email: str | None = Field(default=None, max_length=128)
+
+
+class DemandeClient(BaseModel):
+    nom: str = Field(min_length=1, max_length=128)
+    telephone: str = Field(default="", max_length=32)

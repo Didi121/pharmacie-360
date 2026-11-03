@@ -1,9 +1,11 @@
-"""Routes des ventes : enregistrement, historique, statistiques."""
+"""Routes des ventes : enregistrement, historique, détail, annulation, export."""
 from __future__ import annotations
 
+import csv
+import io
 import sqlite3
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 
 from .. import dependances, schemas
 from ...core import ventes
@@ -17,10 +19,16 @@ def enregistrer(
     utilisateur: dict = Depends(dependances.utilisateur_courant),
     conn: sqlite3.Connection = Depends(dependances.obtenir_connexion),
 ):
-    """Enregistre une vente (tout utilisateur connecté, pharmacien ou vendeur)."""
+    """Enregistre une vente (tout utilisateur connecté), avec facture normalisée."""
     lignes = [ligne.model_dump() for ligne in demande.lignes]
     try:
-        return ventes.enregistrer_vente(conn, lignes, utilisateur_id=utilisateur["id"])
+        return ventes.enregistrer_vente(
+            conn, lignes, utilisateur_id=utilisateur["id"],
+            client_nom=demande.client_nom,
+            client_telephone=demande.client_telephone,
+            mode_paiement=demande.mode_paiement,
+            reference_paiement=demande.reference_paiement,
+        )
     except ventes.ErreurVente as exc:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)
@@ -34,6 +42,61 @@ def historique(
 ):
     """L'historique des ventes (réservé aux pharmaciens)."""
     return ventes.lister_ventes(conn)
+
+
+@routeur.get("/ventes/{vente_id}")
+def detail(
+    vente_id: int,
+    _pharmacien_courant: dict = Depends(dependances.pharmacien),
+    conn: sqlite3.Connection = Depends(dependances.obtenir_connexion),
+):
+    """Le détail complet d'une vente, avec facture et client."""
+    try:
+        return ventes.obtenir_vente(conn, vente_id)
+    except ventes.ErreurVente as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)
+        ) from exc
+
+
+@routeur.post("/ventes/{vente_id}/annuler")
+def annuler(
+    vente_id: int,
+    pharmacien_courant: dict = Depends(dependances.pharmacien),
+    conn: sqlite3.Connection = Depends(dependances.obtenir_connexion),
+):
+    """Annule une vente (retour) : le stock est restauré, l'historique reste tracé."""
+    try:
+        return ventes.annuler_vente(
+            conn, vente_id, utilisateur_id=pharmacien_courant["id"]
+        )
+    except ventes.ErreurVente as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)
+        ) from exc
+
+
+@routeur.get("/export/ventes")
+def export_csv(
+    _pharmacien_courant: dict = Depends(dependances.pharmacien),
+    conn: sqlite3.Connection = Depends(dependances.obtenir_connexion),
+):
+    """Export CSV de l'historique des ventes."""
+    lignes = ventes.lister_ventes(conn, limite=10_000)
+    tampon = io.StringIO()
+    ecrivain = csv.DictWriter(
+        tampon,
+        fieldnames=["id", "cree_le", "vendeur", "client_nom", "facture_numero",
+                    "total_min", "mode_paiement", "statut"],
+    )
+    ecrivain.writeheader()
+    for ligne in lignes:
+        ecrivain.writerow({champ: ligne.get(champ, "") for champ in ecrivain.fieldnames})
+    return Response(
+        content=tampon.getvalue(),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="ventes.csv"'},
+    )
 
 
 @routeur.get("/stats")

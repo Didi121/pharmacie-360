@@ -1,0 +1,301 @@
+"""Tests bonus (hors plan des 76) : gestion complète (2026-11-04).
+
+E6 sécurité (force brute, révocation, mot de passe) · E7 comptes/audit ·
+E8 péremption/lots · E9 fournisseurs · E10 clients/factures/MoMo ·
+E11 historique/annulation/export.
+"""
+import csv
+import io
+
+import pytest
+from fastapi.testclient import TestClient
+
+from serveur.core import base_donnees, config, securite
+from serveur.main import app
+
+
+@pytest.fixture
+def client(tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "CHEMIN_BASE", tmp_path / "test_gestion.db")
+    base_donnees.initialiser_base()
+    with TestClient(app) as test_client:
+        yield test_client
+
+
+def _creer(nom: str, role: str = "pharmacien", mdp: str = "motdepasse123") -> None:
+    conn = base_donnees.connexion()
+    try:
+        securite.creer_utilisateur(conn, nom, mdp, role)
+    finally:
+        conn.close()
+
+
+def _jeton(client, nom: str, mdp: str = "motdepasse123") -> str:
+    r = client.post("/api/auth/connexion",
+                    json={"nom_utilisateur": nom, "mot_de_passe": mdp})
+    assert r.status_code == 200, r.text
+    return r.json()["jeton"]
+
+
+def _entetes(jeton: str) -> dict:
+    return {"Authorization": f"Bearer {jeton}"}
+
+
+def _ajouter_med(client, jeton: str, code: str = "CIP-X", stock: int = 10, **extra) -> int:
+    corps = {"code": code, "nom": "Paracétamol", "prix_achat_min": 150,
+             "prix_vente_min": 300, "stock": stock, "seuil_alerte": 5, **extra}
+    r = client.post("/api/medicaments", headers=_entetes(jeton), json=corps)
+    assert r.status_code == 201, r.text
+    return r.json()["id"]
+
+
+# --- E6.1 : force brute ----------------------------------------------------
+
+def test_force_brute_limitee(client):
+    _creer("ph")
+    for _ in range(5):
+        client.post("/api/auth/connexion",
+                    json={"nom_utilisateur": "ph", "mot_de_passe": "mauvais"})
+    # même le bon mot de passe est bloqué pendant la fenêtre
+    r = client.post("/api/auth/connexion",
+                    json={"nom_utilisateur": "ph", "mot_de_passe": "motdepasse123"})
+    assert r.status_code == 429
+
+
+# --- E6.2 : révocation de session -------------------------------------------
+
+def test_session_revoquee_compte_supprime(client):
+    _creer("ph")
+    jeton = _jeton(client, "ph")
+    conn = base_donnees.connexion()
+    try:
+        conn.execute("DELETE FROM utilisateurs WHERE nom_utilisateur = 'ph'")
+        conn.commit()
+    finally:
+        conn.close()
+    assert client.get("/api/medicaments", headers=_entetes(jeton)).status_code == 401
+
+
+# --- E6.4 : mot de passe par l'utilisateur ----------------------------------
+
+def test_changement_mot_de_passe_soi_meme(client):
+    _creer("ph")
+    jeton = _jeton(client, "ph")
+    r = client.post("/api/auth/mot_de_passe", headers=_entetes(jeton), json={
+        "mot_de_passe_actuel": "motdepasse123", "nouveau_mot_de_passe": "nouveaumdp456"})
+    assert r.status_code == 200
+    assert client.post("/api/auth/connexion",
+                       json={"nom_utilisateur": "ph", "mot_de_passe": "motdepasse123"}).status_code == 401
+    assert client.post("/api/auth/connexion",
+                       json={"nom_utilisateur": "ph", "mot_de_passe": "nouveaumdp456"}).status_code == 200
+
+
+def test_changement_mot_de_passe_mauvais_actuel(client):
+    _creer("ph")
+    jeton = _jeton(client, "ph")
+    r = client.post("/api/auth/mot_de_passe", headers=_entetes(jeton), json={
+        "mot_de_passe_actuel": "mauvais", "nouveau_mot_de_passe": "nouveaumdp456"})
+    assert r.status_code == 400
+
+
+# --- E7 : comptes et journal -------------------------------------------------
+
+def test_lister_comptes_sans_hash(client):
+    _creer("ph")
+    jeton = _jeton(client, "ph")
+    r = client.get("/api/auth/comptes", headers=_entetes(jeton))
+    assert r.status_code == 200
+    comptes = r.json()
+    assert any(c["nom_utilisateur"] == "ph" for c in comptes)
+    assert all("mot_de_passe" not in c for c in comptes)
+
+
+def test_reinitialisation_par_pharmacien(client):
+    _creer("ph")
+    _creer("ven", "vendeur")
+    jeton = _jeton(client, "ph")
+    comptes = client.get("/api/auth/comptes", headers=_entetes(jeton)).json()
+    vendeur_id = next(c["id"] for c in comptes if c["nom_utilisateur"] == "ven")
+    r = client.post(f"/api/auth/comptes/{vendeur_id}/mot_de_passe",
+                    headers=_entetes(jeton), json={"nouveau_mot_de_passe": "nouveaumdp456"})
+    assert r.status_code == 200
+    assert client.post("/api/auth/connexion",
+                       json={"nom_utilisateur": "ven", "mot_de_passe": "nouveaumdp456"}).status_code == 200
+
+
+def test_lister_comptes_reserve_pharmacien(client):
+    _creer("ph")
+    _creer("ven", "vendeur")
+    jeton = _jeton(client, "ven")
+    assert client.get("/api/auth/comptes", headers=_entetes(jeton)).status_code == 403
+
+
+def test_journal_endpoint(client):
+    _creer("ph")
+    jeton = _jeton(client, "ph")
+    r = client.get("/api/journal", headers=_entetes(jeton))
+    assert r.status_code == 200
+    assert "connexion" in [e["action"] for e in r.json()]
+
+
+def test_journal_reserve_pharmacien(client):
+    _creer("ph")
+    _creer("ven", "vendeur")
+    jeton = _jeton(client, "ven")
+    assert client.get("/api/journal", headers=_entetes(jeton)).status_code == 403
+
+
+# --- E8 : péremption / lots ---------------------------------------------------
+
+def test_medicament_avec_lot_et_peremption(client):
+    _creer("ph")
+    jeton = _jeton(client, "ph")
+    _ajouter_med(client, jeton, numero_lot="LOT-42", date_peremption="2027-12-31")
+    med = client.get("/api/medicaments", headers=_entetes(jeton)).json()[0]
+    assert med["numero_lot"] == "LOT-42"
+    assert med["date_peremption"] == "2027-12-31"
+
+
+def test_peremption_invalide_refusee(client):
+    _creer("ph")
+    jeton = _jeton(client, "ph")
+    r = client.post("/api/medicaments", headers=_entetes(jeton), json={
+        "code": "X", "nom": "X", "prix_achat_min": 0, "prix_vente_min": 0, "stock": 0,
+        "date_peremption": "31/12/2027"})
+    assert r.status_code == 400
+
+
+def test_liste_peremptions(client):
+    _creer("ph")
+    jeton = _jeton(client, "ph")
+    _ajouter_med(client, jeton, code="CIP-PERIME", date_peremption="2020-01-01")
+    _ajouter_med(client, jeton, code="CIP-OK", date_peremption="2030-01-01")
+    r = client.get("/api/peremptions", headers=_entetes(jeton))
+    codes = [m["code"] for m in r.json()]
+    assert "CIP-PERIME" in codes
+    assert "CIP-OK" not in codes
+
+
+# --- E9 : fournisseurs ---------------------------------------------------------
+
+def test_fournisseur_crud_et_rattachement(client):
+    _creer("ph")
+    jeton = _jeton(client, "ph")
+    r = client.post("/api/fournisseurs", headers=_entetes(jeton),
+                    json={"nom": "Labo Santé", "telephone": "01020304"})
+    assert r.status_code == 201
+    fournisseur_id = r.json()["id"]
+    _ajouter_med(client, jeton, fournisseur_id=fournisseur_id)
+    med = client.get("/api/medicaments", headers=_entetes(jeton)).json()[0]
+    assert med["fournisseur_id"] == fournisseur_id
+    r = client.put(f"/api/fournisseurs/{fournisseur_id}", headers=_entetes(jeton),
+                   json={"email": "contact@labo.com"})
+    assert r.status_code == 200
+    # rattaché à un médicament → suppression protégée
+    assert client.delete(f"/api/fournisseurs/{fournisseur_id}",
+                         headers=_entetes(jeton)).status_code == 400
+
+
+def test_fournisseur_duplique(client):
+    _creer("ph")
+    jeton = _jeton(client, "ph")
+    client.post("/api/fournisseurs", headers=_entetes(jeton), json={"nom": "Labo"})
+    assert client.post("/api/fournisseurs", headers=_entetes(jeton),
+                       json={"nom": "Labo"}).status_code == 400
+
+
+# --- E10 : clients, factures MECeF, MoMo ---------------------------------------
+
+def test_vente_avec_client_et_facture_momo(client):
+    _creer("ph")
+    jeton = _jeton(client, "ph")
+    identifiant = _ajouter_med(client, jeton)
+    r = client.post("/api/ventes", headers=_entetes(jeton), json={
+        "lignes": [{"medicament_id": identifiant, "quantite": 2}],
+        "client_nom": "Mme Koné", "client_telephone": "0700000000",
+        "mode_paiement": "momo", "reference_paiement": "TX-123"})
+    assert r.status_code == 201, r.text
+    vente = r.json()
+    assert vente["client_nom"] == "Mme Koné"
+    assert vente["mode_paiement"] == "momo"
+    assert vente["reference_paiement"] == "TX-123"
+    assert vente["facture_numero"].startswith("F-")
+    assert vente["facture_numero"].endswith("000000001")
+
+
+def test_factures_sequentielles_et_uniques(client):
+    _creer("ph")
+    jeton = _jeton(client, "ph")
+    identifiant = _ajouter_med(client, jeton, stock=100)
+    numeros = set()
+    for _ in range(3):
+        r = client.post("/api/ventes", headers=_entetes(jeton),
+                        json={"lignes": [{"medicament_id": identifiant, "quantite": 1}]})
+        numeros.add(r.json()["facture_numero"])
+    assert len(numeros) == 3
+
+
+def test_mode_paiement_invalide(client):
+    _creer("ph")
+    jeton = _jeton(client, "ph")
+    identifiant = _ajouter_med(client, jeton)
+    assert client.post("/api/ventes", headers=_entetes(jeton), json={
+        "lignes": [{"medicament_id": identifiant, "quantite": 1}],
+        "mode_paiement": "cheque"}).status_code == 422
+
+
+# --- E11 : historique, annulation, export --------------------------------------
+
+def test_historique_et_detail(client):
+    _creer("ph")
+    jeton = _jeton(client, "ph")
+    identifiant = _ajouter_med(client, jeton)
+    vente = client.post("/api/ventes", headers=_entetes(jeton),
+                        json={"lignes": [{"medicament_id": identifiant, "quantite": 1}]}).json()
+    r = client.get("/api/ventes", headers=_entetes(jeton))
+    assert r.status_code == 200
+    assert any(v["facture_numero"] == vente["facture_numero"] for v in r.json())
+    r = client.get(f"/api/ventes/{vente['id']}", headers=_entetes(jeton))
+    assert r.status_code == 200
+    assert r.json()["lignes"][0]["quantite"] == 1
+
+
+def test_annulation_restaure_le_stock(client):
+    _creer("ph")
+    jeton = _jeton(client, "ph")
+    identifiant = _ajouter_med(client, jeton, stock=10)
+    vente = client.post("/api/ventes", headers=_entetes(jeton), json={
+        "lignes": [{"medicament_id": identifiant, "quantite": 4}]}).json()
+    r = client.post(f"/api/ventes/{vente['id']}/annuler", headers=_entetes(jeton))
+    assert r.status_code == 200
+    assert r.json()["statut"] == "annulee"
+    assert client.get("/api/medicaments", headers=_entetes(jeton)).json()[0]["stock"] == 10
+    # double annulation refusée
+    assert client.post(f"/api/ventes/{vente['id']}/annuler",
+                       headers=_entetes(jeton)).status_code == 400
+
+
+def test_annulation_reservee_pharmacien(client):
+    _creer("ph")
+    _creer("ven", "vendeur")
+    jeton_ph = _jeton(client, "ph")
+    jeton_ven = _jeton(client, "ven")
+    identifiant = _ajouter_med(client, jeton_ph)
+    vente = client.post("/api/ventes", headers=_entetes(jeton_ven),
+                        json={"lignes": [{"medicament_id": identifiant, "quantite": 1}]}).json()
+    assert client.post(f"/api/ventes/{vente['id']}/annuler",
+                       headers=_entetes(jeton_ven)).status_code == 403
+
+
+def test_export_csv(client):
+    _creer("ph")
+    jeton = _jeton(client, "ph")
+    identifiant = _ajouter_med(client, jeton)
+    client.post("/api/ventes", headers=_entetes(jeton),
+                json={"lignes": [{"medicament_id": identifiant, "quantite": 1}]})
+    r = client.get("/api/export/ventes", headers=_entetes(jeton))
+    assert r.status_code == 200
+    assert "text/csv" in r.headers["content-type"]
+    lignes = list(csv.DictReader(io.StringIO(r.text)))
+    assert len(lignes) == 1
+    assert lignes[0]["facture_numero"].startswith("F-")

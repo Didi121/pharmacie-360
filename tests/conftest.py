@@ -8,6 +8,14 @@ import pytest
 from serveur.core import base_donnees, securite, stock
 
 
+@pytest.fixture(autouse=True)
+def reinitialiser_securite():
+    """Le compteur anti force-brute est global : on le remet à zéro entre les tests."""
+    securite._ECHECS.clear()
+    yield
+    securite._ECHECS.clear()
+
+
 @pytest.fixture
 def conn(tmp_path):
     """Une connexion sur une base temporaire, fermée à la fin du test."""

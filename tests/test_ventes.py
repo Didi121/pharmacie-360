@@ -85,8 +85,8 @@ def test_historique(conn, pharmacien, vendeur, paracetamol):
     ventes.enregistrer_vente(conn, [{"medicament_id": paracetamol, "quantite": 2}], vendeur)
     historique = ventes.lister_ventes(conn)
     assert len(historique) == 2
-    assert historique[0]["nom_utilisateur"] == "vendeur.test"   # la plus récente
-    assert historique[1]["nom_utilisateur"] == "dr.test"
+    assert historique[0]["vendeur"] == "vendeur.test"   # la plus récente
+    assert historique[1]["vendeur"] == "dr.test"
 
 
 # VEN-08 : le détail d'une vente contient ses lignes complètes.

@@ -29,18 +29,28 @@ def obtenir_connexion() -> Iterator[sqlite3.Connection]:
 
 def utilisateur_courant(
     identifiants: HTTPAuthorizationCredentials | None = Depends(securite_http),
+    conn: sqlite3.Connection = Depends(obtenir_connexion),
 ) -> dict:
-    """Le contenu du jeton ({id, role}) si la connexion est valide, sinon 401."""
+    """Le contenu du jeton ({id, role}) si la connexion est valide, sinon 401.
+
+    La session est révoquée si le compte n'existe plus (compte supprimé).
+    """
     if identifiants is None:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED, detail="Connexion requise."
         )
     try:
-        return securite.decoder_jeton(identifiants.credentials)
+        contenu = securite.decoder_jeton(identifiants.credentials)
     except securite.ErreurAuthentification as exc:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED, detail=str(exc)
         ) from exc
+    if not securite.compte_existe(conn, contenu["id"]):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Session révoquée : le compte n'existe plus.",
+        )
+    return contenu
 
 
 def exiger_role(role_requis: str):

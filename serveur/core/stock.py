@@ -6,6 +6,7 @@ dépendent d'aucune interface : elles sont donc testables telles quelles.
 from __future__ import annotations
 
 import sqlite3
+from datetime import date, datetime
 
 from .base_donnees import transaction
 from .securite import journaliser_sans_commit
@@ -20,15 +21,36 @@ class MedicamentIntrouvable(ErreurStock):
 
 
 # Les champs qu'on a le droit de modifier via modifier_medicament().
-CHAMPS_MODIFIABLES = frozenset(
-    {"code", "nom", "dosage", "forme", "prix_achat_min", "prix_vente_min", "stock", "seuil_alerte"}
-)
+CHAMPS_MODIFIABLES = frozenset({
+    "code", "nom", "dosage", "forme", "prix_achat_min", "prix_vente_min",
+    "stock", "seuil_alerte", "fournisseur_id", "numero_lot", "date_peremption",
+})
 
 
 def _entier_positif(valeur: object, libelle: str) -> int:
     """Refuse tout ce qui n'est pas un entier positif ou nul (les booléens inclus)."""
     if isinstance(valeur, bool) or not isinstance(valeur, int) or valeur < 0:
         raise ErreurStock(f"{libelle} doit être un entier positif ou nul.")
+    return valeur
+
+
+def _valider_date(texte: str) -> str:
+    """Normalise une date AAAA-MM-JJ (vide accepté : péremption inconnue)."""
+    texte = str(texte).strip()
+    if not texte:
+        return ""
+    try:
+        datetime.strptime(texte, "%Y-%m-%d")
+    except ValueError as exc:
+        raise ErreurStock("La date de péremption doit être au format AAAA-MM-JJ.") from exc
+    return texte
+
+
+def _normaliser_fournisseur(valeur: object) -> int | None:
+    if valeur in (None, "", 0):
+        return None
+    if isinstance(valeur, bool) or not isinstance(valeur, int) or valeur <= 0:
+        raise ErreurStock("Le fournisseur doit être un identifiant valide.")
     return valeur
 
 
@@ -39,6 +61,9 @@ def valider_medicament(
     prix_vente_min: object,
     stock: object,
     seuil_alerte: object,
+    numero_lot: str = "",
+    date_peremption: str = "",
+    fournisseur_id: object = None,
 ) -> dict:
     """Vérifie les champs d'un médicament et renvoie les valeurs normalisées."""
     if not str(code).strip():
@@ -52,6 +77,9 @@ def valider_medicament(
         "prix_vente_min": _entier_positif(prix_vente_min, "Le prix de vente"),
         "stock": _entier_positif(stock, "Le stock"),
         "seuil_alerte": _entier_positif(seuil_alerte, "Le seuil d'alerte"),
+        "numero_lot": str(numero_lot).strip(),
+        "date_peremption": _valider_date(date_peremption),
+        "fournisseur_id": _normaliser_fournisseur(fournisseur_id),
     }
 
 
@@ -95,6 +123,26 @@ def lister_alertes(conn: sqlite3.Connection) -> list[dict]:
     return lister_medicaments(conn, en_alerte=True)
 
 
+def lister_peremptions(conn: sqlite3.Connection, *, horizon_jours: int = 90) -> list[dict]:
+    """Les médicaments périmés ou proches de la péremption (horizon en jours).
+
+    Seuls les articles avec une date de péremption connue sont examinés.
+    """
+    date_limite = date.today().isoformat()
+    # date() de SQLite accepte 'now' ; on compare en texte ISO (AAAA-MM-JJ trie correctement).
+    lignes = conn.execute(
+        """
+        SELECT *, julianday(date_peremption) - julianday(date('now')) AS jours_restants
+        FROM medicaments
+        WHERE date_peremption != ''
+          AND date_peremption <= date('now', ?)
+        ORDER BY date_peremption
+        """,
+        (f"+{horizon_jours} days",),
+    ).fetchall()
+    return [dict(ligne) for ligne in lignes]
+
+
 # --- Écriture -------------------------------------------------------------
 
 def ajouter_medicament(
@@ -108,18 +156,27 @@ def ajouter_medicament(
     prix_vente_min: object = 0,
     stock: object = 0,
     seuil_alerte: object = 5,
+    fournisseur_id: object = None,
+    numero_lot: str = "",
+    date_peremption: str = "",
     utilisateur_id: int | None = None,
 ) -> int:
     """Ajoute un médicament et renvoie son identifiant."""
-    valeurs = valider_medicament(code, nom, prix_achat_min, prix_vente_min, stock, seuil_alerte)
+    valeurs = valider_medicament(
+        code, nom, prix_achat_min, prix_vente_min, stock, seuil_alerte,
+        numero_lot=numero_lot, date_peremption=date_peremption,
+        fournisseur_id=fournisseur_id,
+    )
     try:
         with transaction(conn):
             curseur = conn.execute(
                 """
                 INSERT INTO medicaments
-                    (code, nom, dosage, forme, prix_achat_min, prix_vente_min, stock, seuil_alerte)
+                    (code, nom, dosage, forme, prix_achat_min, prix_vente_min, stock, seuil_alerte,
+                     fournisseur_id, numero_lot, date_peremption)
                 VALUES
-                    (:code, :nom, :dosage, :forme, :prix_achat_min, :prix_vente_min, :stock, :seuil_alerte)
+                    (:code, :nom, :dosage, :forme, :prix_achat_min, :prix_vente_min, :stock, :seuil_alerte,
+                     :fournisseur_id, :numero_lot, :date_peremption)
                 """,
                 {**valeurs, "dosage": str(dosage).strip(), "forme": str(forme).strip()},
             )
@@ -150,6 +207,9 @@ def modifier_medicament(
     valeurs = valider_medicament(
         fusion["code"], fusion["nom"], fusion["prix_achat_min"],
         fusion["prix_vente_min"], fusion["stock"], fusion["seuil_alerte"],
+        numero_lot=fusion.get("numero_lot", ""),
+        date_peremption=fusion.get("date_peremption", ""),
+        fournisseur_id=fusion.get("fournisseur_id"),
     )
     fusion.update(valeurs)
     assignments = ", ".join(f"{champ} = :{champ}" for champ in CHAMPS_MODIFIABLES)

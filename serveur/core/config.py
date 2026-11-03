@@ -39,6 +39,16 @@ IA_FOURNISSEUR = os.getenv("PHARMACIE_IA_FOURNISSEUR", "aucun").lower()
 IA_MODELE = os.getenv("PHARMACIE_IA_MODELE", "llama3.2")
 IA_URL = os.getenv("PHARMACIE_IA_URL", "http://localhost:11434")
 
+# --- Facturation normalisée (MECeF local) ---
+# Préfixe du numéro de facture : F-AAAA-NNNNNNNNN. Le masque exact est confirmé
+# lors de l'immatriculation fiscale de l'établissement.
+FACTURE_PREFIXE = os.getenv("PHARMACIE_FACTURE_PREFIXE", "F")
+
+# --- Sécurité de la connexion ---
+# Limite anti force-brute : nombre maximal d'échecs par compte/adresse, par fenêtre.
+MAX_ECHECS_CONNEXION = int(os.getenv("PHARMACIE_MAX_ECHECS", "5"))
+FENETRE_ECHECS_S = int(os.getenv("PHARMACIE_FENETRE_ECHECS", "900"))  # 15 minutes
+
 
 def profil_monnaie() -> dict:
     """Le profil monnaie envoyé aux clients (via /api/sante) pour formater les prix."""

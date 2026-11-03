@@ -31,6 +31,15 @@ def alertes(
     return stock.lister_alertes(conn)
 
 
+@routeur.get("/peremptions")
+def peremptions(
+    _utilisateur: dict = Depends(dependances.utilisateur_courant),
+    conn: sqlite3.Connection = Depends(dependances.obtenir_connexion),
+):
+    """Les médicaments périmés ou proches de la péremption (90 jours)."""
+    return stock.lister_peremptions(conn)
+
+
 @routeur.post("/medicaments", status_code=status.HTTP_201_CREATED)
 def ajouter(
     demande: schemas.DemandeMedicament,

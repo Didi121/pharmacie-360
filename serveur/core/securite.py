@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import sqlite3
 import time
+from collections import defaultdict
 
 import bcrypt
 import jwt
@@ -147,6 +148,116 @@ def exiger_role(utilisateur: dict, role_requis: str) -> dict:
     if utilisateur["role"] != role_requis:
         raise ErreurAutorisation(f"Cette action est réservée aux {role_requis}s.")
     return utilisateur
+
+
+# --- Limite anti force-brute (en mémoire, un seul processus) ----------------
+# Clé = « nom|adresse ». On mémorise l'horodatage des échecs récents.
+
+_ECHECS: dict[str, list[float]] = defaultdict(list)
+
+
+def enregistrer_echec_connexion(cle: str) -> int:
+    """Note un échec de connexion et renvoie le nombre d'échecs dans la fenêtre."""
+    maintenant = time.time()
+    _ECHECS[cle] = [t for t in _ECHECS[cle] if maintenant - t < config.FENETRE_ECHECS_S]
+    _ECHECS[cle].append(maintenant)
+    return len(_ECHECS[cle])
+
+
+def reinitialiser_echecs_connexion(cle: str) -> None:
+    _ECHECS.pop(cle, None)
+
+
+def trop_de_tentatives(cle: str) -> bool:
+    """Vrai si la clé a dépassé la limite dans la fenêtre."""
+    maintenant = time.time()
+    _ECHECS[cle] = [t for t in _ECHECS[cle] if maintenant - t < config.FENETRE_ECHECS_S]
+    return len(_ECHECS[cle]) >= config.MAX_ECHECS_CONNEXION
+
+
+# --- Comptes (gestion) -------------------------------------------------------
+
+def compte_existe(conn: sqlite3.Connection, utilisateur_id: int) -> bool:
+    """Vrai si le compte existe toujours (révocation de session sinon)."""
+    ligne = conn.execute(
+        "SELECT 1 FROM utilisateurs WHERE id = ?", (utilisateur_id,)
+    ).fetchone()
+    return ligne is not None
+
+
+def lister_utilisateurs(conn: sqlite3.Connection) -> list[dict]:
+    """Les comptes SANS le hachage des mots de passe (jamais exposé)."""
+    lignes = conn.execute(
+        "SELECT id, nom_utilisateur, role, cree_le FROM utilisateurs ORDER BY nom_utilisateur"
+    ).fetchall()
+    return [dict(ligne) for ligne in lignes]
+
+
+def changer_mot_de_passe(
+    conn: sqlite3.Connection,
+    utilisateur_id: int,
+    mot_de_passe_actuel: str,
+    nouveau_mot_de_passe: str,
+) -> None:
+    """Change le mot de passe de l'utilisateur (il fournit l'actuel)."""
+    ligne = conn.execute(
+        "SELECT * FROM utilisateurs WHERE id = ?", (utilisateur_id,)
+    ).fetchone()
+    if ligne is None or not verifier_mot_de_passe(mot_de_passe_actuel, ligne["mot_de_passe_hash"]):
+        raise ErreurAuthentification("Mot de passe actuel incorrect.")
+    valider_mot_de_passe(nouveau_mot_de_passe)
+    hache = hacher_mot_de_passe(nouveau_mot_de_passe)
+    with transaction(conn):
+        conn.execute(
+            "UPDATE utilisateurs SET mot_de_passe_hash = ? WHERE id = ?",
+            (hache, utilisateur_id),
+        )
+        journaliser_sans_commit(
+            conn, utilisateur_id, "changement_mot_de_passe",
+            f"Changement de mot de passe de « {ligne['nom_utilisateur']} »",
+        )
+
+
+def reinitialiser_mot_de_passe(
+    conn: sqlite3.Connection,
+    utilisateur_id: int,
+    nouveau_mot_de_passe: str,
+    *,
+    par_utilisateur_id: int | None = None,
+) -> None:
+    """Réinitialise le mot de passe d'un compte (réservé aux pharmaciens)."""
+    valider_mot_de_passe(nouveau_mot_de_passe)
+    ligne = conn.execute(
+        "SELECT * FROM utilisateurs WHERE id = ?", (utilisateur_id,)
+    ).fetchone()
+    if ligne is None:
+        raise ValueError(f"Aucun compte avec l'identifiant {utilisateur_id}.")
+    hache = hacher_mot_de_passe(nouveau_mot_de_passe)
+    with transaction(conn):
+        conn.execute(
+            "UPDATE utilisateurs SET mot_de_passe_hash = ? WHERE id = ?",
+            (hache, utilisateur_id),
+        )
+        journaliser_sans_commit(
+            conn, par_utilisateur_id, "reinitialisation_mot_de_passe",
+            f"Réinitialisation du mot de passe de « {ligne['nom_utilisateur']} »",
+        )
+
+
+def lister_journal(conn: sqlite3.Connection, *, limite: int = 200) -> list[dict]:
+    """Les dernières entrées d'audit, avec le nom de l'auteur quand il existe."""
+    lignes = conn.execute(
+        """
+        SELECT j.id, j.action, j.details, j.cree_le,
+               COALESCE(u.nom_utilisateur, '—') AS auteur
+        FROM journal j
+        LEFT JOIN utilisateurs u ON u.id = j.utilisateur_id
+        ORDER BY j.id DESC
+        LIMIT ?
+        """,
+        (limite,),
+    ).fetchall()
+    return [dict(ligne) for ligne in lignes]
 
 
 # --- Journal d'audit ------------------------------------------------------
