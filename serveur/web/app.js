@@ -10,10 +10,14 @@ const etat = {
   jeton: localStorage.getItem("pharmacie_jeton") || null,
   nom: localStorage.getItem("pharmacie_nom") || "",
   role: localStorage.getItem("pharmacie_role") || "",
-  peut_encaisser: localStorage.getItem("pharmacie_encaisser") !== "0",
+  modules: JSON.parse(localStorage.getItem("pharmacie_modules") || "[]"),
   monnaie: { code: "XOF", symbole: "FCFA", divisions: 1 },
   panier: [], // [{ medicament_id, nom, prix_vente_min, stock, quantite }]
 };
+
+// La liste officielle des modules (miroir de serveur/core/securite.py).
+const MODULES = ["tableau", "stock", "entrees", "inventaire", "produits",
+                 "fournisseurs", "ventes", "comptes", "journal", "caisse", "chat", "commandes"];
 
 // --- Petites aides ----------------------------------------------------
 function $(id) { return document.getElementById(id); }
@@ -92,12 +96,8 @@ const VUES_PAR_ROLE = {
 let vueActive = "tableau";
 
 function appliquerNavigation() {
-  const vues = (VUES_PAR_ROLE[etat.role] || VUES_PAR_ROLE.vendeur).slice();
-  // Encaissement : le pharmacien peut toujours ; les autres seulement si autorisés.
-  if (etat.role !== "pharmacien" && !etat.peut_encaisser) {
-    const index = vues.indexOf("caisse");
-    if (index !== -1) vues.splice(index, 1);
-  }
+  // Les modules du compte décident du menu (préréglages du rôle sinon).
+  const vues = etat.modules.length > 0 ? etat.modules : (VUES_PAR_ROLE[etat.role] || VUES_PAR_ROLE.vendeur);
   for (const bouton of document.querySelectorAll(".barre-navigation button[data-vue], #barre-admin button[data-vue]")) {
     bouton.classList.toggle("cache", !vues.includes(bouton.dataset.vue));
   }
@@ -105,7 +105,7 @@ function appliquerNavigation() {
   $("barre-admin").classList.toggle("cache", etat.role !== "pharmacien");
   $("gestion-comptes").classList.toggle("cache", etat.role !== "pharmacien");
   // Le caissier arrive directement sur la caisse, quel que soit le poste.
-  changerVue(etat.role === "caissier" ? "caisse" : "tableau");
+  changerVue(etat.role === "caissier" && vues.includes("caisse") ? "caisse" : "tableau");
 }
 
 function changerVue(nom) {
@@ -130,6 +130,7 @@ function rafraichirVueActive() {
     inventaire: chargerInventaire,
     produits: chargerProduits,
     fournisseurs: chargerFournisseurs,
+    commandes: chargerCommandes,
     ventes: chargerVentes,
     comptes: chargerComptes,
     journal: chargerJournal,
@@ -165,11 +166,11 @@ async function seConnecter(evenement) {
     etat.jeton = donnees.jeton;
     etat.nom = donnees.nom_utilisateur;
     etat.role = donnees.role;
-    etat.peut_encaisser = donnees.peut_encaisser !== false;
+    etat.modules = donnees.modules || [];
     localStorage.setItem("pharmacie_jeton", donnees.jeton);
     localStorage.setItem("pharmacie_nom", donnees.nom_utilisateur);
     localStorage.setItem("pharmacie_role", donnees.role);
-    localStorage.setItem("pharmacie_encaisser", etat.peut_encaisser ? "1" : "0");
+    localStorage.setItem("pharmacie_modules", JSON.stringify(etat.modules));
     $("vue-connexion").classList.add("cache");
     $("vue-app").classList.remove("cache");
     $("champ-mot-de-passe").value = "";
@@ -545,6 +546,116 @@ async function supprimerFournisseur(identifiant, bouton) {
   setTimeout(() => { bouton.dataset.confirme = "0"; bouton.textContent = "🗑"; }, 4000);
 }
 
+// --- Commandes fournisseurs + suggestion de fin de journée ---------------------
+let suggestionsCache = [];
+
+async function chargerCommandes() {
+  $("resultat-commandes").textContent = "";
+  try {
+    suggestionsCache = await api("/suggestions");
+    $("liste-suggestions").innerHTML = suggestionsCache.map((s) => (
+      "<li><div class='infos'><div class='nom'>" + echapper(s.nom) + "</div>" +
+      "<div class='detail'>stock " + s.stock + " · ventes 7 j : " + s.ventes_7j +
+      " · besoin " + s.besoin + " · fournisseur : " + echapper(s.fournisseur_nom) + "</div></div>" +
+      "<span class='stock-faible'>+ " + s.a_commander + "</span></li>"
+    )).join("");
+    if (suggestionsCache.length === 0) {
+      $("liste-suggestions").innerHTML = "<li class='sous-titre'>Rien à commander : le stock couvre les besoins 🎉</li>";
+    }
+    $("bouton-creer-commandes").classList.toggle("cache", suggestionsCache.length === 0);
+
+    const commandes = await api("/commandes");
+    $("liste-commandes").innerHTML = commandes.map((c) => (
+      "<li class='" + (c.statut === "recue" ? "vente-annulee" : "") + "'>" +
+      "<div class='infos'><div class='nom'>n° " + c.id + " · " + echapper(c.fournisseur_nom) + "</div>" +
+      "<div class='detail'>" + c.cree_le.slice(0, 16).replace("T", " ") + " · " + c.nb_lignes +
+      " ligne(s) · " + c.nb_articles + " article(s) · " + c.statut + "</div></div>" +
+      "<button data-detail-commande='" + c.id + "'>👁</button>" +
+      (c.statut === "brouillon" ? "<button data-statut-commande='" + c.id + "' data-statut='envoyee' title='Marquer envoyée'>✉️</button>" : "") +
+      (c.statut === "envoyee" ? "<button data-statut-commande='" + c.id + "' data-statut='recue' title='Réceptionner (entrée en stock)'>📦</button>" : "") +
+      (c.statut === "brouillon" ? "<button data-supprimer-commande='" + c.id + "'>🗑</button>" : "") +
+      "</li>"
+    )).join("");
+    if (commandes.length === 0) {
+      $("liste-commandes").innerHTML = "<li class='sous-titre'>Aucune commande pour l'instant.</li>";
+    }
+  } catch (erreur) {
+    afficherToast(erreur.message, true);
+  }
+}
+
+async function creerCommandesSuggestions() {
+  // Groupe les suggestions par fournisseur : une commande par fournisseur.
+  const parFournisseur = {};
+  for (const s of suggestionsCache) {
+    (parFournisseur[s.fournisseur_id] = parFournisseur[s.fournisseur_id] || []).push(s);
+  }
+  const crees = [];
+  for (const [fournisseurId, items] of Object.entries(parFournisseur)) {
+    try {
+      await api("/commandes", {
+        method: "POST",
+        body: JSON.stringify({
+          fournisseur_id: parseInt(fournisseurId, 10),
+          lignes: items.map((s) => ({ medicament_id: s.medicament_id, quantite: s.a_commander })),
+        }),
+      });
+      crees.push(items[0].fournisseur_nom);
+    } catch (erreur) {
+      afficherToast(erreur.message, true);
+      return;
+    }
+  }
+  afficherToast("Commandes créées : " + crees.join(", ") + " ✓");
+  chargerCommandes();
+}
+
+async function changerStatutCommande(identifiant, statut) {
+  try {
+    await api("/commandes/" + identifiant + "/statut", {
+      method: "POST",
+      body: JSON.stringify({ statut }),
+    });
+    afficherToast(statut === "recue" ? "Commande reçue — stock entré ✓" : "Commande marquée envoyée ✓");
+    chargerCommandes();
+  } catch (erreur) {
+    afficherToast(erreur.message, true);
+  }
+}
+
+async function supprimerCommande(identifiant, bouton) {
+  if (bouton.dataset.confirme === "1") {
+    try {
+      await api("/commandes/" + identifiant, { method: "DELETE" });
+      afficherToast("Commande supprimée ✓");
+      chargerCommandes();
+    } catch (erreur) {
+      afficherToast(erreur.message, true);
+    }
+    return;
+  }
+  bouton.dataset.confirme = "1";
+  bouton.textContent = "⚠ sûr ?";
+  setTimeout(() => { bouton.dataset.confirme = "0"; bouton.textContent = "🗑"; }, 4000);
+}
+
+async function chargerDetailCommande(identifiant) {
+  try {
+    const c = await api("/commandes/" + identifiant);
+    const lignes = c.lignes.map((l) => (
+      "<li><div class='infos'><div class='nom'>" + echapper(l.nom) + "</div>" +
+      "<div class='detail'>" + echapper(l.code) + "</div></div>" +
+      "<span>× " + l.quantite + "</span></li>"
+    )).join("");
+    $("resultat-commandes").innerHTML =
+      "<div class='carte'><h3>Commande n° " + c.id + " — " + echapper(c.fournisseur_nom) + "</h3>" +
+      "<p class='detail'>Statut : " + c.statut + " · créée le " + c.cree_le.slice(0, 16).replace("T", " ") + "</p>" +
+      "<ul class='liste'>" + lignes + "</ul></div>";
+  } catch (erreur) {
+    afficherToast(erreur.message, true);
+  }
+}
+
 // --- Ventes, factures, annulation, export (pharmacien) ------------------------
 async function chargerVentes() {
   try {
@@ -638,11 +749,14 @@ async function chargerComptes() {
     const comptes = await api("/auth/comptes");
     $("liste-comptes").innerHTML = comptes.map((c) => (
       "<li><div class='infos'><div class='nom'>" + echapper(c.nom_utilisateur) + "</div>" +
-      "<div class='detail'>" + c.role +
-      " · encaissement : " + (c.peut_encaisser ? "✅" : "🚫") +
-      " · créé le " + c.cree_le.slice(0, 10) + "</div></div>" +
-      "<button data-basculer-encaissement='" + c.id + "' title='Autoriser/interdire l'encaissement'>" +
-      (c.peut_encaisser ? "🚫" : "✅") + "</button>" +
+      "<div class='detail'>" + c.role + " · " + c.modules.length + " module(s) · créé le " +
+      c.cree_le.slice(0, 10) + "</div>" +
+      "<details class='modules-coches'><summary>🔧 Cocher les modules</summary><div class='grille-modules'>" +
+      MODULES.map((m) => (
+        "<label><input type='checkbox' data-module='" + m + "' data-compte-module='" + c.id + "'" +
+        (c.modules.includes(m) ? " checked" : "") + "> " + m + "</label>"
+      )).join("") +
+      "</div><p class='sous-titre'>Vide = préréglage du rôle (« " + c.role + " »). Cochez pour personnaliser.</p></details></div>" +
       "<input class='saisie-mdp' type='password' placeholder='Nouveau mdp' data-mdp-compte='" + c.id + "'>" +
       "<button data-reinit-mdp='" + c.id + "' title='Réinitialiser le mot de passe'>🔑</button></li>"
     )).join("");
@@ -651,14 +765,18 @@ async function chargerComptes() {
   }
 }
 
-async function basculerEncaissement(identifiant, autoriser) {
+async function enregistrerModules(compteId) {
+  const coches = document.querySelectorAll('[data-compte-module="' + compteId + '"]');
+  const modules = [];
+  for (const coche of coches) {
+    if (coche.checked) modules.push(coche.dataset.module);
+  }
   try {
-    await api("/auth/comptes/" + identifiant + "/encaissement", {
+    await api("/auth/comptes/" + compteId + "/modules", {
       method: "POST",
-      body: JSON.stringify({ autorise: autoriser }),
+      body: JSON.stringify({ modules }),
     });
-    afficherToast(autoriser ? "Encaissement autorisé ✓" : "Encaissement interdit ✓");
-    chargerComptes();
+    afficherToast("Modules enregistrés ✓");
   } catch (erreur) {
     afficherToast(erreur.message, true);
   }
@@ -673,7 +791,6 @@ async function creerCompte(evenement) {
         nom_utilisateur: $("c-nom").value.trim(),
         mot_de_passe: $("c-mdp").value,
         role: $("c-role").value,
-        peut_encaisser: $("c-encaisser").checked,
       }),
     });
     afficherToast("Compte créé ✓");
@@ -863,6 +980,7 @@ $("formulaire-produit").addEventListener("submit", enregistrerProduit);
 $("bouton-annuler-produit").addEventListener("click", viderFormulaireProduit);
 $("formulaire-fournisseur").addEventListener("submit", enregistrerFournisseur);
 $("bouton-export-ventes").addEventListener("click", exporterVentes);
+$("bouton-creer-commandes").addEventListener("click", creerCommandesSuggestions);
 $("formulaire-compte").addEventListener("submit", creerCompte);
 $("formulaire-mon-mdp").addEventListener("submit", changerMonMotDePasse);
 $("bouton-encaisser").addEventListener("click", encaisser);
@@ -885,13 +1003,18 @@ document.addEventListener("click", (evenement) => {
   if (cible.dataset.supprimerFournisseur) supprimerFournisseur(cible.dataset.supprimerFournisseur, cible);
   if (cible.dataset.detailVente) chargerDetailVente(cible.dataset.detailVente);
   if (cible.dataset.annulerVente) annulerVente(cible.dataset.annulerVente, cible);
+  if (cible.dataset.detailCommande) chargerDetailCommande(cible.dataset.detailCommande);
+  if (cible.dataset.statutCommande) changerStatutCommande(cible.dataset.statutCommande, cible.dataset.statut);
+  if (cible.dataset.supprimerCommande) supprimerCommande(cible.dataset.supprimerCommande, cible);
   if (cible.dataset.reinitMdp) reinitialiserMotDePasse(cible.dataset.reinitMdp);
-  if (cible.dataset.basculerEncaissement) {
-    // le bouton affiche l'état ACTUEL : cliquer = inverser
-    basculerEncaissement(cible.dataset.basculerEncaissement, cible.textContent.trim() === "✅");
-  }
   if (cible.dataset.plus) modifierQuantite(cible.dataset.plus, +1);
   if (cible.dataset.moins) modifierQuantite(cible.dataset.moins, -1);
+});
+
+// Cocher/décocher un module sauvegarde immédiatement pour ce compte.
+document.addEventListener("change", (evenement) => {
+  const cible = evenement.target;
+  if (cible.dataset.compteModule) enregistrerModules(cible.dataset.compteModule);
 });
 
 // --- Démarrage ---------------------------------------------------------------

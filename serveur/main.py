@@ -14,7 +14,7 @@ from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
 from .api.routes import assistant as routes_assistant
-from .api.routes import auth, journal, partenaires, stock, ventes
+from .api.routes import auth, commandes as routes_commandes, journal, partenaires, stock, ventes
 from .core import base_donnees, config
 
 
@@ -50,6 +50,7 @@ app.include_router(auth.routeur)
 app.include_router(stock.routeur)
 app.include_router(ventes.routeur)
 app.include_router(partenaires.routeur)
+app.include_router(routes_commandes.routeur)
 app.include_router(journal.routeur)
 app.include_router(routes_assistant.routeur)
 

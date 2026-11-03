@@ -11,6 +11,7 @@ CREATE TABLE IF NOT EXISTS utilisateurs (
     mot_de_passe_hash TEXT NOT NULL,                 -- jamais le mot de passe en clair
     role              TEXT NOT NULL CHECK (role IN ('pharmacien', 'vendeur', 'caissier')),
     peut_encaisser    INTEGER NOT NULL DEFAULT 1 CHECK (peut_encaisser IN (0, 1)),
+    modules           TEXT NOT NULL DEFAULT '',      -- liste explicite de modules (vide = préréglage du rôle)
     cree_le           TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
@@ -63,6 +64,23 @@ CREATE TABLE IF NOT EXISTS lignes_vente (
     medicament_id     INTEGER NOT NULL REFERENCES medicaments(id),
     quantite          INTEGER NOT NULL CHECK (quantite > 0),
     prix_unitaire_min INTEGER NOT NULL               -- unités mineures
+);
+
+-- Commandes fournisseurs : préparation, envoi, réception (entrée en stock).
+CREATE TABLE IF NOT EXISTS commandes (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    fournisseur_id  INTEGER NOT NULL REFERENCES fournisseurs(id),
+    statut          TEXT NOT NULL DEFAULT 'brouillon'
+                    CHECK (statut IN ('brouillon', 'envoyee', 'recue')),
+    cree_le         TEXT NOT NULL DEFAULT (datetime('now')),
+    envoye_le       TEXT NOT NULL DEFAULT ''
+);
+
+CREATE TABLE IF NOT EXISTS lignes_commande (
+    id             INTEGER PRIMARY KEY AUTOINCREMENT,
+    commande_id    INTEGER NOT NULL REFERENCES commandes(id) ON DELETE CASCADE,
+    medicament_id  INTEGER NOT NULL REFERENCES medicaments(id),
+    quantite       INTEGER NOT NULL CHECK (quantite > 0)
 );
 
 -- Factures normalisées : chaque vente validée reçoit un numéro unique

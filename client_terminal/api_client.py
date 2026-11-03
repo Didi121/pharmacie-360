@@ -24,7 +24,7 @@ class ClientApi:
         self._client = httpx.AsyncClient(base_url=ADRESSE_SERVEUR, timeout=10.0)
         self.jeton: str | None = None
         self.role: str = ""
-        self.peut_encaisser: bool = True
+        self.modules: list[str] = []
         # Profil monnaie reçu du serveur via /api/sante (mis à jour à la connexion).
         self.monnaie: dict = {"code": "XOF", "symbole": "FCFA", "divisions": 1}
 
@@ -70,7 +70,7 @@ class ClientApi:
         )
         self.jeton = donnees["jeton"]
         self.role = donnees.get("role", "")
-        self.peut_encaisser = donnees.get("peut_encaisser", True)
+        self.modules = list(donnees.get("modules", []))
         return donnees
 
     # --- Stock -------------------------------------------------------------

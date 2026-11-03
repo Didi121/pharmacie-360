@@ -19,11 +19,11 @@ def enregistrer(
     utilisateur: dict = Depends(dependances.utilisateur_courant),
     conn: sqlite3.Connection = Depends(dependances.obtenir_connexion),
 ):
-    """Enregistre une vente (connecté + droit d'encaisser), avec facture normalisée."""
-    if utilisateur["role"] != "pharmacien" and not utilisateur.get("peut_encaisser"):
+    """Enregistre une vente (module « caisse » requis, sauf pharmacien), avec facture normalisée."""
+    if utilisateur["role"] != "pharmacien" and "caisse" not in utilisateur.get("modules", []):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Encaissement non autorisé pour ce compte (voir l'administrateur).",
+            detail="Module « caisse » non accordé à ce compte (voir l'administrateur).",
         )
     lignes = [ligne.model_dump() for ligne in demande.lignes]
     try:

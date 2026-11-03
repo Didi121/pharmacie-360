@@ -15,18 +15,18 @@ class ReponseConnexion(BaseModel):
     jeton: str
     nom_utilisateur: str
     role: str
-    peut_encaisser: bool = True
+    modules: list[str] = []
 
 
 class DemandeCompte(BaseModel):
     nom_utilisateur: str = Field(min_length=1, max_length=64)
     mot_de_passe: str = Field(min_length=8, max_length=128)
     role: str = Field(pattern="^(pharmacien|vendeur|caissier)$")
-    peut_encaisser: bool = True
 
 
-class DemandeAutorisationEncaissement(BaseModel):
-    autorise: bool
+class DemandeModules(BaseModel):
+    """La liste des modules accordés à un compte (définie par l'administrateur)."""
+    modules: list[str]
 
 
 class DemandeMotDePasse(BaseModel):
@@ -113,3 +113,17 @@ class DemandeModificationFournisseur(BaseModel):
 class DemandeClient(BaseModel):
     nom: str = Field(min_length=1, max_length=128)
     telephone: str = Field(default="", max_length=32)
+
+
+class LigneCommande(BaseModel):
+    medicament_id: int = Field(gt=0)
+    quantite: int = Field(gt=0)
+
+
+class DemandeCommande(BaseModel):
+    fournisseur_id: int = Field(gt=0)
+    lignes: list[LigneCommande] = Field(min_length=1)
+
+
+class DemandeStatutCommande(BaseModel):
+    statut: str = Field(pattern="^(brouillon|envoyee|recue)$")

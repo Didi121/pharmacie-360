@@ -20,6 +20,37 @@ from .base_donnees import transaction
 ROLES: tuple[str, ...] = ("pharmacien", "vendeur", "caissier")
 LONGUEUR_MIN_MOT_DE_PASSE = 8
 
+# --- Modules et niveaux d'accès ----------------------------------------------
+# Chaque compte a une liste de modules (écrans) : vide = préréglage du rôle,
+# sinon liste explicite définie par l'administrateur (écran 👥 Comptes).
+MODULES_DISPONIBLES: tuple[str, ...] = (
+    "tableau",      # tableau de bord + alertes
+    "stock",        # consultation du stock
+    "entrees",      # entrées en stock (réception)
+    "inventaire",   # inventaire (comptage)
+    "produits",     # catalogue (ajouter/modifier/supprimer)
+    "fournisseurs", # fiches fournisseurs
+    "commandes",    # commandes fournisseurs + suggestion de fin de journée
+    "ventes",       # historique des ventes et factures
+    "comptes",      # gestion des comptes (mon mot de passe inclus)
+    "journal",      # journal d'audit
+    "caisse",       # encaissement
+    "chat",         # assistant IA
+)
+MODULES_PAR_ROLE: dict[str, tuple[str, ...]] = {
+    "pharmacien": MODULES_DISPONIBLES,
+    "vendeur": ("tableau", "stock", "caisse", "chat", "comptes"),
+    "caissier": ("stock", "caisse", "comptes"),
+}
+
+
+def _valider_modules(modules: list[str]) -> list[str]:
+    """Vérifie une liste de modules et la renvoie normalisée (sans doublons)."""
+    inconnus = [m for m in modules if m not in MODULES_DISPONIBLES]
+    if inconnus:
+        raise ValueError(f"Module(s) inconnu(s) : {', '.join(sorted(set(inconnus)))}.")
+    return list(dict.fromkeys(modules))
+
 
 class ErreurAuthentification(Exception):
     """Connexion refusée : identifiants inconnus ou jeton invalide/expiré."""
@@ -189,53 +220,87 @@ def compte_existe(conn: sqlite3.Connection, utilisateur_id: int) -> bool:
 
 
 def droits_utilisateur(conn: sqlite3.Connection, utilisateur_id: int) -> dict | None:
-    """Les droits courants du compte (rôle + droit d'encaisser), ou None si supprimé."""
+    """Les droits courants du compte (rôle + modules), ou None si supprimé."""
     ligne = conn.execute(
-        "SELECT role, peut_encaisser FROM utilisateurs WHERE id = ?", (utilisateur_id,)
+        "SELECT role, modules FROM utilisateurs WHERE id = ?", (utilisateur_id,)
     ).fetchone()
     if ligne is None:
         return None
-    return {"role": ligne["role"], "peut_encaisser": bool(ligne["peut_encaisser"])}
+    return {
+        "role": ligne["role"],
+        "modules": modules_utilisateur_depuis_ligne(ligne),
+    }
 
 
-def lister_utilisateurs(conn: sqlite3.Connection) -> list[dict]:
-    """Les comptes SANS le hachage des mots de passe (jamais exposé)."""
-    lignes = conn.execute(
-        "SELECT id, nom_utilisateur, role, peut_encaisser, cree_le"
-        " FROM utilisateurs ORDER BY nom_utilisateur"
-    ).fetchall()
-    return [{**dict(ligne), "peut_encaisser": bool(ligne["peut_encaisser"])} for ligne in lignes]
+def modules_utilisateur_depuis_ligne(ligne: sqlite3.Row) -> list[str]:
+    """Les modules résolus d'une ligne utilisateur (explicite ou préréglage du rôle)."""
+    if ligne["modules"]:
+        explicites = [
+            m.strip() for m in ligne["modules"].split(",")
+            if m.strip() in MODULES_DISPONIBLES
+        ]
+        if explicites:
+            return explicites
+    return list(MODULES_PAR_ROLE.get(ligne["role"], ()))
 
 
-def basculer_encaissement(
+def modules_utilisateur(conn: sqlite3.Connection, utilisateur_id: int) -> list[str]:
+    ligne = conn.execute(
+        "SELECT role, modules FROM utilisateurs WHERE id = ?", (utilisateur_id,)
+    ).fetchone()
+    if ligne is None:
+        return []
+    return modules_utilisateur_depuis_ligne(ligne)
+
+
+def definir_modules(
     conn: sqlite3.Connection,
     utilisateur_id: int,
-    autorise: bool,
+    modules: list[str],
     *,
     par_utilisateur_id: int | None = None,
 ) -> dict:
-    """Autorise ou interdit l'encaissement à un compte (réservé aux pharmaciens)."""
+    """Définit la liste explicite des modules d'un compte (réservé aux pharmaciens)."""
     ligne = conn.execute(
         "SELECT * FROM utilisateurs WHERE id = ?", (utilisateur_id,)
     ).fetchone()
     if ligne is None:
         raise ValueError(f"Aucun compte avec l'identifiant {utilisateur_id}.")
-    valeur = 1 if autorise else 0
+    modules = _valider_modules(modules)
+    valeur = ",".join(modules)
     with transaction(conn):
         conn.execute(
-            "UPDATE utilisateurs SET peut_encaisser = ? WHERE id = ?",
+            "UPDATE utilisateurs SET modules = ? WHERE id = ?",
             (valeur, utilisateur_id),
         )
         journaliser_sans_commit(
-            conn, par_utilisateur_id,
-            "autorisation_encaissement" if autorise else "interdiction_encaissement",
-            f"Encaissement {'autorisé' if autorise else 'interdit'} pour « {ligne['nom_utilisateur']} »",
+            conn, par_utilisateur_id, "definition_modules",
+            f"Modules de « {ligne['nom_utilisateur']} » : "
+            f"{valeur if valeur else '(préréglage du rôle ' + ligne['role'] + ')'}",
         )
-    ligne = conn.execute(
-        "SELECT id, nom_utilisateur, role, peut_encaisser FROM utilisateurs WHERE id = ?",
-        (utilisateur_id,),
-    ).fetchone()
-    return {**dict(ligne), "peut_encaisser": bool(ligne["peut_encaisser"])}
+    return {
+        "id": utilisateur_id,
+        "nom_utilisateur": ligne["nom_utilisateur"],
+        "modules": modules_utilisateur(conn, utilisateur_id),
+    }
+
+
+def lister_utilisateurs(conn: sqlite3.Connection) -> list[dict]:
+    """Les comptes SANS le hachage des mots de passe (jamais exposé)."""
+    lignes = conn.execute(
+        "SELECT id, nom_utilisateur, role, peut_encaisser, modules, cree_le"
+        " FROM utilisateurs ORDER BY nom_utilisateur"
+    ).fetchall()
+    return [
+        {
+            "id": ligne["id"],
+            "nom_utilisateur": ligne["nom_utilisateur"],
+            "role": ligne["role"],
+            "modules": modules_utilisateur_depuis_ligne(ligne),
+            "cree_le": ligne["cree_le"],
+        }
+        for ligne in lignes
+    ]
 
 
 def changer_mot_de_passe(

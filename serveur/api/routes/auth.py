@@ -39,7 +39,7 @@ def connexion(
         ) from exc
     securite.reinitialiser_echecs_connexion(cle)
     jeton = securite.creer_jeton(utilisateur["id"], utilisateur["role"])
-    droits = securite.droits_utilisateur(conn, utilisateur["id"]) or {"peut_encaisser": True}
+    modules = securite.modules_utilisateur(conn, utilisateur["id"])
     securite.journaliser(
         conn, utilisateur["id"], "connexion",
         f"Connexion de {utilisateur['nom_utilisateur']}",
@@ -48,7 +48,7 @@ def connexion(
         jeton=jeton,
         nom_utilisateur=utilisateur["nom_utilisateur"],
         role=utilisateur["role"],
-        peut_encaisser=droits["peut_encaisser"],
+        modules=modules,
     )
 
 
@@ -70,8 +70,7 @@ def creer_compte(
     """Crée un compte utilisateur (réservé aux pharmaciens)."""
     try:
         identifiant = securite.creer_utilisateur(
-            conn, demande.nom_utilisateur, demande.mot_de_passe, demande.role,
-            peut_encaisser=demande.peut_encaisser,
+            conn, demande.nom_utilisateur, demande.mot_de_passe, demande.role
         )
     except securite.NomUtilisateurDejaPris as exc:
         raise HTTPException(
@@ -89,21 +88,25 @@ def creer_compte(
         "id": identifiant,
         "nom_utilisateur": demande.nom_utilisateur.strip().lower(),
         "role": demande.role,
-        "peut_encaisser": demande.peut_encaisser,
+        "modules": securite.modules_utilisateur(conn, identifiant),
     }
 
 
-@routeur.post("/comptes/{utilisateur_id}/encaissement")
-def basculer_encaissement(
+@routeur.post("/comptes/{utilisateur_id}/modules")
+def definir_modules(
     utilisateur_id: int,
-    demande: schemas.DemandeAutorisationEncaissement,
+    demande: schemas.DemandeModules,
     pharmacien_courant: dict = Depends(dependances.pharmacien),
     conn: sqlite3.Connection = Depends(dependances.obtenir_connexion),
 ):
-    """Autorise ou interdit l'encaissement à un compte (réservé aux pharmaciens)."""
+    """Définit la liste des modules d'un compte (réservé aux pharmaciens).
+
+    Liste vide = préréglage du rôle (pharmacien : tout, vendeur : stock+caisse…,
+    caissier : caisse). Une liste explicite remplace le préréglage.
+    """
     try:
-        return securite.basculer_encaissement(
-            conn, utilisateur_id, demande.autorise,
+        return securite.definir_modules(
+            conn, utilisateur_id, demande.modules,
             par_utilisateur_id=pharmacien_courant["id"],
         )
     except ValueError as exc:

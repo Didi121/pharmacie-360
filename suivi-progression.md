@@ -148,4 +148,6 @@
 ### E12 — Vérifications de l'ensemble
 - [x] **E12.1** Tests bonus écrits et verts (pytest complet)
 - [x] **E12.2** Vérification navigateur réel (verifier_web étendu) + terminal
-- [x] **E13** Encaissement **sélectif par compte** : l'admin autorise/interdit la caisse à chaque vendeur (interrupteur dans 👥 Comptes, caisse masquée si interdit) + **barre ADMIN libellée** (Fournisseurs · Ventes/factures · Comptes · Audit) — *vérif : 3 tests bonus + web 9/9*
+- [x] **E13** Encaissement **sélectif par compte** + **barre ADMIN libellée** — *vérif : 3 tests bonus + web 9/9*
+- [x] **E14** **Modules par compte** : l'admin coche les modules souhaités pour chaque utilisateur (grille dans 👥 Comptes ; vide = préréglage du rôle ; la coche « caisse » contrôle l'encaissement, menu web ET terminal) — *vérif : 2 tests bonus, 96 tests verts*
+- [x] **E15** **Commandes fournisseurs** : préparation (brouillon → envoyée → reçue = entrée en stock automatique), **suggestion automatique de fin de journée** (besoin = max(seuil × 2, ventes 7 j), cron 22:30 + à tout moment dans 📦 Commandes) — *vérif : 5 tests bonus, suggestion journalière exécutée avec succès*

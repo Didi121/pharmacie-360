@@ -42,6 +42,7 @@
     <div id="barre-admin" class="cache">
       <span class="mention">ADMIN →</span>
       <button data-vue="fournisseurs">🚚 Fournisseurs</button>
+      <button data-vue="commandes">📦 Commandes</button>
       <button data-vue="ventes">🧾 Ventes / factures</button>
       <button data-vue="comptes">👥 Comptes</button>
       <button data-vue="journal">🕵️ Audit</button>
@@ -118,6 +119,17 @@
         <ul id="liste-fournisseurs" class="liste"></ul>
       </div>
 
+      <div id="vue-commandes" class="vue-interne cache">
+        <h2>📦 Commandes fournisseurs</h2>
+        <h3>💡 Suggestion de fin de journée</h3>
+        <p class="sous-titre">Produits à réapprovisionner (besoin = max(seuil × 2, ventes sur 7 jours)).</p>
+        <ul id="liste-suggestions" class="liste"></ul>
+        <button id="bouton-creer-commandes" class="principal">📦 Créer les commandes (une par fournisseur)</button>
+        <p id="resultat-commandes" class="sous-titre"></p>
+        <h3>📋 Commandes existantes</h3>
+        <ul id="liste-commandes" class="liste"></ul>
+      </div>
+
       <div id="vue-ventes" class="vue-interne cache">
         <h2>🧾 Ventes et factures</h2>
         <button id="bouton-export-ventes">⬇ Exporter CSV</button>
@@ -137,7 +149,6 @@
               <option value="caissier">caissier</option>
               <option value="pharmacien">pharmacien</option>
             </select>
-            <label class="case-a-cocher"><input type="checkbox" id="c-encaisser" checked> droit d'encaisser</label>
             <button type="submit" class="principal">➕ Créer le compte</button>
           </form>
           <h3>Comptes existants</h3>

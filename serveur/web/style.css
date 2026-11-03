@@ -65,6 +65,17 @@ select:focus { outline: 2px solid var(--bord); outline-offset: -1px; }
 .vente-annulee { opacity: .55; text-decoration: line-through; }
 .facture { margin-top: 1rem; }
 
+/* ---- Cocher les modules (écran comptes) ---- */
+.modules-coches summary { cursor: pointer; font-size: .8rem; color: var(--doux); }
+.grille-modules {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: .3rem;
+  margin-top: .4rem;
+}
+.grille-modules label { margin: 0; font-size: .8rem; color: var(--texte); display: flex; align-items: center; gap: .3rem; }
+.grille-modules input { width: auto; margin: 0; }
+
 /* ---- Impression de la facture ---- */
 @media print {
   body * { visibility: hidden; }

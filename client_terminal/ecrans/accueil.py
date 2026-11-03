@@ -18,20 +18,21 @@ class EcranAccueil(Screen):
         self.role = role
 
     def compose(self) -> ComposeResult:
+        modules = self.app.api.modules or []
         with Vertical(id="conteneur"):
             yield Static("🏥 Pharmacie 360", id="titre")
             yield Static(
                 f"Connecté : {self.nom_utilisateur} ({self.role})", id="sous-titre"
             )
-            yield Button("📦 Stock", variant="primary", id="stock")
-            if self.role == "pharmacien" or self.app.api.peut_encaisser:
-                # La caisse est réservée aux comptes autorisés à encaisser.
+            if "stock" in modules:
+                yield Button("📦 Stock", variant="primary", id="stock")
+            if "caisse" in modules:
                 yield Button("🛒 Caisse — nouvelle vente", variant="success", id="vente")
-            if self.role != "caissier":
-                # Le profil caissier est dédié à l'encaissement : menu minimal.
+            if "stock" in modules and self.role != "caissier":
                 yield Button("🔔 Alertes de stock", variant="warning", id="alertes")
+            if "chat" in modules and self.role != "caissier":
                 yield Button("🤖 Assistant IA", id="assistant")
-            if self.role == "pharmacien":
+            if "produits" in modules and self.role == "pharmacien":
                 yield Button("📝 Produits (ajouter / modifier / supprimer)", id="produits")
             yield Button("🚪 Déconnexion", id="deconnexion")
 

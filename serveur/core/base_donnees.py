@@ -56,6 +56,10 @@ def _migrations(conn: sqlite3.Connection) -> None:
         conn.execute(
             "ALTER TABLE utilisateurs ADD COLUMN peut_encaisser INTEGER NOT NULL DEFAULT 1"
         )
+    if "modules" not in colonnes:
+        conn.execute(
+            "ALTER TABLE utilisateurs ADD COLUMN modules TEXT NOT NULL DEFAULT ''"
+        )
 
 
 @contextmanager
