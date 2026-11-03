@@ -63,11 +63,13 @@ Pour un modèle **local** (gratuit, données privées) :
 
 | Profil | Peut faire | Menu |
 |---|---|---|
-| **pharmacien** 👑 | tout : produits, entrées, inventaire, fournisseurs, ventes, factures, comptes, journal, chiffres | complet |
+| **pharmacien** 👑 | tout : produits, entrées, inventaire, fournisseurs, commandes, ventes, factures, comptes, journal, chiffres | complet |
 | **vendeur** | ventes + lecture du stock, alertes, assistant | réduit |
 | **caissier** | encaissement uniquement (depuis n'importe quel poste) | minimal (stock + caisse) |
 
-Le **pharmacien est l'administrateur** : c'est lui qui gère les comptes et consulte l'audit.
+Le **pharmacien est l'administrateur**. Dans **👥 Comptes**, il peut **cocher les modules
+accordés à chaque utilisateur** (12 modules) : chaque compte a ainsi son propre niveau d'accès.
+Liste vide = préréglage du rôle.
 
 ## Modules
 
@@ -75,10 +77,12 @@ Le **pharmacien est l'administrateur** : c'est lui qui gère les comptes et cons
 - **📥 Entrées en stock** : réception de marchandise — pharmacien
 - **📋 Inventaire** : compter le stock réel, écarts journalisés — pharmacien
 - **🚚 Fournisseurs** : fiches et rattachement — pharmacien
+- **📦 Commandes** : préparation (brouillon → envoyée → reçue = entrée en stock), **suggestion
+  automatique de fin de journée** (cron 22:30, aussi disponible à tout moment) — pharmacien
 - **🧾 Ventes** : historique, factures normalisées (`F-AAAA-NNNNNNNNN`, format MECeF local), annulation (retour), export CSV — pharmacien
-- **👥 Comptes** : création, réinitialisation, mon mot de passe — pharmacien (chacun change le sien)
+- **👥 Comptes** : création, réinitialisation, **modules par compte**, mon mot de passe
 - **🕵️ Journal** : audit complet (qui a fait quoi, quand) — pharmacien
-- **🛒 Caisse** : panier + encaissement **espèces / MoMo / carte** (+ référence de transaction) — tous
+- **🛒 Caisse** : panier + encaissement **espèces / MoMo / carte** (+ référence de transaction) — selon les modules
 - **🤖 Assistant IA** : optionnel (Ollama local)
 - Thème : monospace noir sur blanc, inspiré d'aion.bio
 

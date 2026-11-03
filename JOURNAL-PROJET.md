@@ -7,6 +7,23 @@
 
 ---
 
+## Séance du 2026-11-04 (nuit 3) — Modules par compte + commandes fournisseurs ✅
+
+**Ce qui a été fait** (checklist E14-E15 du suivi) :
+- **Modules par compte** : 12 modules cochables par l'admin dans 👥 Comptes (grille) ;
+  vide = préréglage du rôle ; la coche « caisse » contrôle l'encaissement côté API (403),
+  menu web ET terminal ; droits relus à chaque requête (changement immédiat).
+- **Commandes fournisseurs** : brouillon → envoyée → reçue (la réception entre le stock
+  automatiquement, journalisée), historique, suppression limitée aux brouillons.
+- **Suggestion automatique de fin de journée** : besoin = max(seuil × 2, ventes 7 j), cron
+  22:30 (`scripts/suggestion_journaliere.py` — trace quotidienne au journal), consultable
+  à tout moment dans 📦 Commandes + bouton « Créer les commandes » (une par fournisseur).
+- Vérifié : 96 tests verts (26 bonus), suggestion journalière exécutée (« Paracétamol +8 chez Labo Santé »).
+
+**Prochaine étape** : toujours SYS-01/02 (sudo) + IA-02 (Ollama, reporté).
+
+---
+
 ## Séance du 2026-11-04 (nuit 2) — Compte administrateur et SYS-03 ✅
 
 **Ce qui a été fait** :

@@ -41,7 +41,13 @@
 - **Clients** : fiche légère (nom + téléphone) rattachée à la vente
 - **Retours** : annulation de vente → stock restauré + audit (pharmacien)
 - **Export CSV** des ventes
-- **Vérifié** : 89 tests verts (21 nouveaux), web 9/9 en navigateur réel, terminal 7/7
+- **Modules par compte** : l'administrateur coche les modules accordés à chaque utilisateur
+  (grille dans 👥 Comptes ; vide = préréglage du rôle ; « caisse » contrôle l'encaissement —
+  menu web ET terminal, droits relus à chaque requête)
+- **Commandes fournisseurs** : brouillon → envoyée → reçue (entrée en stock automatique),
+  **suggestion automatique de fin de journée** (besoin = max(seuil × 2, ventes sur 7 jours),
+  cron quotidien 22:30 + consultable à tout moment dans 📦 Commandes)
+- **Vérifié** : 96 tests verts (26 nouveaux), web 9/9 en navigateur réel, terminal 7/7
 
 ---
 
