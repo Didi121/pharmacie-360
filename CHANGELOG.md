@@ -53,6 +53,20 @@
   cron quotidien 22:30 + consultable à tout moment dans 📦 Commandes)
 - **Vérifié** : 96 tests verts (26 nouveaux), web 9/9 en navigateur réel, terminal 7/7
 
+### 0.9.0 — Durcissement inspiré d'officine-erp (2026-11-05)
+- **Produits contrôlés** (stupéfiants/psychotropes) : attribut `controle` + permission
+  `gerer_produits_controles` ; la vente est refusée (403) sans habilitation ; règle
+  réglementaire : le **caissier ne peut jamais recevoir** cette permission
+- **Désactivation de comptes** : 401 uniforme (même message que « inconnu ») + sessions
+  révoquées immédiatement ; bouton ⏸/▶ dans 👥 Comptes
+- **Audit append-only** : triggers SQLite interdisant UPDATE/DELETE du journal (seul le
+  SET NULL automatique de la suppression d'un compte est permis) — infalsifiable même en SQL
+- **Secret obligatoire** : en `PHARMACIE_MODE=prod`, refus de démarrer sans
+  `PHARMACIE_SECRET` ≥ 32 caractères (tolérance en mode dev)
+- **CI GitHub Actions** : pytest automatique à chaque push
+- **Vérifié** : 113 tests verts (5 nouveaux), contrôlé réel (caissier bloqué, pharmacien OK,
+  audit infalsifiable)
+
 ---
 
 ## Historique

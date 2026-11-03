@@ -7,6 +7,24 @@
 
 ---
 
+## Séance du 2026-11-05 — Durcissement inspiré d'officine-erp ✅
+
+**Ce qui a été fait** (checklist E19 du suivi) — à partir de l'analyse du dépôt
+`Didi121/officine-erp` (socle TypeScript d'ERP d'officine UEMOA) :
+- Produits contrôlés (stupéfiants/psychotropes) : permission dédiée, vente refusée (403)
+  sans habilitation, **interdite au caissier** (règle réglementaire du repo).
+- Désactivation de comptes : 401 uniforme + sessions révoquées immédiatement.
+- Audit append-only : triggers SQLite (seul le SET NULL de la suppression d'un compte passe).
+- Secret obligatoire ≥ 32 caractères en production (PHARMACIE_MODE=prod).
+- CI GitHub Actions (pytest à chaque push).
+- Vérifié : 113 tests verts + contrôles réels (caissier bloqué sur Morphine, pharmacien OK,
+  UPDATE du journal bloqué).
+- ⚠ Copie disque externe non faite : le disque était débranché.
+
+**Prochaine étape** : recopier sur le disque externe (à rebrancher), puis SYS-01/02 + IA-02.
+
+---
+
 ## Séance du 2026-11-04 (nuit 4) — Publication GitHub et sauvegarde externe ✅
 
 **Ce qui a été fait** :

@@ -91,8 +91,12 @@ d'accès : menus ET opérations. Liste vide = préréglage du rôle.
 ## Sécurité
 
 - Connexion protégée contre la force brute (5 échecs / 15 min → blocage)
-- Session révoquée si le compte est supprimé · déconnexion auto après 15 min d'inactivité
-- Mots de passe bcrypt, jamais en clair · journal d'audit sur chaque action sensible
+- Session révoquée si le compte est supprimé **ou désactivé** · déconnexion auto après 15 min
+- **Produits contrôlés** (stupéfiants/psychotropes) : vente réservée aux comptes habilités
+  (permission `gerer_produits_controles`, jamais accordée au caissier)
+- **Audit infalsifiable** : le journal ne peut être ni modifié ni effacé (triggers SQLite)
+- Mots de passe bcrypt, jamais en clair · en production, le serveur refuse de démarrer
+  sans secret ≥ 32 caractères
 - `SECURITE.md` pour la conduite en cas d'incident
 
 ## Tests et démonstrations
