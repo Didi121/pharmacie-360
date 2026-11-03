@@ -11,7 +11,7 @@
 
 | Phase | Nom | État |
 |---|---|---|
-| 0 | Socle du projet | ⬜ non commencée |
+| 0 | Socle du projet | ✅ validée |
 | 1 | Cœur métier (`serveur/core/`) | ⬜ non commencée |
 | 2 | API (`serveur/api/`) | ⬜ non commencée |
 | 3 | Client terminal (Textual) | ⬜ non commencée |
@@ -25,12 +25,12 @@
 
 ## Phase 0 — Socle du projet
 
-- [ ] **T0.1** Créer le dossier `pharmacie/` avec l'arborescence du plan (`serveur/`, `client-terminal/`, `tests/`, `scripts/`) — *vérif : l'arborescence correspond au plan*
-- [ ] **T0.2** Créer l'environnement virtuel `.venv` et installer `requirements.txt` — *vérif : `.venv/bin/python -c "import fastapi, textual, httpx, bcrypt, jwt, dotenv"` ne produit aucune erreur*
-- [ ] **T0.3** Créer `.gitignore`, `.env.example`, `README.md`, `pyproject.toml` — *vérif : les 4 fichiers existent ; le README contient présentation, installation, démarrage rapide et renvoi vers le plan ; `.gitignore` exclut `.env`, `*.db` et `.venv/`*
-- [ ] **T0.4** `git init` + premier commit — *vérif : `git log` affiche au moins un commit*
-- [ ] **T0.5** `serveur/main.py` minimal : route `GET /api/sante` (état + profil monnaie) + page d'accueil web provisoire — *vérif : le serveur démarre, API-01 passe*
-- [ ] **T0.6** Validation de phase 0 — *vérif : le critère « ça marche si » du plan est vérifié (serveur qui démarre et répond)*
+- [x] **T0.1** Créer le dossier `pharmacie/` avec l'arborescence du plan (`serveur/`, `client-terminal/`, `tests/`, `scripts/`) — *vérif : l'arborescence correspond au plan*
+- [x] **T0.2** Créer l'environnement virtuel `.venv` et installer `requirements.txt` — *vérif : `.venv/bin/python -c "import fastapi, textual, httpx, bcrypt, jwt, dotenv"` ne produit aucune erreur*
+- [x] **T0.3** Créer `.gitignore`, `.env.example`, `README.md`, `pyproject.toml` — *vérif : les 4 fichiers existent ; le README contient présentation, installation, démarrage rapide et renvoi vers le plan ; `.gitignore` exclut `.env`, `*.db` et `.venv/`*
+- [x] **T0.4** `git init` + premier commit — *vérif : `git log` affiche au moins un commit*
+- [x] **T0.5** `serveur/main.py` minimal : route `GET /api/sante` (état + profil monnaie) + page d'accueil web provisoire — *vérif : le serveur démarre, API-01 passe*
+- [x] **T0.6** Validation de phase 0 — *vérif : le critère « ça marche si » du plan est vérifié (serveur qui démarre et répond)*
 
 ## Phase 1 — Cœur métier (`serveur/core/`)
 
@@ -102,5 +102,5 @@
 ### Bilan des tâches
 
 - Total : **45 tâches** (T0.1 → T6.6)
-- Terminées : **0/45**
+- Terminées : **6/45**
 - Tests vérifiés : **0/76** (voir `plan-tests.md`)

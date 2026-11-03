@@ -7,6 +7,28 @@
 
 ---
 
+## Séance du 2026-11-03 (soir) — Phase 0 livrée ✅
+
+**Ce qui a été fait** :
+- Vérification du dossier de préparation : 12/12 documents présents, rien ne manque.
+- Phase 0 complète : arborescence du projet, environnement virtuel + dépendances,
+  `.gitignore` / `.env.example` / `README` / `pyproject.toml`, dépôt git initialisé
+  (premier commit), serveur minimal (route `/api/sante` : état + profil monnaie,
+  page d'accueil provisoire).
+- Serveur testé : `/api/sante` répond `{"etat":"ok","monnaie":{"code":"XOF","symbole":"FCFA","divisions":1}}`
+  et la page d'accueil s'affiche. Serveur de test arrêté ensuite.
+- Les documents de pilotage ont été copiés dans `pharmacie/` : **ce sont désormais les copies officielles** ;
+  celles du dossier parent servent d'archive.
+
+**Décisions prises** :
+- Monnaie confirmée : FCFA (XOF) par défaut, euro/dollar possibles (3 valeurs dans `.env`).
+- Suivi tenu dans `pharmacie/suivi-progression.md` (6/45 tâches terminées).
+
+**Prochaine étape** :
+- Phase 1 — Cœur métier (T1.1 → T1.7).
+
+---
+
 ## Séance du 2026-11-03 — Préparation du projet
 
 **Ce qui a été fait** : rédaction de l'ensemble des documents de préparation :

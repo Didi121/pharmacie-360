@@ -9,13 +9,6 @@
 
 ## À venir (non publié)
 
-### 0.1.0 — Socle du projet (Phase 0)
-- **Ajouté** : structure des dossiers (`serveur/`, `client-terminal/`, `tests/`, `scripts/`)
-- **Ajouté** : environnement virtuel et `requirements.txt`
-- **Ajouté** : `.gitignore`, `.env.example`, `README.md`, configuration pytest
-- **Ajouté** : `serveur/main.py` minimal avec route `GET /api/sante` (état du serveur + profil monnaie)
-- **Ajouté** : dépôt git initialisé
-
 ### 0.2.0 — Cœur métier (Phase 1)
 - **Ajouté** : `core/config.py` (configuration par variables d'environnement)
 - **Ajouté** : `core/base_donnees.py` + `core/schema.sql` (SQLite, WAL, transactions)
@@ -55,7 +48,13 @@
 
 ## Historique
 
-_(Aucune version publiée pour l'instant — la première livraison sera 0.1.0, fin de Phase 0.)_
+## [0.1.0] — 2026-11-03
+### Ajouté
+- Structure des dossiers (`serveur/`, `client-terminal/`, `tests/`, `scripts/`)
+- Environnement virtuel et `requirements.txt`
+- `.gitignore`, `.env.example`, `README.md`, configuration pytest
+- `serveur/main.py` minimal : route `GET /api/sante` (état du serveur + profil monnaie FCFA) et page d'accueil provisoire
+- Dépôt git initialisé
 
 <!-- Modèle pour une version livrée :
 ## [0.1.0] — 2026-XX-XX
