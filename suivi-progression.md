@@ -13,7 +13,7 @@
 |---|---|---|
 | 0 | Socle du projet | ✅ validée |
 | 1 | Cœur métier (`serveur/core/`) | ✅ validée |
-| 2 | API (`serveur/api/`) | ⬜ non commencée |
+| 2 | API (`serveur/api/`) | ✅ validée |
 | 3 | Client terminal (Textual) | ⬜ non commencée |
 | 4 | Client web (mobile) | ⬜ non commencée |
 | 5 | Assistant IA | ⬜ non commencée |
@@ -44,13 +44,13 @@
 
 ## Phase 2 — API (`serveur/api/`)
 
-- [ ] **T2.1** `schemas.py` : validation Pydantic de toutes les entrées — *vérif : API-12 vert (422 sur entrées invalides)*
-- [ ] **T2.2** `dependances.py` : connexion BD, jeton → utilisateur courant, contrôle des rôles — *vérif : API-02 vert (401 sans jeton)*
-- [ ] **T2.3** `routes/auth.py` : connexion + création de compte (pharmacien) — *vérif : API-03 à API-07 verts*
-- [ ] **T2.4** `routes/stock.py` : CRUD médicaments, alertes, réapprovisionnement — *vérif : API-08 à API-11, API-16 verts*
-- [ ] **T2.5** `routes/ventes.py` : ventes, historique, statistiques — *vérif : API-13 à API-15, API-17 verts*
-- [ ] **T2.6** `scripts/creer_compte.py` : création du **premier** compte (amorçage) — *vérif : le script crée un compte avec lequel on se connecte*
-- [ ] **T2.7** Validation de phase 2 — *vérif : `pytest` 100 % vert (49 tests) + scénario `curl` complet (connexion → ajout → vente → alerte) + commit*
+- [x] **T2.1** `schemas.py` : validation Pydantic de toutes les entrées — *vérif : API-12 vert (422 sur entrées invalides)*
+- [x] **T2.2** `dependances.py` : connexion BD, jeton → utilisateur courant, contrôle des rôles — *vérif : API-02 vert (401 sans jeton)*
+- [x] **T2.3** `routes/auth.py` : connexion + création de compte (pharmacien) — *vérif : API-03 à API-07 verts*
+- [x] **T2.4** `routes/stock.py` : CRUD médicaments, alertes, réapprovisionnement — *vérif : API-08 à API-11, API-16 verts*
+- [x] **T2.5** `routes/ventes.py` : ventes, historique, statistiques — *vérif : API-13 à API-15, API-17 verts*
+- [x] **T2.6** `scripts/creer_compte.py` : création du **premier** compte (amorçage) — *vérif : le script crée un compte avec lequel on se connecte*
+- [x] **T2.7** Validation de phase 2 — *vérif : `pytest` 100 % vert (49 tests) + scénario `curl` complet (connexion → ajout → vente → alerte) + commit*
 
 ## Phase 3 — Client terminal (`client-terminal/`)
 
@@ -102,5 +102,5 @@
 ### Bilan des tâches
 
 - Total : **45 tâches** (T0.1 → T6.6)
-- Terminées : **13/45**
+- Terminées : **20/45**
 - Tests vérifiés : **0/76** (voir `plan-tests.md`)

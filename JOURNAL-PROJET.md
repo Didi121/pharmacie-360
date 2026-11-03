@@ -7,6 +7,30 @@
 
 ---
 
+## Séance du 2026-11-03 (nuit) — Phase 2 livrée ✅
+
+**Ce qui a été fait** :
+- API complète : `schemas.py` (Pydantic), `dependances.py` (jeton → utilisateur, rôles),
+  routes auth / stock / ventes, branchées dans `main.py`.
+- 17 tests d'API écrits et **verts** (API-01→17) — suite complète : `pytest` → 56 passed.
+- `scripts/creer_compte.py` : création du premier compte (vérifié en conditions réelles).
+- Scénario curl complet vérifié : connexion → jeton → ajout (201) → vente (stock décrémenté)
+  → alerte automatique ; sans jeton → 401.
+
+**Décisions techniques** :
+- Doublon de compte → **409** via une exception dédiée (`NomUtilisateurDejaPris`).
+- `base_donnees.py` relit `config.CHEMIN_BASE` à chaque appel → les tests redirigent
+  la base vers un fichier temporaire sans toucher aux données réelles.
+
+**Point de vigilance (à traiter plus tard)** : un avertissement de dépréciation
+(`httpx` → `httpx2` dans starlette.testclient) apparaît dans les logs de test ;
+sans impact aujourd'hui, à suivre lors d'une future mise à jour des dépendances.
+
+**Prochaine étape** :
+- Phase 3 — Client terminal (T3.1 → T3.7).
+
+---
+
 ## Séance du 2026-11-03 (nuit) — Phase 1 livrée ✅
 
 **Ce qui a été fait** :

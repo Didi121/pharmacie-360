@@ -28,6 +28,10 @@ class ErreurAutorisation(Exception):
     """L'utilisateur existe mais n'a pas le rôle requis pour l'action."""
 
 
+class NomUtilisateurDejaPris(ValueError):
+    """Le nom d'utilisateur est déjà utilisé (permet à l'API de répondre 409)."""
+
+
 # --- Hachage des mots de passe -------------------------------------------
 
 def hacher_mot_de_passe(mot_de_passe: str) -> str:
@@ -89,7 +93,7 @@ def creer_utilisateur(
             )
         return curseur.lastrowid
     except sqlite3.IntegrityError as exc:
-        raise ValueError("Ce nom d'utilisateur existe déjà.") from exc
+        raise NomUtilisateurDejaPris("Ce nom d'utilisateur existe déjà.") from exc
 
 
 def authentifier(

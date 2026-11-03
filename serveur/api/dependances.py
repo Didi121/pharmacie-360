@@ -1,0 +1,61 @@
+"""Dépendances FastAPI : connexion à la base, identification, contrôle des rôles.
+
+Une « dépendance » est un mécanisme FastAPI : elle prépare ce dont une route a
+besoin (connexion, utilisateur courant) et peut refuser la requête (401/403).
+"""
+from __future__ import annotations
+
+import sqlite3
+from collections.abc import Iterator
+
+from fastapi import Depends, HTTPException, status
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+
+from ..core import base_donnees, securite
+
+# Extrait le jeton de l'en-tête « Authorization: Bearer … ».
+# auto_error=False : on rédige nous-mêmes le message quand le jeton est absent.
+securite_http = HTTPBearer(auto_error=False)
+
+
+def obtenir_connexion() -> Iterator[sqlite3.Connection]:
+    """Ouvre une connexion à la base par requête, fermée automatiquement à la fin."""
+    conn = base_donnees.connexion()
+    try:
+        yield conn
+    finally:
+        conn.close()
+
+
+def utilisateur_courant(
+    identifiants: HTTPAuthorizationCredentials | None = Depends(securite_http),
+) -> dict:
+    """Le contenu du jeton ({id, role}) si la connexion est valide, sinon 401."""
+    if identifiants is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED, detail="Connexion requise."
+        )
+    try:
+        return securite.decoder_jeton(identifiants.credentials)
+    except securite.ErreurAuthentification as exc:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED, detail=str(exc)
+        ) from exc
+
+
+def exiger_role(role_requis: str):
+    """Fabrique une dépendance qui refuse (403) si le rôle ne correspond pas."""
+
+    def _verifier(utilisateur: dict = Depends(utilisateur_courant)) -> dict:
+        if utilisateur["role"] != role_requis:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=f"Cette action est réservée aux {role_requis}s.",
+            )
+        return utilisateur
+
+    return _verifier
+
+
+# Raccourcis utilisés par les routes.
+pharmacien = exiger_role("pharmacien")

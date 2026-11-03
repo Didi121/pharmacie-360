@@ -13,6 +13,7 @@ from pathlib import Path
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
+from .api.routes import auth, stock, ventes
 from .core import base_donnees, config
 
 
@@ -26,7 +27,7 @@ async def duree_de_vie(_app: FastAPI):
 app = FastAPI(
     title="Pharmacie 360",
     description="Gestion de pharmacie : terminal, web et (bientôt) assistant IA.",
-    version="0.2.0",
+    version="0.3.0",
     lifespan=duree_de_vie,
 )
 
@@ -35,6 +36,12 @@ app = FastAPI(
 def sante() -> dict:
     """État du serveur + profil monnaie que tous les clients utilisent pour afficher les prix."""
     return {"etat": "ok", "monnaie": config.profil_monnaie()}
+
+
+# Les routes de l'API (auth, stock, ventes) sous le préfixe /api.
+app.include_router(auth.routeur)
+app.include_router(stock.routeur)
+app.include_router(ventes.routeur)
 
 
 # Le client web (téléphone/tablette) est servi à la racine.

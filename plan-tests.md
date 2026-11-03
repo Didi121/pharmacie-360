@@ -91,23 +91,23 @@ Colonne "Vérifié" à cocher quand le test est écrit ET passe.
 
 | ID | Test | Ce qui est vérifié | Résultat attendu | Vérifié |
 |---|---|---|---|---|
-| API-01 | `test_sante` | la route de santé + profil monnaie | `GET /api/sante` → 200 avec `{"etat": "ok", "monnaie": {"code", "symbole", "divisions"}}` | ⬜ |
-| API-02 | `test_acces_sans_jeton` | accès sans connexion | 401 | ⬜ |
-| API-03 | `test_connexion_valide` | connexion avec bons identifiants | 200 + jeton + rôle | ⬜ |
-| API-04 | `test_connexion_mauvais_mot_de_passe` | connexion avec mauvais mot de passe | 401, message neutre | ⬜ |
-| API-05 | `test_creation_compte_par_pharmacien` | créer un compte | 201 | ⬜ |
-| API-06 | `test_creation_compte_par_vendeur` | un vendeur tente de créer un compte | 403 | ⬜ |
-| API-07 | `test_creation_compte_duplique` | nom d'utilisateur déjà pris | 409 | ⬜ |
-| API-08 | `test_ajout_medicament_par_pharmacien` | ajouter un médicament | 201 | ⬜ |
-| API-09 | `test_ajout_medicament_par_vendeur` | un vendeur tente d'ajouter | 403 | ⬜ |
-| API-10 | `test_modification_medicament` | modifier un champ | 200, valeur changée | ⬜ |
-| API-11 | `test_suppression_medicament` | supprimer | 204 puis introuvable | ⬜ |
-| API-12 | `test_validation_entrees` | quantité 0, stock négatif, rôle bidon | 422 (refus avant d'entrer dans la logique) | ⬜ |
-| API-13 | `test_vente_complete` | pharmacien crée l'article, vendeur vend | 201, total correct, stock décrémenté | ⬜ |
-| API-14 | `test_vente_stock_insuffisant` | vente au-delà du stock | 400 | ⬜ |
-| API-15 | `test_historique_ventes_reserve_pharmacien` | accès à l'historique | vendeur → 403, pharmacien → 200 | ⬜ |
-| API-16 | `test_alertes_endpoint` | article sous le seuil | présent dans `GET /api/alertes` | ⬜ |
-| API-17 | `test_stats_endpoint` | chiffres du tableau de bord | cohérents avec la base | ⬜ |
+| API-01 | `test_sante` | la route de santé + profil monnaie | `GET /api/sante` → 200 avec `{"etat": "ok", "monnaie": {"code", "symbole", "divisions"}}` | ✅ |
+| API-02 | `test_acces_sans_jeton` | accès sans connexion | 401 | ✅ |
+| API-03 | `test_connexion_valide` | connexion avec bons identifiants | 200 + jeton + rôle | ✅ |
+| API-04 | `test_connexion_mauvais_mot_de_passe` | connexion avec mauvais mot de passe | 401, message neutre | ✅ |
+| API-05 | `test_creation_compte_par_pharmacien` | créer un compte | 201 | ✅ |
+| API-06 | `test_creation_compte_par_vendeur` | un vendeur tente de créer un compte | 403 | ✅ |
+| API-07 | `test_creation_compte_duplique` | nom d'utilisateur déjà pris | 409 | ✅ |
+| API-08 | `test_ajout_medicament_par_pharmacien` | ajouter un médicament | 201 | ✅ |
+| API-09 | `test_ajout_medicament_par_vendeur` | un vendeur tente d'ajouter | 403 | ✅ |
+| API-10 | `test_modification_medicament` | modifier un champ | 200, valeur changée | ✅ |
+| API-11 | `test_suppression_medicament` | supprimer | 204 puis introuvable | ✅ |
+| API-12 | `test_validation_entrees` | quantité 0, stock négatif, rôle bidon | 422 (refus avant d'entrer dans la logique) | ✅ |
+| API-13 | `test_vente_complete` | pharmacien crée l'article, vendeur vend | 201, total correct, stock décrémenté | ✅ |
+| API-14 | `test_vente_stock_insuffisant` | vente au-delà du stock | 400 | ✅ |
+| API-15 | `test_historique_ventes_reserve_pharmacien` | accès à l'historique | vendeur → 403, pharmacien → 200 | ✅ |
+| API-16 | `test_alertes_endpoint` | article sous le seuil | présent dans `GET /api/alertes` | ✅ |
+| API-17 | `test_stats_endpoint` | chiffres du tableau de bord | cohérents avec la base | ✅ |
 
 ### TUI — client terminal (phase 3, tests **manuels** sur le PC)
 
@@ -175,11 +175,11 @@ Colonne "Vérifié" à cocher quand le test est écrit ET passe.
 | SEC | 10 | 0 | 10 | 10/10 ✅ |
 | STO | 12 | 0 | 12 | 12/12 ✅ |
 | VEN | 10 | 0 | 10 | 10/10 ✅ |
-| API | 17 | 0 | 17 | 0/17 ⬜ |
+| API | 17 | 0 | 17 | 17/17 ✅ |
 | TUI | 0 | 8 | 8 | 0/8 ⬜ |
 | WEB | 0 | 7 | 7 | 0/7 ⬜ |
 | IA | 0 | 6 | 6 | 0/6 ⬜ |
 | SYS | 0 | 6 | 6 | 0/6 ⬜ |
-| **Total** | **49** | **27** | **76** | **32/76** |
+| **Total** | **49** | **27** | **76** | **49/76** |
 
-Mettre à jour cette ligne à chaque session : `32/76 tests vérifiés`.
+Mettre à jour cette ligne à chaque session : `49/76 tests vérifiés`.

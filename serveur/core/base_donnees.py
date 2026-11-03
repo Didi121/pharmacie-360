@@ -9,7 +9,7 @@ import sqlite3
 from contextlib import contextmanager
 from pathlib import Path
 
-from .config import CHEMIN_BASE
+from . import config
 
 
 def _chemin_schema() -> Path:
@@ -23,7 +23,9 @@ def connexion(chemin: Path | None = None) -> sqlite3.Connection:
     - foreign_keys : les relations entre tables sont vérifiées.
     - row_factory : chaque ligne se lit par nom de colonne (ligne["nom"]).
     """
-    chemin = chemin or CHEMIN_BASE
+    # config.CHEMIN_BASE est relu à chaque appel : les tests peuvent le rediriger
+    # vers une base temporaire.
+    chemin = chemin or config.CHEMIN_BASE
     chemin.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(str(chemin))
     conn.row_factory = sqlite3.Row

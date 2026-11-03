@@ -9,12 +9,6 @@
 
 ## À venir (non publié)
 
-### 0.3.0 — API (Phase 2)
-- **Ajouté** : validation Pydantic des entrées (`api/schemas.py`)
-- **Ajouté** : authentification et rôles sur toutes les routes (`api/dependances.py`)
-- **Ajouté** : routes connexion/comptes, médicaments, alertes, ventes, statistiques
-- **Ajouté** : 17 tests d'API + `scripts/creer_compte.py` (premier compte)
-
 ### 0.4.0 — Client terminal (Phase 3)
 - **Ajouté** : application Textual (connexion, accueil, stock, caisse), cliquable à la souris
 - **Ajouté** : client HTTP asynchrone (`api_client.py`)
@@ -39,6 +33,14 @@
 ---
 
 ## Historique
+
+## [0.3.0] — 2026-11-03
+### Ajouté
+- Validation Pydantic de toutes les entrées (`api/schemas.py`)
+- Authentification par jeton et contrôle des rôles sur toutes les routes (`api/dependances.py`)
+- Routes : connexion/comptes, médicaments, alertes, réapprovisionnement, ventes, historique, statistiques
+- 17 tests d'API (56 tests au total dans la suite) + `scripts/creer_compte.py` (premier compte)
+- Scénario réel vérifié en curl : connexion → jeton → ajout (201) → vente → alerte, sans jeton → 401
 
 ## [0.2.0] — 2026-11-03
 ### Ajouté
