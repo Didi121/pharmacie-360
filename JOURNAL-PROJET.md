@@ -19,6 +19,10 @@
 - CI GitHub Actions (pytest à chaque push).
 - Vérifié : 113 tests verts + contrôles réels (caissier bloqué sur Morphine, pharmacien OK,
   UPDATE du journal bloqué).
+- **Ajouté ensuite** : profil **assistant** (4ᵉ rôle, dispense les produits contrôlés ; case
+  « contrôlé » au terminal ; migration automatique des rôles) + **journal filtrable** par
+  personne/action + bouton 🕵️ « tracer » par compte → **115 tests verts**, vérifié en réel
+  (assistant 201 sur contrôlé, filtres précis).
 - ⚠ Copie disque externe non faite : le disque était débranché.
 
 **Prochaine étape** : recopier sur le disque externe (à rebrancher), puis SYS-01/02 + IA-02.
