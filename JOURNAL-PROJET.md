@@ -7,6 +7,20 @@
 
 ---
 
+## Séance du 2026-11-05 (suite) — Vérification générale de la suite complète ✅
+
+**Ce qui a été fait** :
+- Suite complète revalidée après l'import BDPM (245 médicaments) :
+  `pytest` → **115 passés** · web → **9/9** en navigateur réel · terminal → **7/7** ·
+  réactivité (TUI-07) → **OK** · **CI GitHub → verte** (exécutée sur le push BDPM).
+- Vérificateurs rendus **indépendants des données** (ils supposaient 2 articles de démo) :
+  article de test créé par le vérificateur, comparaison du stock sur l'article vendu,
+  client lent simulé aligné sur les modules par compte.
+
+**Prochaine étape** : copie disque externe (à rebrancher), puis SYS-01/02 + IA-02.
+
+---
+
 ## Séance du 2026-11-05 — Durcissement inspiré d'officine-erp ✅
 
 **Ce qui a été fait** (checklist E19 du suivi) — à partir de l'analyse du dépôt
