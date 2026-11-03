@@ -7,6 +7,19 @@
 
 ---
 
+## Séance du 2026-11-04 (nuit 4) — Publication GitHub et sauvegarde externe ✅
+
+**Ce qui a été fait** :
+- Dépôt **privé** créé sur GitHub : `Didi121/pharmacie-360` (22 commits poussés, branche `main`,
+  `origin` configuré). Aucun secret ni donnée versionné (vérifié avant le push).
+- Copie exacte sur le disque externe : `/run/media/abdyhw/SSK SSD/Software/py/pharmacie/`
+  (git fonctionnel, `core.fileMode false` pour NTFS ; `.venv` recréable en 2 commandes).
+- Rappel sécurité : le disque externe contient `.env` → à garder en lieu sûr (SECURITE.md).
+
+**Prochaine étape** : toujours SYS-01/02 (sudo) + IA-02 (Ollama, reporté).
+
+---
+
 ## Séance du 2026-11-04 (nuit 3) — Modules par compte + commandes fournisseurs ✅
 
 **Ce qui a été fait** (checklist E14-E15 du suivi) :
