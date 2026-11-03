@@ -529,6 +529,52 @@ def test_audit_append_only(client):
         conn.close()
 
 
+def test_assistant_peut_dispenser_les_controles(client):
+    """Le profil assistant (assistant pharmacien) peut vendre les produits contrôlés."""
+    _creer("ph")
+    _creer("ass", "assistant")
+    jeton_ph = _jeton(client, "ph")
+    jeton_ass = _jeton(client, "ass")
+    identifiant = _ajouter_med(client, jeton_ph, controle=True)
+    # préréglage assistant : caisse + permission contrôlée
+    connexion = client.post("/api/auth/connexion",
+                            json={"nom_utilisateur": "ass", "mot_de_passe": "motdepasse123"}).json()
+    assert "caisse" in connexion["modules"]
+    # la vente d'un produit contrôlé passe
+    assert client.post("/api/ventes", headers=_entetes(jeton_ass),
+                       json={"lignes": [{"medicament_id": identifiant, "quantite": 1}]}).status_code == 201
+    # mais l'assistant ne gère ni les accès ni le catalogue
+    assert client.get("/api/auth/comptes", headers=_entetes(jeton_ass)).status_code == 403
+    assert client.post("/api/medicaments", headers=_entetes(jeton_ass), json={
+        "code": "X", "nom": "X", "prix_achat_min": 0, "prix_vente_min": 0}).status_code == 403
+
+
+# --- Traçabilité : filtres du journal (2026-11-05) ------------------------------
+
+def test_journal_filtre_par_auteur_et_action(client):
+    """Retrouver facilement qui a fait quoi : filtres auteur et action."""
+    _creer("ph")
+    _creer("ven", "vendeur")
+    jeton_ph = _jeton(client, "ph")
+    jeton_ven = _jeton(client, "ven")
+    identifiant = _ajouter_med(client, jeton_ph)
+    client.post("/api/ventes", headers=_entetes(jeton_ven),
+                json={"lignes": [{"medicament_id": identifiant, "quantite": 1}]})
+    # filtre par auteur : seules les actions du vendeur
+    r = client.get("/api/journal", params={"auteur": "ven"}, headers=_entetes(jeton_ph))
+    assert r.status_code == 200
+    assert all(e["auteur"] == "ven" for e in r.json())
+    assert any(e["action"] == "vente" for e in r.json())
+    # filtre par action : seules les ventes
+    r = client.get("/api/journal", params={"action": "vente"}, headers=_entetes(jeton_ph))
+    assert all(e["action"] == "vente" for e in r.json())
+    # filtre combiné
+    r = client.get("/api/journal", params={"auteur": "ven", "action": "vente"},
+                   headers=_entetes(jeton_ph))
+    assert len(r.json()) == 1
+    assert r.json()[0]["auteur"] == "ven"
+
+
 # --- Permissions par opération (2026-11-04) ------------------------------------
 
 def test_permissions_par_operation(client):

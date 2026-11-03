@@ -21,7 +21,7 @@ class ReponseConnexion(BaseModel):
 class DemandeCompte(BaseModel):
     nom_utilisateur: str = Field(min_length=1, max_length=64)
     mot_de_passe: str = Field(min_length=8, max_length=128)
-    role: str = Field(pattern="^(pharmacien|vendeur|caissier)$")
+    role: str = Field(pattern="^(pharmacien|vendeur|caissier|assistant)$")
 
 
 class DemandeModules(BaseModel):

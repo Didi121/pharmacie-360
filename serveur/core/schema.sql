@@ -9,7 +9,7 @@ CREATE TABLE IF NOT EXISTS utilisateurs (
     id                INTEGER PRIMARY KEY AUTOINCREMENT,
     nom_utilisateur   TEXT NOT NULL UNIQUE,
     mot_de_passe_hash TEXT NOT NULL,                 -- jamais le mot de passe en clair
-    role              TEXT NOT NULL CHECK (role IN ('pharmacien', 'vendeur', 'caissier')),
+    role              TEXT NOT NULL CHECK (role IN ('pharmacien', 'vendeur', 'caissier', 'assistant')),
     peut_encaisser    INTEGER NOT NULL DEFAULT 1 CHECK (peut_encaisser IN (0, 1)),
     modules           TEXT NOT NULL DEFAULT '',      -- liste explicite de modules (vide = préréglage du rôle)
     permissions       TEXT NOT NULL DEFAULT '',      -- liste explicite d'opérations autorisées (vide = préréglage du rôle)

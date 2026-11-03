@@ -17,7 +17,7 @@ import jwt
 from . import config
 from .base_donnees import transaction
 
-ROLES: tuple[str, ...] = ("pharmacien", "vendeur", "caissier")
+ROLES: tuple[str, ...] = ("pharmacien", "vendeur", "caissier", "assistant")
 LONGUEUR_MIN_MOT_DE_PASSE = 8
 
 # --- Modules et niveaux d'accès ----------------------------------------------
@@ -41,6 +41,7 @@ MODULES_PAR_ROLE: dict[str, tuple[str, ...]] = {
     "pharmacien": MODULES_DISPONIBLES,
     "vendeur": ("tableau", "stock", "caisse", "chat", "comptes"),
     "caissier": ("stock", "caisse", "comptes"),
+    "assistant": ("tableau", "stock", "caisse", "chat", "comptes"),
 }
 
 # --- Opérations (permissions par logique métier) -------------------------------
@@ -60,6 +61,8 @@ PERMISSIONS_PAR_ROLE: dict[str, tuple[str, ...]] = {
     "pharmacien": PERMISSIONS_DISPONIBLES,
     "vendeur": (),
     "caissier": (),
+    # L'assistant (assistant pharmacien) peut dispenser les produits contrôlés.
+    "assistant": ("gerer_produits_controles",),
 }
 # Règle réglementaire (inspirée d'officine-erp) : un caissier ne reçoit JAMAIS
 # une permission liée aux produits contrôlés.
@@ -483,19 +486,36 @@ def reinitialiser_mot_de_passe(
         )
 
 
-def lister_journal(conn: sqlite3.Connection, *, limite: int = 200) -> list[dict]:
-    """Les dernières entrées d'audit, avec le nom de l'auteur quand il existe."""
-    lignes = conn.execute(
-        """
+def lister_journal(
+    conn: sqlite3.Connection,
+    *,
+    limite: int = 200,
+    auteur: str = "",
+    action: str = "",
+) -> list[dict]:
+    """Les entrées d'audit, filtrables par auteur et par action.
+
+    C'est l'outil de traçabilité : qui a fait quoi, quand.
+    """
+    conditions: list[str] = []
+    parametres: list[object] = []
+    if auteur.strip():
+        conditions.append("u.nom_utilisateur = ?")
+        parametres.append(auteur.strip().lower())
+    if action.strip():
+        conditions.append("j.action = ?")
+        parametres.append(action.strip())
+    requete = """
         SELECT j.id, j.action, j.details, j.cree_le,
                COALESCE(u.nom_utilisateur, '—') AS auteur
         FROM journal j
         LEFT JOIN utilisateurs u ON u.id = j.utilisateur_id
-        ORDER BY j.id DESC
-        LIMIT ?
-        """,
-        (limite,),
-    ).fetchall()
+    """
+    if conditions:
+        requete += " WHERE " + " AND ".join(conditions)
+    requete += " ORDER BY j.id DESC LIMIT ?"
+    parametres.append(limite)
+    lignes = conn.execute(requete, parametres).fetchall()
     return [dict(ligne) for ligne in lignes]
 
 

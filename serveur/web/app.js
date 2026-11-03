@@ -100,6 +100,7 @@ const VUES_PAR_ROLE = {
                "ventes", "comptes", "journal", "caisse", "chat"],
   vendeur: ["tableau", "stock", "caisse", "chat", "comptes"],
   caissier: ["stock", "caisse", "comptes"],   // profil dédié à l'encaissement
+  assistant: ["tableau", "stock", "caisse", "chat", "comptes"],  // assistant pharmacien
 };
 
 let vueActive = "tableau";
@@ -972,6 +973,7 @@ async function chargerComptes() {
       "</div><p class='sous-titre'>Vide = préréglage du rôle. Chaque opération est refusée (403) si non cochée.</p></details></div>" +
       "<button data-basculer-activation='" + c.id + "' title='Activer/désactiver le compte'>" +
       (c.actif ? "⏸" : "▶") + "</button>" +
+      "<button data-tracer-compte='" + echapper(c.nom_utilisateur) + "' title='Tracer ses actions'>🕵️</button>" +
       "<input class='saisie-mdp' type='password' placeholder='Nouveau mdp' data-mdp-compte='" + c.id + "'>" +
       "<button data-reinit-mdp='" + c.id + "' title='Réinitialiser le mot de passe'>🔑</button></li>"
     )).join("");
@@ -1081,19 +1083,30 @@ async function basculerActivation(identifiant, actif) {
 
 // --- Journal d'audit -----------------------------------------------------------
 async function chargerJournal() {
+  const auteur = $("filtre-auteur") ? $("filtre-auteur").value.trim() : "";
+  const action = $("filtre-action") ? $("filtre-action").value : "";
   try {
-    const entrees = await api("/journal");
+    const entrees = await api("/journal?auteur=" + encodeURIComponent(auteur) +
+      "&action=" + encodeURIComponent(action));
     $("liste-journal").innerHTML = entrees.map((e) => (
       "<li><div class='infos'><div class='nom'>" + echapper(e.action) + "</div>" +
-      "<div class='detail'>" + e.cree_le.slice(0, 16).replace("T", " ") + " · " + echapper(e.auteur) +
-      " · " + echapper(e.details) + "</div></div></li>"
+      "<div class='detail'>" + e.cree_le.slice(0, 16).replace("T", " ") + " · " +
+      "<strong>" + echapper(e.auteur) + "</strong> · " + echapper(e.details) + "</div></div></li>"
     )).join("");
     if (entrees.length === 0) {
-      $("liste-journal").innerHTML = "<li class='sous-titre'>Journal vide.</li>";
+      $("liste-journal").innerHTML = "<li class='sous-titre'>Aucune entrée pour ce filtre.</li>";
     }
   } catch (erreur) {
     afficherToast(erreur.message, true);
   }
+}
+
+// Depuis l'écran Comptes : tracer toutes les actions d'un utilisateur.
+function tracerCompte(nomUtilisateur) {
+  changerVue("journal");
+  $("filtre-auteur").value = nomUtilisateur;
+  $("filtre-action").value = "";
+  chargerJournal();
 }
 
 // --- Panier et caisse -----------------------------------------------------
@@ -1233,6 +1246,8 @@ $("formulaire-mon-mdp").addEventListener("submit", changerMonMotDePasse);
 $("bouton-encaisser").addEventListener("click", encaisser);
 $("paiement-mode").addEventListener("change", majAffichagePaiement);
 $("formulaire-chat").addEventListener("submit", envoyerQuestion);
+$("filtre-auteur").addEventListener("input", chargerJournal);
+$("filtre-action").addEventListener("change", chargerJournal);
 
 for (const bouton of document.querySelectorAll(".barre-navigation button[data-vue], #barre-admin button[data-vue]")) {
   bouton.addEventListener("click", () => changerVue(bouton.dataset.vue));
@@ -1260,6 +1275,7 @@ document.addEventListener("click", (evenement) => {
   if (cible.dataset.basculerActivation) {
     basculerActivation(cible.dataset.basculerActivation, cible.textContent.trim() === "▶");
   }
+  if (cible.dataset.tracerCompte) tracerCompte(cible.dataset.tracerCompte);
   if (cible.dataset.plus) modifierQuantite(cible.dataset.plus, +1);
   if (cible.dataset.moins) modifierQuantite(cible.dataset.moins, -1);
 });

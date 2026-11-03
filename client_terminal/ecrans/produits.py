@@ -6,7 +6,7 @@ from textual.app import ComposeResult
 from textual.containers import Horizontal, Vertical
 from textual.css.query import NoMatches
 from textual.screen import Screen
-from textual.widgets import Button, DataTable, Input, Static
+from textual.widgets import Button, Checkbox, DataTable, Input, Static
 
 from ..api_client import ErreurApi
 
@@ -33,6 +33,7 @@ class EcranProduits(Screen):
             with Horizontal():
                 yield Input(placeholder="Stock initial", id="p-stock", restrict="[0-9]*")
                 yield Input(placeholder="Seuil d'alerte", id="p-seuil", restrict="[0-9]*")
+            yield Checkbox("⚠ Produit contrôlé (stupéfiant / psychotrope)", id="p-controle")
             with Horizontal():
                 yield Button("➕ Ajouter", variant="primary", id="ajouter")
                 yield Button("💾 Enregistrer la sélection", id="enregistrer")
@@ -78,6 +79,7 @@ class EcranProduits(Screen):
                 "prix_vente_min": int(self.query_one("#p-vente", Input).value.strip() or 0),
                 "stock": int(self.query_one("#p-stock", Input).value.strip() or 0),
                 "seuil_alerte": int(self.query_one("#p-seuil", Input).value.strip() or 5),
+                "controle": self.query_one("#p-controle", Checkbox).value,
             }
         except ValueError:
             self.app.notify("Valeurs invalides (nombres entiers attendus).", severity="error")
@@ -91,6 +93,7 @@ class EcranProduits(Screen):
             self.query_one("#p-vente", Input).value = str(produit["prix_vente_min"])
             self.query_one("#p-stock", Input).value = str(produit["stock"])
             self.query_one("#p-seuil", Input).value = str(produit["seuil_alerte"])
+            self.query_one("#p-controle", Checkbox).value = bool(produit.get("controle"))
         except NoMatches:
             pass
 
@@ -100,6 +103,10 @@ class EcranProduits(Screen):
                 self.query_one(identifiant, Input).value = ""
             except NoMatches:
                 pass
+        try:
+            self.query_one("#p-controle", Checkbox).value = False
+        except NoMatches:
+            pass
 
     # --- Actions ----------------------------------------------------------
 

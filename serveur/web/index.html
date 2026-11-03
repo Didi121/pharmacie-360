@@ -155,6 +155,7 @@
             <input id="c-mdp" type="password" placeholder="Mot de passe (8 caractères min.)" required>
             <select id="c-role">
               <option value="vendeur">vendeur</option>
+              <option value="assistant">assistant (peut dispenser les contrôlés)</option>
               <option value="caissier">caissier</option>
               <option value="pharmacien">pharmacien</option>
             </select>
@@ -173,7 +174,34 @@
 
       <div id="vue-journal" class="vue-interne cache">
         <h2>🕵️ Journal d'audit</h2>
-        <p class="sous-titre">Qui a fait quoi, quand — les 200 dernières actions.</p>
+        <p class="sous-titre">Qui a fait quoi, quand — filtrable par personne et par action.</p>
+        <input id="filtre-auteur" placeholder="Filtrer par utilisateur (nom exact)…">
+        <select id="filtre-action">
+          <option value="">Toutes les actions</option>
+          <option value="connexion">connexion</option>
+          <option value="vente">vente</option>
+          <option value="annulation_vente">annulation de vente</option>
+          <option value="reapprovisionnement">entrée en stock</option>
+          <option value="reception_commande">réception de commande</option>
+          <option value="inventaire">inventaire</option>
+          <option value="ajout_medicament">ajout produit</option>
+          <option value="modification_medicament">modification produit</option>
+          <option value="suppression_medicament">suppression produit</option>
+          <option value="ajout_fournisseur">ajout fournisseur</option>
+          <option value="modification_fournisseur">modification fournisseur</option>
+          <option value="suppression_fournisseur">suppression fournisseur</option>
+          <option value="creation_commande">création commande</option>
+          <option value="commande_envoyee">envoi commande</option>
+          <option value="commande_recue">commande reçue</option>
+          <option value="creation_compte">création compte</option>
+          <option value="reinitialisation_mot_de_passe">réinitialisation mdp</option>
+          <option value="changement_mot_de_passe">changement mdp</option>
+          <option value="desactivation_compte">désactivation compte</option>
+          <option value="activation_compte">activation compte</option>
+          <option value="definition_modules">définition modules</option>
+          <option value="definition_permissions">définition opérations</option>
+          <option value="suggestion_commande">suggestion de commande</option>
+        </select>
         <ul id="liste-journal" class="liste"></ul>
       </div>
 

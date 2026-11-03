@@ -49,6 +49,22 @@ def initialiser_base(chemin: Path | None = None) -> None:
         conn.close()
 
 
+# DDL de la table utilisateurs à jour (utilisée par la migration des rôles).
+DDL_UTILISATEURS_NOUVEAU = """
+CREATE TABLE utilisateurs_nouvelle (
+    id                INTEGER PRIMARY KEY AUTOINCREMENT,
+    nom_utilisateur   TEXT NOT NULL UNIQUE,
+    mot_de_passe_hash TEXT NOT NULL,
+    role              TEXT NOT NULL CHECK (role IN ('pharmacien', 'vendeur', 'caissier', 'assistant')),
+    peut_encaisser    INTEGER NOT NULL DEFAULT 1 CHECK (peut_encaisser IN (0, 1)),
+    modules           TEXT NOT NULL DEFAULT '',
+    permissions       TEXT NOT NULL DEFAULT '',
+    actif             INTEGER NOT NULL DEFAULT 1 CHECK (actif IN (0, 1)),
+    cree_le           TEXT NOT NULL DEFAULT (datetime('now'))
+);
+"""
+
+
 def _migrations(conn: sqlite3.Connection) -> None:
     """Migrations légères : ajoute les colonnes manquantes aux bases existantes."""
     colonnes = {ligne["name"] for ligne in conn.execute("PRAGMA table_info(utilisateurs)")}
@@ -79,6 +95,25 @@ def _migrations(conn: sqlite3.Connection) -> None:
         conn.execute(
             "ALTER TABLE utilisateurs ADD COLUMN actif INTEGER NOT NULL DEFAULT 1"
         )
+    # Le rôle « assistant » a été ajouté : si la contrainte CHECK des rôles est
+    # l'ancienne (3 rôles), reconstruire la table (procédure SQLite standard).
+    sql_table = conn.execute(
+        "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'utilisateurs'"
+    ).fetchone()
+    if sql_table and "assistant" not in (sql_table["sql"] or ""):
+        conn.execute("PRAGMA foreign_keys=OFF")
+        try:
+            conn.execute(DDL_UTILISATEURS_NOUVEAU)
+            conn.execute(
+                "INSERT INTO utilisateurs_nouvelle "
+                "(id, nom_utilisateur, mot_de_passe_hash, role, peut_encaisser, modules, permissions, actif, cree_le) "
+                "SELECT id, nom_utilisateur, mot_de_passe_hash, role, peut_encaisser, modules, permissions, actif, cree_le "
+                "FROM utilisateurs"
+            )
+            conn.execute("DROP TABLE utilisateurs")
+            conn.execute("ALTER TABLE utilisateurs_nouvelle RENAME TO utilisateurs")
+        finally:
+            conn.execute("PRAGMA foreign_keys=ON")
 
 
 @contextmanager
