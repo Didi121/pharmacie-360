@@ -34,7 +34,10 @@ class ClientApiLent(ClientApi):
     async def connexion(self, nom_utilisateur: str, mot_de_passe: str) -> dict:
         await asyncio.sleep(2.0)
         self.jeton = "jeton-simule"
-        return {"jeton": "jeton-simule", "nom_utilisateur": nom_utilisateur, "role": "pharmacien"}
+        self.role = "pharmacien"
+        self.modules = ["stock", "caisse", "chat"]
+        return {"jeton": "jeton-simule", "nom_utilisateur": nom_utilisateur,
+                "role": "pharmacien", "modules": self.modules}
 
     async def lister_medicaments(self, recherche: str = "") -> list[dict]:
         await asyncio.sleep(2.0)

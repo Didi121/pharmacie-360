@@ -189,17 +189,36 @@ def verifier(nom: str, mot_de_passe: str) -> int:
         )
         print("2. Connexion réussie dans le navigateur ✓ (WEB-02)")
 
-        # 3. Tableau de bord (WEB-03) — la démo contient au moins une alerte (sirop sous le seuil).
+        # 2b. Garantir un article de test pour la recherche (idempotent : 409 ignoré).
+        jeton_api = sys.argv[3] if len(sys.argv) > 3 else None
+        if jeton_api is None:
+            reponse = httpx.post(
+                ADRESSE_SERVEUR + "/api/auth/connexion",
+                json={"nom_utilisateur": nom, "mot_de_passe": mot_de_passe},
+                timeout=30,
+            )
+            jeton_api = reponse.json()["jeton"]
+        httpx.post(
+            ADRESSE_SERVEUR + "/api/medicaments",
+            headers={"Authorization": "Bearer " + jeton_api},
+            json={"code": "TST-VERIF-01", "nom": "Produit verification",
+                  "prix_achat_min": 100, "prix_vente_min": 200, "stock": 10, "seuil_alerte": 5},
+            timeout=30,
+        )
+
+        # 3. Tableau de bord (WEB-03) — les chiffres se chargent avec le vrai catalogue.
         attendre(
             lambda: navigateur.executer(
-                "const v = parseInt(document.getElementById('stat-alertes').textContent, 10);"
+                "const v = parseInt(document.getElementById('stat-medicaments').textContent, 10);"
                 "return !Number.isNaN(v) && v >= 1;"
             ),
-            "les statistiques se chargent (au moins 1 alerte attendue)",
+            "les statistiques se chargent",
         )
         attendre(
-            lambda: "Sirop" in navigateur.texte("#liste-alertes"),
-            "l'alerte du sirop est listée",
+            lambda: navigateur.executer(
+                "return document.querySelectorAll('#liste-alertes li').length >= 1;"
+            ),
+            "la liste d'alertes se charge",
         )
         print("3. Tableau de bord : statistiques et alertes affichées ✓ (WEB-03)")
 
@@ -207,23 +226,23 @@ def verifier(nom: str, mot_de_passe: str) -> int:
         navigateur.cliquer('.barre-navigation button[data-vue="stock"]')
         attendre(
             lambda: navigateur.executer(
-                "return document.querySelectorAll('#liste-stock li').length;"
-            ) == 2,
-            "les 2 articles s'affichent",
+                "return document.querySelectorAll('#liste-stock li').length >= 1;"
+            ),
+            "le stock s'affiche",
         )
-        navigateur.remplir("#recherche-stock", "sir")
+        navigateur.remplir("#recherche-stock", "verif")
         attendre(
             lambda: navigateur.executer(
                 "return document.querySelectorAll('#liste-stock li').length;"
             ) == 1,
-            "la recherche « sir » ne laisse qu'un article",
+            "la recherche « verif » ne laisse qu'un article",
         )
         navigateur.remplir("#recherche-stock", "")
         attendre(
             lambda: navigateur.executer(
-                "return document.querySelectorAll('#liste-stock li').length;"
-            ) == 2,
-            "la liste revient à 2 articles",
+                "return document.querySelectorAll('#liste-stock li').length >= 1;"
+            ),
+            "la liste complète revient",
         )
         print("4. Stock affiché, recherche fonctionnelle ✓ (WEB-04)")
 
@@ -267,12 +286,17 @@ def verifier(nom: str, mot_de_passe: str) -> int:
         navigateur.cliquer('.barre-navigation button[data-vue="stock"]')
         attendre(
             lambda: navigateur.executer(
-                "return document.querySelectorAll('#liste-stock li').length;"
-            ) == 2,
+                "return document.querySelectorAll('#liste-stock li').length >= 1;"
+            ),
             "le stock s'affiche",
         )
+        # On suit le PREMIER article affiché (quel qu'il soit) : la vente API le
+        # décrémente et le web doit se mettre à jour tout seul (polling 10 s).
+        identifiant = navigateur.executer(
+            "return document.querySelector('[data-stock]').dataset.stock;"
+        )
         avant = navigateur.executer(
-            "return document.querySelector('[data-stock]').textContent.trim();"
+            f"return document.querySelector('[data-stock=\"{identifiant}\"]').textContent.trim();"
         )
         jeton = sys.argv[3] if len(sys.argv) > 3 else None
         if jeton is None:
@@ -282,15 +306,16 @@ def verifier(nom: str, mot_de_passe: str) -> int:
                 timeout=30,
             )
             jeton = reponse.json()["jeton"]
-        httpx.post(
+        reponse = httpx.post(
             ADRESSE_SERVEUR + "/api/ventes",
             headers={"Authorization": "Bearer " + jeton},
-            json={"lignes": [{"medicament_id": 1, "quantite": 1}]},
+            json={"lignes": [{"medicament_id": int(identifiant), "quantite": 1}]},
             timeout=30,
         )
+        assert reponse.status_code == 201, f"Vente API refusée : {reponse.text[:120]}"
         attendre(
             lambda: navigateur.executer(
-                "return document.querySelector('[data-stock]').textContent.trim();"
+                f"return document.querySelector('[data-stock=\"{identifiant}\"]').textContent.trim();"
             ) != str(avant),
             "le stock affiché se met à jour tout seul (polling 10 s)",
             essais=40,
