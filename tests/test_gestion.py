@@ -301,6 +301,41 @@ def test_export_csv(client):
     assert lignes[0]["facture_numero"].startswith("F-")
 
 
+# --- Entrée en stock avec traçabilité (2026-11-04) -----------------------------
+
+def test_entree_stock_avec_tracabilite(client):
+    """Une réception peut enregistrer fournisseur, n° de lot et péremption."""
+    _creer("ph")
+    jeton = _jeton(client, "ph")
+    r = client.post("/api/fournisseurs", headers=_entetes(jeton), json={"nom": "Labo"})
+    fournisseur_id = r.json()["id"]
+    identifiant = _ajouter_med(client, jeton)
+    r = client.post(f"/api/medicaments/{identifiant}/reapprovisionner",
+                    headers=_entetes(jeton), json={
+                        "quantite": 30, "numero_lot": "LOT-2026-A", 
+                        "date_peremption": "2028-06-30", "fournisseur_id": fournisseur_id})
+    assert r.status_code == 200
+    med = client.get("/api/medicaments", headers=_entetes(jeton)).json()[0]
+    assert med["stock"] == 40                    # 10 + 30
+    assert med["numero_lot"] == "LOT-2026-A"
+    assert med["date_peremption"] == "2028-06-30"
+    assert med["fournisseur_id"] == fournisseur_id
+    # le journal garde la trace
+    journal = client.get("/api/journal", headers=_entetes(jeton)).json()
+    entree = next(e for e in journal if e["action"] == "reapprovisionnement")
+    assert "LOT-2026-A" in entree["details"]
+    assert "2028-06-30" in entree["details"]
+
+
+def test_entree_stock_peremption_invalide(client):
+    _creer("ph")
+    jeton = _jeton(client, "ph")
+    identifiant = _ajouter_med(client, jeton)
+    r = client.post(f"/api/medicaments/{identifiant}/reapprovisionner",
+                    headers=_entetes(jeton), json={"quantite": 5, "date_peremption": "30/06/2028"})
+    assert r.status_code == 400
+
+
 # --- Permissions par opération (2026-11-04) ------------------------------------
 
 def test_permissions_par_operation(client):

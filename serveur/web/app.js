@@ -272,13 +272,25 @@ async function chargerStock() {
 async function chargerEntrees() {
   const recherche = $("recherche-entrees").value.trim();
   try {
-    const medicaments = await api("/medicaments?recherche=" + encodeURIComponent(recherche));
+    const [medicaments, fournisseurs] = await Promise.all([
+      api("/medicaments?recherche=" + encodeURIComponent(recherche)),
+      api("/fournisseurs"),
+    ]);
+    $("entree-fournisseur").innerHTML = "<option value=''>Fournisseur de la réception…</option>" +
+      fournisseurs.map((f) => "<option value='" + f.id + "'>" + echapper(f.nom) + "</option>").join("");
     $("liste-entrees").innerHTML = medicaments.map((m) => (
       "<li>" +
       "<div class='infos'><div class='nom'>" + echapper(m.nom) + "</div>" +
-      "<div class='detail'>" + echapper(m.code) + " · stock actuel : " + m.stock + "</div></div>" +
+      "<div class='detail'>" + echapper(m.code) + " · stock actuel : " + m.stock +
+      (m.fournisseur_id ? " · fournisseur n°" + m.fournisseur_id : "") +
+      (m.numero_lot ? " · lot " + echapper(m.numero_lot) : "") +
+      (m.date_peremption ? " · péremption " + m.date_peremption : "") + "</div></div>" +
+      "<div class='champs-entree'>" +
       "<input class='saisie-quantite' type='number' min='1' value='1' data-quantite-entree='" + m.id + "'>" +
+      "<input class='saisie-lot' placeholder='N° lot' data-lot-entree='" + m.id + "' value='" + echapper(m.numero_lot || "") + "'>" +
+      "<input class='saisie-peremption' type='date' data-peremption-entree='" + m.id + "' value='" + m.date_peremption + "'>" +
       "<button class='bouton-ajouter' data-entrer='" + m.id + "' title=\"Valider l'entrée\">➕</button>" +
+      "</div>" +
       "</li>"
     )).join("");
     if (medicaments.length === 0) {
@@ -296,12 +308,23 @@ async function entrerStock(identifiant) {
     afficherToast("Quantité invalide.", true);
     return;
   }
+  const lot = document.querySelector('[data-lot-entree="' + identifiant + '"]');
+  const peremption = document.querySelector('[data-peremption-entree="' + identifiant + '"]');
+  const corps = {
+    quantite,
+    numero_lot: lot ? lot.value.trim() : "",
+    date_peremption: peremption ? peremption.value : "",
+  };
+  if ($("entree-fournisseur").value) {
+    corps.fournisseur_id = parseInt($("entree-fournisseur").value, 10);
+  }
   try {
     await api("/medicaments/" + identifiant + "/reapprovisionner", {
       method: "POST",
-      body: JSON.stringify({ quantite }),
+      body: JSON.stringify(corps),
     });
-    afficherToast("Entrée de stock : +" + quantite + " ✓");
+    afficherToast("Entrée de stock : +" + quantite + " ✓"
+      + (corps.numero_lot ? " (lot " + corps.numero_lot + ")" : ""));
     chargerEntrees();
   } catch (erreur) {
     afficherToast(erreur.message, true);

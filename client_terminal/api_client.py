@@ -85,11 +85,20 @@ class ClientApi:
     async def alertes(self) -> list[dict]:
         return await self._requete("GET", "/api/alertes", headers=self._entetes())
 
-    async def reapprovisionner(self, medicament_id: int, quantite: int) -> dict:
-        """Entrée de stock : ajoute la quantité reçue (réservé aux pharmaciens)."""
+    async def reapprovisionner(
+        self, medicament_id: int, quantite: int,
+        numero_lot: str = "", date_peremption: str = "", fournisseur_id: int | None = None,
+    ) -> dict:
+        """Entrée de stock : quantité reçue + traçabilité (lot, péremption, fournisseur)."""
         return await self._requete(
             "POST", f"/api/medicaments/{medicament_id}/reapprovisionner",
-            json={"quantite": quantite}, headers=self._entetes(),
+            json={
+                "quantite": quantite,
+                "numero_lot": numero_lot,
+                "date_peremption": date_peremption,
+                "fournisseur_id": fournisseur_id,
+            },
+            headers=self._entetes(),
         )
 
     # --- Produits (catalogue, pharmacien) ---------------------------------

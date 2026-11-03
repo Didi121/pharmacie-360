@@ -253,20 +253,44 @@ def reapprovisionner(
     quantite: int,
     *,
     utilisateur_id: int | None = None,
+    numero_lot: str = "",
+    date_peremption: str = "",
+    fournisseur_id: object = None,
 ) -> dict:
-    """Ajoute du stock à un médicament ; renvoie le médicament à jour."""
+    """Ajoute du stock à un médicament et renvoie le médicament à jour.
+
+    Les informations de traçabilité fournies (lot, péremption, fournisseur)
+    mettent à jour la fiche produit ; chaque réception est journalisée.
+    """
     if isinstance(quantite, bool) or not isinstance(quantite, int) or quantite <= 0:
         raise ErreurStock("La quantité à réapprovisionner doit être un entier strictement positif.")
     medicament = obtenir_medicament(conn, medicament_id)
+    champs: dict[str, object] = {}
+    if str(numero_lot).strip():
+        champs["numero_lot"] = str(numero_lot).strip()
+    if str(date_peremption).strip():
+        champs["date_peremption"] = _valider_date(date_peremption)
+    if fournisseur_id not in (None, "", 0):
+        champs["fournisseur_id"] = _normaliser_fournisseur(fournisseur_id)
     with transaction(conn):
         conn.execute(
             "UPDATE medicaments SET stock = stock + ?, modifie_le = datetime('now') WHERE id = ?",
             (quantite, medicament_id),
         )
-        journaliser_sans_commit(
-            conn, utilisateur_id, "reapprovisionnement",
-            f"+{quantite} pour « {medicament['nom']} »",
-        )
+        if champs:
+            assignments = ", ".join(f"{champ} = ?" for champ in champs)
+            conn.execute(
+                f"UPDATE medicaments SET {assignments}, modifie_le = datetime('now') WHERE id = ?",
+                (*champs.values(), medicament_id),
+            )
+        details = f"+{quantite} pour « {medicament['nom']} »"
+        if "numero_lot" in champs:
+            details += f" (lot {champs['numero_lot']})"
+        if "date_peremption" in champs:
+            details += f" (péremption {champs['date_peremption']})"
+        if "fournisseur_id" in champs:
+            details += f" (fournisseur n°{champs['fournisseur_id']})"
+        journaliser_sans_commit(conn, utilisateur_id, "reapprovisionnement", details)
     return obtenir_medicament(conn, medicament_id)
 
 

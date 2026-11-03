@@ -167,6 +167,9 @@ button:active { transform: scale(.98); }
 .bouton-ajouter { font-size: 1.1rem; padding: .3rem .7rem; font-weight: 700; }
 .bouton-moins, .bouton-plus { padding: .4rem .7rem; }
 .saisie-quantite { width: 4.5rem; padding: .45rem; margin: 0; }
+.saisie-lot { width: 6rem; padding: .45rem; margin: 0; }
+.saisie-peremption { width: 8.5rem; padding: .45rem; margin: 0; }
+.champs-entree { display: flex; gap: .3rem; align-items: center; flex-wrap: wrap; }
 
 /* ---- Tableau de bord ---- */
 .grille-statistiques { display: grid; grid-template-columns: repeat(2, 1fr); gap: .6rem; margin-bottom: 1rem; }

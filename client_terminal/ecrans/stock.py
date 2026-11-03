@@ -29,9 +29,12 @@ class EcranStock(Screen):
                 yield Input(placeholder="Rechercher (nom, code…)", id="recherche")
                 yield Button("↻ Rafraîchir", id="rafraichir")
             if self.app.api.role == "pharmacien":
-                # Entrée de stock (réception) : sélectionner une ligne, saisir la quantité.
+                # Entrée de stock (réception) : sélectionner une ligne, saisir
+                # la quantité reçue + traçabilité (lot, péremption).
                 with Horizontal():
                     yield Input(value="1", placeholder="Quantité reçue", id="quantite", restrict="[0-9]*")
+                    yield Input(placeholder="N° lot", id="lot")
+                    yield Input(placeholder="Péremption AAAA-MM-JJ", id="peremption")
                     yield Button("➕ Entrée", id="entree")
             yield DataTable(id="tableau")
             yield Static("", id="etat")
@@ -60,7 +63,8 @@ class EcranStock(Screen):
             self.app.pop_screen()
 
     def _entrer_stock(self) -> None:
-        """Entrée de stock : ajoute la quantité reçue à l'article sélectionné."""
+        """Entrée de stock : ajoute la quantité reçue à l'article sélectionné,
+        avec la traçabilité (lot, péremption) si saisie."""
         if self.selection is None:
             self.app.notify("Sélectionnez d'abord une ligne du tableau.", severity="warning")
             return
@@ -72,18 +76,31 @@ class EcranStock(Screen):
         if quantite <= 0:
             self.app.notify("Quantité invalide.", severity="error")
             return
-        self._envoyer_entree(int(self.selection), quantite, self.query_one("#recherche", Input).value)
+        try:
+            lot = self.query_one("#lot", Input).value.strip()
+            peremption = self.query_one("#peremption", Input).value.strip()
+        except NoMatches:
+            lot, peremption = "", ""
+        self._envoyer_entree(
+            int(self.selection), quantite, lot, peremption,
+            self.query_one("#recherche", Input).value,
+        )
 
     @work
-    async def _envoyer_entree(self, medicament_id: int, quantite: int, recherche: str) -> None:
+    async def _envoyer_entree(
+        self, medicament_id: int, quantite: int, lot: str, peremption: str, recherche: str
+    ) -> None:
         try:
-            medicament = await self.app.api.reapprovisionner(medicament_id, quantite)
+            medicament = await self.app.api.reapprovisionner(
+                medicament_id, quantite, numero_lot=lot, date_peremption=peremption
+            )
         except ErreurApi as exc:
             self.app.notify(f"❌ {exc}", severity="error")
             return
-        self.app.notify(
-            f"Entrée : +{quantite} pour « {medicament['nom']} » ✓", severity="information"
-        )
+        message = f"Entrée : +{quantite} pour « {medicament['nom']} » ✓"
+        if lot:
+            message += f" (lot {lot})"
+        self.app.notify(message, severity="information")
         self.charger(recherche)
 
     @work(exclusive=True)

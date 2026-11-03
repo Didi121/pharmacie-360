@@ -94,11 +94,14 @@ def reapprovisionner(
     autorise: dict = Depends(dependances.exiger_permission("entree_stock")),
     conn: sqlite3.Connection = Depends(dependances.obtenir_connexion),
 ):
-    """Ajoute du stock à un médicament (réservé aux pharmaciens)."""
+    """Entrée de stock : quantité reçue + traçabilité (lot, péremption, fournisseur)."""
     try:
         return stock.reapprovisionner(
             conn, medicament_id, demande.quantite,
             utilisateur_id=autorise["id"],
+            numero_lot=demande.numero_lot,
+            date_peremption=demande.date_peremption,
+            fournisseur_id=demande.fournisseur_id,
         )
     except stock.MedicamentIntrouvable as exc:
         raise HTTPException(

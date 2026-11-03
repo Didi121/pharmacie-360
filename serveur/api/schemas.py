@@ -75,6 +75,9 @@ class DemandeModificationMedicament(BaseModel):
 
 class DemandeReapprovisionnement(BaseModel):
     quantite: int = Field(gt=0)
+    numero_lot: str = Field(default="", max_length=100)
+    date_peremption: str = Field(default="", max_length=10)
+    fournisseur_id: int | None = Field(default=None, gt=0)
 
 
 class LignePanier(BaseModel):

@@ -150,5 +150,6 @@
 - [x] **E12.2** Vérification navigateur réel (verifier_web étendu) + terminal
 - [x] **E13** Encaissement **sélectif par compte** + **barre ADMIN libellée** — *vérif : 3 tests bonus + web 9/9*
 - [x] **E14** **Modules par compte** : l'admin coche les modules souhaités pour chaque utilisateur (grille dans 👥 Comptes ; vide = préréglage du rôle ; la coche « caisse » contrôle l'encaissement, menu web ET terminal) — *vérif : 2 tests bonus, 96 tests verts*
+- [x] **E17** **Entrée en stock avec traçabilité** : fournisseur + n° de lot + péremption capturés à la réception (web ET terminal), journalisés — *vérif : 2 tests bonus, entrée réelle testée, 101 tests verts*
 - [x] **E16** **Permissions par opération** : chaque écriture (ajouter/modifier/supprimer produit, entrée en stock, inventaire, annulation de vente, comptes, fournisseurs, commandes) est une permission cochable par compte dans 👥 Comptes ; les lectures (historique, journal, stats…) suivent les modules — *vérif : 3 tests bonus, 99 tests verts*
 - [x] **E15** **Commandes fournisseurs** : préparation (brouillon → envoyée → reçue = entrée en stock automatique), **suggestion automatique de fin de journée** (besoin = max(seuil × 2, ventes 7 j), cron 22:30 + à tout moment dans 📦 Commandes) — *vérif : 5 tests bonus, suggestion journalière exécutée avec succès*
