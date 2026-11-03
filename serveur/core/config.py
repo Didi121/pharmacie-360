@@ -1,0 +1,42 @@
+"""Configuration centrale de l'application.
+
+Toutes les valeurs proviennent de variables d'environnement (chargées depuis le
+fichier .env s'il existe) et disposent de valeurs par défaut raisonnables.
+"""
+from __future__ import annotations
+
+import os
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+# Charge le fichier .env du projet (les vraies variables d'environnement priment).
+load_dotenv()
+
+# Dossier du serveur : parent du dossier core/ (c'est-à-dire serveur/).
+DOSSIER_SERVEUR = Path(__file__).resolve().parent.parent
+
+# Fichier de la base de données. Toujours côté serveur, jamais versionné (git).
+CHEMIN_BASE = Path(os.getenv("PHARMACIE_BASE", str(DOSSIER_SERVEUR / "data" / "pharmacie.db")))
+
+# --- Monnaie (voir plan-pharmacie.md §5) ---
+# Les montants sont stockés en « unités mineures » entières.
+# FCFA : 1 unité mineure = 1 FCFA (divisions = 1). Euro/dollar : 1 = 1 centime (divisions = 100).
+CODE_MONNAIE = os.getenv("PHARMACIE_MONNAIE", "XOF")
+SYMBOLE_MONNAIE = os.getenv("PHARMACIE_SYMBOLE_MONNAIE", "FCFA")
+DIVISIONS_MONNAIE = int(os.getenv("PHARMACIE_DIVISIONS", "1"))
+
+# --- Sécurité ---
+# ⚠ En production, PHARMACIE_SECRET doit être défini dans .env (long et aléatoire).
+SECRET = os.getenv("PHARMACIE_SECRET", "secret-de-developpement-a-changer")
+DUREE_JETON_S = int(os.getenv("PHARMACIE_DUREE_JETON", "43200"))  # 12 heures
+COUT_BCRYPT = int(os.getenv("PHARMACIE_COUT_BCRYPT", "12"))
+
+
+def profil_monnaie() -> dict:
+    """Le profil monnaie envoyé aux clients (via /api/sante) pour formater les prix."""
+    return {
+        "code": CODE_MONNAIE,
+        "symbole": SYMBOLE_MONNAIE,
+        "divisions": DIVISIONS_MONNAIE,
+    }

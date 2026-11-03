@@ -9,14 +9,6 @@
 
 ## À venir (non publié)
 
-### 0.2.0 — Cœur métier (Phase 1)
-- **Ajouté** : `core/config.py` (configuration par variables d'environnement)
-- **Ajouté** : `core/base_donnees.py` + `core/schema.sql` (SQLite, WAL, transactions)
-- **Ajouté** : `core/securite.py` (bcrypt, jetons JWT, rôles, journal d'audit)
-- **Ajouté** : `core/stock.py` (CRUD, recherche, alertes, réapprovisionnement)
-- **Ajouté** : `core/ventes.py` (ventes transactionnelles, historique, statistiques)
-- **Ajouté** : 32 tests automatiques (SEC, STO, VEN) + `scripts/demo.py`
-
 ### 0.3.0 — API (Phase 2)
 - **Ajouté** : validation Pydantic des entrées (`api/schemas.py`)
 - **Ajouté** : authentification et rôles sur toutes les routes (`api/dependances.py`)
@@ -47,6 +39,16 @@
 ---
 
 ## Historique
+
+## [0.2.0] — 2026-11-03
+### Ajouté
+- `core/config.py` (configuration par variables d'environnement, profil monnaie)
+- `core/base_donnees.py` + `core/schema.sql` (SQLite, WAL, clés étrangères, transactions)
+- `core/securite.py` (bcrypt, jetons JWT, rôles, journal d'audit)
+- `core/stock.py` (CRUD, recherche, alertes, réapprovisionnement)
+- `core/ventes.py` (ventes transactionnelles, historique, statistiques)
+- 32 tests automatiques (SEC, STO, VEN) + `scripts/demo.py`
+- `serveur/main.py` : initialisation automatique de la base au démarrage
 
 ## [0.1.0] — 2026-11-03
 ### Ajouté

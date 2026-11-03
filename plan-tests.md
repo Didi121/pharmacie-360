@@ -44,48 +44,48 @@ Colonne "Vérifié" à cocher quand le test est écrit ET passe.
 
 | ID | Test (fonction pytest) | Ce qui est vérifié | Résultat attendu | Vérifié |
 |---|---|---|---|---|
-| SEC-01 | `test_creation_et_hachage` | le mot de passe n'est jamais en clair dans la base | la colonne `mot_de_passe_hash` ne contient pas le mot de passe | ⬜ |
-| SEC-02 | `test_verification_mot_de_passe` | la comparaison bon/mauvais mot de passe | bon → `True`, mauvais → `False` | ⬜ |
-| SEC-03 | `test_authentification_reussie` | la connexion avec les bons identifiants | renvoie id, nom et rôle | ⬜ |
-| SEC-04 | `test_authentification_inconnu` | connexion avec un utilisateur inexistant | `ErreurAuthentification` | ⬜ |
-| SEC-05 | `test_authentification_mauvais_mot_de_passe` | même message d'erreur que SEC-04 (ne révèle pas si le compte existe) | `ErreurAuthentification`, même texte | ⬜ |
-| SEC-06 | `test_mot_de_passe_trop_court` | refus d'un mot de passe < 8 caractères | `ValueError` avec message clair | ⬜ |
-| SEC-07 | `test_role_invalide` | refus d'un rôle autre que pharmacien/vendeur | `ValueError` | ⬜ |
-| SEC-08 | `test_nom_utilisateur_duplique` | refus d'un nom déjà pris | `ValueError` | ⬜ |
-| SEC-09 | `test_jeton_creation_decodage` | un jeton valide se décode | contient le bon id et le bon rôle | ⬜ |
-| SEC-10 | `test_jeton_modifie` | un jeton altéré est refusé | `ErreurAuthentification` | ⬜ |
+| SEC-01 | `test_creation_et_hachage` | le mot de passe n'est jamais en clair dans la base | la colonne `mot_de_passe_hash` ne contient pas le mot de passe | ✅ |
+| SEC-02 | `test_verification_mot_de_passe` | la comparaison bon/mauvais mot de passe | bon → `True`, mauvais → `False` | ✅ |
+| SEC-03 | `test_authentification_reussie` | la connexion avec les bons identifiants | renvoie id, nom et rôle | ✅ |
+| SEC-04 | `test_authentification_inconnu` | connexion avec un utilisateur inexistant | `ErreurAuthentification` | ✅ |
+| SEC-05 | `test_authentification_mauvais_mot_de_passe` | même message d'erreur que SEC-04 (ne révèle pas si le compte existe) | `ErreurAuthentification`, même texte | ✅ |
+| SEC-06 | `test_mot_de_passe_trop_court` | refus d'un mot de passe < 8 caractères | `ValueError` avec message clair | ✅ |
+| SEC-07 | `test_role_invalide` | refus d'un rôle autre que pharmacien/vendeur | `ValueError` | ✅ |
+| SEC-08 | `test_nom_utilisateur_duplique` | refus d'un nom déjà pris | `ValueError` | ✅ |
+| SEC-09 | `test_jeton_creation_decodage` | un jeton valide se décode | contient le bon id et le bon rôle | ✅ |
+| SEC-10 | `test_jeton_modifie` | un jeton altéré est refusé | `ErreurAuthentification` | ✅ |
 
 ### STO — stock (`tests/test_stock.py`, phase 1)
 
 | ID | Test | Ce qui est vérifié | Résultat attendu | Vérifié |
 |---|---|---|---|---|
-| STO-01 | `test_ajout_et_obtention` | ajouter puis relire un médicament | tous les champs sont corrects (dont prix en unités mineures) | ⬜ |
-| STO-02 | `test_code_duplique` | refus d'un code déjà utilisé | `ErreurStock` | ⬜ |
-| STO-03 | `test_validation_champs_invalides` | prix négatif, stock négatif, code vide, nom vide | `ErreurStock` à chaque fois | ⬜ |
-| STO-04 | `test_modification` | modifier prix et stock puis relire | nouvelles valeurs + `modifie_le` mis à jour | ⬜ |
-| STO-05 | `test_modification_inconnu` | modifier un identifiant inexistant | `MedicamentIntrouvable` | ⬜ |
-| STO-06 | `test_suppression` | supprimer puis relire | `MedicamentIntrouvable` | ⬜ |
-| STO-07 | `test_suppression_avec_ventes` | supprimer un médicament déjà vendu | `ErreurStock` (l'historique est protégé) | ⬜ |
-| STO-08 | `test_recherche` | recherche par nom ou par code | seuls les résultats pertinents reviennent | ⬜ |
-| STO-09 | `test_alertes` | stock ≤ seuil → dans les alertes, sinon absent | liste exacte | ⬜ |
-| STO-10 | `test_reapprovisionnement` | ajouter du stock | stock augmenté + entrée au journal | ⬜ |
-| STO-11 | `test_journal_actions` | ajout/modification/suppression | une entrée d'audit par action | ⬜ |
-| STO-12 | `test_liste_triee_par_nom` | ordre alphabétique insensible à la casse | liste triée par nom | ⬜ |
+| STO-01 | `test_ajout_et_obtention` | ajouter puis relire un médicament | tous les champs sont corrects (dont prix en unités mineures) | ✅ |
+| STO-02 | `test_code_duplique` | refus d'un code déjà utilisé | `ErreurStock` | ✅ |
+| STO-03 | `test_validation_champs_invalides` | prix négatif, stock négatif, code vide, nom vide | `ErreurStock` à chaque fois | ✅ |
+| STO-04 | `test_modification` | modifier prix et stock puis relire | nouvelles valeurs + `modifie_le` mis à jour | ✅ |
+| STO-05 | `test_modification_inconnu` | modifier un identifiant inexistant | `MedicamentIntrouvable` | ✅ |
+| STO-06 | `test_suppression` | supprimer puis relire | `MedicamentIntrouvable` | ✅ |
+| STO-07 | `test_suppression_avec_ventes` | supprimer un médicament déjà vendu | `ErreurStock` (l'historique est protégé) | ✅ |
+| STO-08 | `test_recherche` | recherche par nom ou par code | seuls les résultats pertinents reviennent | ✅ |
+| STO-09 | `test_alertes` | stock ≤ seuil → dans les alertes, sinon absent | liste exacte | ✅ |
+| STO-10 | `test_reapprovisionnement` | ajouter du stock | stock augmenté + entrée au journal | ✅ |
+| STO-11 | `test_journal_actions` | ajout/modification/suppression | une entrée d'audit par action | ✅ |
+| STO-12 | `test_liste_triee_par_nom` | ordre alphabétique insensible à la casse | liste triée par nom | ✅ |
 
 ### VEN — ventes (`tests/test_ventes.py`, phase 1)
 
 | ID | Test | Ce qui est vérifié | Résultat attendu | Vérifié |
 |---|---|---|---|---|
-| VEN-01 | `test_vente_simple` | une vente de plusieurs articles | total exact en unités mineures, stock décrémenté | ⬜ |
-| VEN-02 | `test_panier_vide` | refus d'une vente sans articles | `ErreurVente` | ⬜ |
-| VEN-03 | `test_quantite_invalide` | quantité 0 ou négative | `ErreurVente` | ⬜ |
-| VEN-04 | `test_stock_insuffisant_annule_tout` | stock manquant au milieu du panier | `ErreurVente` ET **rien n'est modifié** (stock intact, aucune vente créée) | ⬜ |
-| VEN-05 | `test_lignes_dupliquees_agregees` | deux lignes pour le même article (5 + 3, stock 6) | `ErreurVente` : le stock ne devient jamais négatif | ⬜ |
-| VEN-06 | `test_medicament_inconnu` | vendre un article inexistant | `ErreurVente` | ⬜ |
-| VEN-07 | `test_historique` | liste des ventes | la plus récente d'abord, avec le nom du vendeur | ⬜ |
-| VEN-08 | `test_obtention_vente_avec_lignes` | détail d'une vente | lignes complètes (nom, quantité, prix unitaire) | ⬜ |
-| VEN-09 | `test_statistiques` | compteurs et total du jour | chiffres exacts | ⬜ |
-| VEN-10 | `test_vente_journalisee` | chaque vente est tracée | entrée "vente" au journal | ⬜ |
+| VEN-01 | `test_vente_simple` | une vente de plusieurs articles | total exact en unités mineures, stock décrémenté | ✅ |
+| VEN-02 | `test_panier_vide` | refus d'une vente sans articles | `ErreurVente` | ✅ |
+| VEN-03 | `test_quantite_invalide` | quantité 0 ou négative | `ErreurVente` | ✅ |
+| VEN-04 | `test_stock_insuffisant_annule_tout` | stock manquant au milieu du panier | `ErreurVente` ET **rien n'est modifié** (stock intact, aucune vente créée) | ✅ |
+| VEN-05 | `test_lignes_dupliquees_agregees` | deux lignes pour le même article (5 + 3, stock 6) | `ErreurVente` : le stock ne devient jamais négatif | ✅ |
+| VEN-06 | `test_medicament_inconnu` | vendre un article inexistant | `ErreurVente` | ✅ |
+| VEN-07 | `test_historique` | liste des ventes | la plus récente d'abord, avec le nom du vendeur | ✅ |
+| VEN-08 | `test_obtention_vente_avec_lignes` | détail d'une vente | lignes complètes (nom, quantité, prix unitaire) | ✅ |
+| VEN-09 | `test_statistiques` | compteurs et total du jour | chiffres exacts | ✅ |
+| VEN-10 | `test_vente_journalisee` | chaque vente est tracée | entrée "vente" au journal | ✅ |
 
 ### API — routes (`tests/test_api.py`, phase 2)
 
@@ -172,14 +172,14 @@ Colonne "Vérifié" à cocher quand le test est écrit ET passe.
 
 | Groupe | Automatiques | Manuels | Total | État |
 |---|---|---|---|---|
-| SEC | 10 | 0 | 10 | 0/10 ⬜ |
-| STO | 12 | 0 | 12 | 0/12 ⬜ |
-| VEN | 10 | 0 | 10 | 0/10 ⬜ |
+| SEC | 10 | 0 | 10 | 10/10 ✅ |
+| STO | 12 | 0 | 12 | 12/12 ✅ |
+| VEN | 10 | 0 | 10 | 10/10 ✅ |
 | API | 17 | 0 | 17 | 0/17 ⬜ |
 | TUI | 0 | 8 | 8 | 0/8 ⬜ |
 | WEB | 0 | 7 | 7 | 0/7 ⬜ |
 | IA | 0 | 6 | 6 | 0/6 ⬜ |
 | SYS | 0 | 6 | 6 | 0/6 ⬜ |
-| **Total** | **49** | **27** | **76** | **0/76** |
+| **Total** | **49** | **27** | **76** | **32/76** |
 
-Mettre à jour cette ligne à chaque session : `X/76 tests vérifiés`.
+Mettre à jour cette ligne à chaque session : `32/76 tests vérifiés`.

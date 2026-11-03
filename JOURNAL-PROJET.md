@@ -7,6 +7,25 @@
 
 ---
 
+## Séance du 2026-11-03 (nuit) — Phase 1 livrée ✅
+
+**Ce qui a été fait** :
+- Cœur métier complet : `config.py`, `base_donnees.py`, `schema.sql` (5 tables),
+  `securite.py` (bcrypt, JWT, rôles, audit), `stock.py`, `ventes.py`.
+- 32 tests écrits et **verts** (SEC-01→10, STO-01→12, VEN-01→10) : `pytest` → 37 passed.
+- `scripts/demo.py` : démonstration de bout en bout sur base temporaire (FCFA affiché : « 4 900 FCFA »).
+- `serveur/main.py` : la base s'initialise automatiquement au démarrage (vérifié : `serveur/data/pharmacie.db` créée, `/api/sante` OK).
+
+**Décisions techniques appliquées** :
+- Montants en **unités mineures entières** (`*_min`), profil monnaie centralisé dans `config.py`.
+- Ventes en **transaction unique** : stock insuffisant = rien n'est modifié (testé VEN-04/VEN-05).
+- Doublons de panier agrégés avant vérification du stock (pas de stock négatif possible).
+
+**Prochaine étape** :
+- Phase 2 — API (T2.1 → T2.7).
+
+---
+
 ## Séance du 2026-11-03 (soir) — Phase 0 livrée ✅
 
 **Ce qui a été fait** :

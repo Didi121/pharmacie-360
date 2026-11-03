@@ -1,48 +1,43 @@
 """Point d'entrée du serveur Pharmacie 360.
 
-Phase 0 — version minimale :
-  - route de santé GET /api/sante (état du serveur + profil monnaie)
-  - page d'accueil web provisoire servie à la racine (/)
-
 Lancement (depuis la racine du projet, avec le venv activé) :
     uvicorn serveur.main:app --reload --host 0.0.0.0 --port 8000
 
-La suite (phases 1 et 2) ajoutera : la logique métier (core/), les routes
-de l'API (api/), et l'initialisation de la base au démarrage.
+- GET /api/sante : état du serveur + profil monnaie (utilisé par tous les clients).
+- / (racine) : le client web (téléphone/tablette) — page provisoire en phase 0.
+- La base SQLite est initialisée automatiquement au démarrage.
 """
-import os
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
-# TODO Phase 1 : ces trois valeurs seront centralisées dans serveur/core/config.py
-# (lecture du fichier .env via python-dotenv). Valeurs par défaut : FCFA (XOF).
-CODE_MONNAIE = os.getenv("PHARMACIE_MONNAIE", "XOF")
-SYMBOLE_MONNAIE = os.getenv("PHARMACIE_SYMBOLE_MONNAIE", "FCFA")
-DIVISIONS_MONNAIE = int(os.getenv("PHARMACIE_DIVISIONS", "1"))
+from .core import base_donnees, config
+
+
+@asynccontextmanager
+async def duree_de_vie(_app: FastAPI):
+    """Prépare la base de données au démarrage du serveur."""
+    base_donnees.initialiser_base()
+    yield
+
 
 app = FastAPI(
     title="Pharmacie 360",
     description="Gestion de pharmacie : terminal, web et (bientôt) assistant IA.",
-    version="0.1.0",
+    version="0.2.0",
+    lifespan=duree_de_vie,
 )
 
 
 @app.get("/api/sante")
 def sante() -> dict:
     """État du serveur + profil monnaie que tous les clients utilisent pour afficher les prix."""
-    return {
-        "etat": "ok",
-        "monnaie": {
-            "code": CODE_MONNAIE,
-            "symbole": SYMBOLE_MONNAIE,
-            "divisions": DIVISIONS_MONNAIE,
-        },
-    }
+    return {"etat": "ok", "monnaie": config.profil_monnaie()}
 
 
-# Le client web (téléphone/tablette) sera servi ici — page provisoire en phase 0.
+# Le client web (téléphone/tablette) est servi à la racine.
 # ⚠ Ce montage doit rester APRÈS les routes de l'API, sinon il les masquerait.
 DOSSIER_WEB = Path(__file__).resolve().parent / "web"
 app.mount("/", StaticFiles(directory=str(DOSSIER_WEB), html=True), name="web")

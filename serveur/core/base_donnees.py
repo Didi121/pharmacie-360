@@ -1,0 +1,59 @@
+"""Gestion de la connexion à la base SQLite.
+
+Une seule base, côté serveur. Le mode WAL permet de lire pendant qu'on écrit,
+et les clés étrangères sont activées pour garantir l'intégrité des relations.
+"""
+from __future__ import annotations
+
+import sqlite3
+from contextlib import contextmanager
+from pathlib import Path
+
+from .config import CHEMIN_BASE
+
+
+def _chemin_schema() -> Path:
+    return Path(__file__).resolve().parent / "schema.sql"
+
+
+def connexion(chemin: Path | None = None) -> sqlite3.Connection:
+    """Ouvre une connexion SQLite correctement configurée.
+
+    - WAL : lectures et écritures simultanées sans blocage.
+    - foreign_keys : les relations entre tables sont vérifiées.
+    - row_factory : chaque ligne se lit par nom de colonne (ligne["nom"]).
+    """
+    chemin = chemin or CHEMIN_BASE
+    chemin.parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(str(chemin))
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA journal_mode=WAL")
+    conn.execute("PRAGMA foreign_keys=ON")
+    return conn
+
+
+def initialiser_base(chemin: Path | None = None) -> None:
+    """Crée les tables si elles n'existent pas encore (sans rien écraser)."""
+    conn = connexion(chemin)
+    try:
+        conn.executescript(_chemin_schema().read_text(encoding="utf-8"))
+        conn.commit()
+    finally:
+        conn.close()
+
+
+@contextmanager
+def transaction(conn: sqlite3.Connection):
+    """Valide toutes les écritures du bloc si tout se passe bien, sinon annule tout.
+
+    sqlite3 ouvre une transaction implicite à la première écriture ; ce
+    gestionnaire garantit qu'un ensemble d'écritures (ex. une vente complète)
+    réussit entièrement ou pas du tout.
+    """
+    try:
+        yield conn
+    except Exception:
+        conn.rollback()
+        raise
+    else:
+        conn.commit()

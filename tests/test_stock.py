@@ -1,0 +1,138 @@
+"""Tests du stock (STO-01 à STO-12) — voir plan-tests.md."""
+import pytest
+
+from serveur.core import stock, ventes
+
+
+# STO-01 : ajouter puis relire un médicament, tous les champs sont corrects.
+def test_ajout_et_obtention(conn, pharmacien):
+    identifiant = stock.ajouter_medicament(
+        conn,
+        code="CIP-001",
+        nom="Aspirine",
+        dosage="500 mg",
+        forme="comprimé",
+        prix_achat_min=120,
+        prix_vente_min=250,
+        stock=30,
+        seuil_alerte=5,
+        utilisateur_id=pharmacien,
+    )
+    medicament = stock.obtenir_medicament(conn, identifiant)
+    assert medicament["code"] == "CIP-001"
+    assert medicament["nom"] == "Aspirine"
+    assert medicament["dosage"] == "500 mg"
+    assert medicament["forme"] == "comprimé"
+    assert medicament["prix_achat_min"] == 120
+    assert medicament["prix_vente_min"] == 250
+    assert medicament["stock"] == 30
+    assert medicament["seuil_alerte"] == 5
+
+
+# STO-02 : refus d'un code déjà utilisé.
+def test_code_duplique(conn, paracetamol):
+    with pytest.raises(stock.ErreurStock, match="déjà utilisé"):
+        stock.ajouter_medicament(conn, code="CIP-TEST-001", nom="Autre")
+
+
+# STO-03 : refus des valeurs invalides (négatifs, booléens, champs vides).
+@pytest.mark.parametrize("champ,valeur", [
+    ("prix_achat_min", -1),
+    ("prix_vente_min", -5),
+    ("stock", -3),
+    ("seuil_alerte", -1),
+    ("prix_vente_min", True),  # un booléen n'est pas un prix
+])
+def test_validation_champs_invalides(conn, champ, valeur):
+    with pytest.raises(stock.ErreurStock):
+        stock.ajouter_medicament(conn, code="CIP-X", nom="Test", **{champ: valeur})
+
+
+def test_validation_code_et_nom_vides(conn):
+    with pytest.raises(stock.ErreurStock, match="code"):
+        stock.ajouter_medicament(conn, code="   ", nom="Test")
+    with pytest.raises(stock.ErreurStock, match="nom"):
+        stock.ajouter_medicament(conn, code="CIP-X", nom="")
+
+
+# STO-04 : modifier des champs puis relire.
+def test_modification(conn, pharmacien, paracetamol):
+    medicament = stock.modifier_medicament(
+        conn, paracetamol, prix_vente_min=350, stock=42, utilisateur_id=pharmacien
+    )
+    assert medicament["prix_vente_min"] == 350
+    assert medicament["stock"] == 42
+    assert medicament["nom"] == "Paracétamol"      # inchangé
+    assert medicament["prix_achat_min"] == 150     # inchangé
+    assert medicament["modifie_le"]                # la date de modification est renseignée
+
+
+# STO-05 : modifier un identifiant inexistant.
+def test_modification_inconnu(conn):
+    with pytest.raises(stock.MedicamentIntrouvable):
+        stock.modifier_medicament(conn, 9999, nom="X")
+
+
+# STO-06 : supprimer puis relire.
+def test_suppression(conn, pharmacien, paracetamol):
+    stock.supprimer_medicament(conn, paracetamol, utilisateur_id=pharmacien)
+    with pytest.raises(stock.MedicamentIntrouvable):
+        stock.obtenir_medicament(conn, paracetamol)
+
+
+# STO-07 : supprimer un médicament déjà vendu est refusé (l'historique est protégé).
+def test_suppression_avec_ventes(conn, pharmacien, paracetamol):
+    ventes.enregistrer_vente(
+        conn, [{"medicament_id": paracetamol, "quantite": 2}], pharmacien
+    )
+    with pytest.raises(stock.ErreurStock, match="ventes enregistrées"):
+        stock.supprimer_medicament(conn, paracetamol)
+
+
+# STO-08 : la recherche par nom ou par code filtre correctement.
+def test_recherche(conn, pharmacien):
+    stock.ajouter_medicament(conn, code="CIP-001", nom="Paracétamol", utilisateur_id=pharmacien)
+    stock.ajouter_medicament(conn, code="CIP-002", nom="Ibuprofène", utilisateur_id=pharmacien)
+    stock.ajouter_medicament(conn, code="CIP-003", nom="Amoxicilline", utilisateur_id=pharmacien)
+    assert [m["nom"] for m in stock.lister_medicaments(conn, recherche="céta")] == ["Paracétamol"]
+    assert [m["nom"] for m in stock.lister_medicaments(conn, recherche="cip-002")] == ["Ibuprofène"]
+    assert len(stock.lister_medicaments(conn)) == 3
+
+
+# STO-09 : seuls les médicaments au seuil d'alerte (ou en dessous) sont listés.
+def test_alertes(conn, pharmacien):
+    stock.ajouter_medicament(conn, code="A", nom="Bas", stock=2, seuil_alerte=5, utilisateur_id=pharmacien)
+    stock.ajouter_medicament(conn, code="B", nom="Haut", stock=50, seuil_alerte=5, utilisateur_id=pharmacien)
+    stock.ajouter_medicament(conn, code="C", nom="Limite", stock=5, seuil_alerte=5, utilisateur_id=pharmacien)
+    assert [m["nom"] for m in stock.lister_alertes(conn)] == ["Bas", "Limite"]
+
+
+# STO-10 : le réapprovisionnement augmente le stock et est journalisé.
+def test_reapprovisionnement(conn, pharmacien, paracetamol):
+    medicament = stock.reapprovisionner(conn, paracetamol, 20, utilisateur_id=pharmacien)
+    assert medicament["stock"] == 70
+    entree = conn.execute(
+        "SELECT * FROM journal WHERE action = 'reapprovisionnement'"
+    ).fetchone()
+    assert entree is not None
+    assert "+20" in entree["details"]
+
+
+# STO-11 : chaque action (ajout, modification, suppression) laisse une trace d'audit.
+def test_journal_actions(conn, pharmacien):
+    identifiant = stock.ajouter_medicament(
+        conn, code="J1", nom="Journalisé", utilisateur_id=pharmacien
+    )
+    stock.modifier_medicament(conn, identifiant, stock=10, utilisateur_id=pharmacien)
+    stock.supprimer_medicament(conn, identifiant, utilisateur_id=pharmacien)
+    actions = [ligne["action"] for ligne in conn.execute("SELECT action FROM journal ORDER BY id")]
+    assert actions == ["ajout_medicament", "modification_medicament", "suppression_medicament"]
+
+
+# STO-12 : la liste est triée par nom, insensible à la casse.
+def test_liste_triee_par_nom(conn, pharmacien):
+    stock.ajouter_medicament(conn, code="1", nom="zèbre", utilisateur_id=pharmacien)
+    stock.ajouter_medicament(conn, code="2", nom="Ananas", utilisateur_id=pharmacien)
+    stock.ajouter_medicament(conn, code="3", nom="mangue", utilisateur_id=pharmacien)
+    noms = [m["nom"] for m in stock.lister_medicaments(conn)]
+    assert noms == ["Ananas", "mangue", "zèbre"]

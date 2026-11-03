@@ -12,7 +12,7 @@
 | Phase | Nom | État |
 |---|---|---|
 | 0 | Socle du projet | ✅ validée |
-| 1 | Cœur métier (`serveur/core/`) | ⬜ non commencée |
+| 1 | Cœur métier (`serveur/core/`) | ✅ validée |
 | 2 | API (`serveur/api/`) | ⬜ non commencée |
 | 3 | Client terminal (Textual) | ⬜ non commencée |
 | 4 | Client web (mobile) | ⬜ non commencée |
@@ -34,13 +34,13 @@
 
 ## Phase 1 — Cœur métier (`serveur/core/`)
 
-- [ ] **T1.1** `config.py` + `base_donnees.py` + `schema.sql` (les 5 tables, WAL, clés étrangères, transactions) — *vérif : la base s'initialise sans erreur (exercé par tous les tests suivants)*
-- [ ] **T1.2** `securite.py` : hachage bcrypt, création de compte, authentification, jetons JWT, rôles, journal — *vérif : tests SEC-01 à SEC-10 verts*
-- [ ] **T1.3** `stock.py` : ajouter, modifier, supprimer, rechercher, alertes, réapprovisionnement — *vérif : tests STO-01 à STO-12 verts*
-- [ ] **T1.4** `ventes.py` : vente transactionnelle, historique, statistiques — *vérif : tests VEN-01 à VEN-10 verts*
-- [ ] **T1.5** `tests/conftest.py` (base temporaire isolée) + config pytest dans `pyproject.toml` — *vérif : `pytest` s'exécute depuis la racine sans erreur d'import*
-- [ ] **T1.6** `scripts/demo.py` : démonstration de bout en bout sur base temporaire — *vérif : la démo s'exécute et raconte le scénario complet*
-- [ ] **T1.7** Validation de phase 1 — *vérif : `pytest` 100 % vert (32 tests) + démo exécutée + commit*
+- [x] **T1.1** `config.py` + `base_donnees.py` + `schema.sql` (les 5 tables, WAL, clés étrangères, transactions) — *vérif : la base s'initialise sans erreur (exercé par tous les tests suivants)*
+- [x] **T1.2** `securite.py` : hachage bcrypt, création de compte, authentification, jetons JWT, rôles, journal — *vérif : tests SEC-01 à SEC-10 verts*
+- [x] **T1.3** `stock.py` : ajouter, modifier, supprimer, rechercher, alertes, réapprovisionnement — *vérif : tests STO-01 à STO-12 verts*
+- [x] **T1.4** `ventes.py` : vente transactionnelle, historique, statistiques — *vérif : tests VEN-01 à VEN-10 verts*
+- [x] **T1.5** `tests/conftest.py` (base temporaire isolée) + config pytest dans `pyproject.toml` — *vérif : `pytest` s'exécute depuis la racine sans erreur d'import*
+- [x] **T1.6** `scripts/demo.py` : démonstration de bout en bout sur base temporaire — *vérif : la démo s'exécute et raconte le scénario complet*
+- [x] **T1.7** Validation de phase 1 — *vérif : `pytest` 100 % vert (32 tests) + démo exécutée + commit*
 
 ## Phase 2 — API (`serveur/api/`)
 
@@ -102,5 +102,5 @@
 ### Bilan des tâches
 
 - Total : **45 tâches** (T0.1 → T6.6)
-- Terminées : **6/45**
+- Terminées : **13/45**
 - Tests vérifiés : **0/76** (voir `plan-tests.md`)
