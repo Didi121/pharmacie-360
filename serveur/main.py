@@ -39,6 +39,12 @@ def sante() -> dict:
     return {"etat": "ok", "monnaie": config.profil_monnaie()}
 
 
+@app.get("/health")
+def health() -> dict:
+    """Alias de /api/sante pour les outils de surveillance qui sondent /health."""
+    return {"etat": "ok", "monnaie": config.profil_monnaie()}
+
+
 # Les routes de l'API (auth, stock, ventes, assistant) sous le préfixe /api.
 app.include_router(auth.routeur)
 app.include_router(stock.routeur)

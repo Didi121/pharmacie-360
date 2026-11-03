@@ -75,6 +75,10 @@ def test_sante(client):
     corps = reponse.json()
     assert corps["etat"] == "ok"
     assert corps["monnaie"] == {"code": "XOF", "symbole": "FCFA", "divisions": 1}
+    # /health : alias pour les outils de surveillance (même contenu).
+    alias = client.get("/health")
+    assert alias.status_code == 200
+    assert alias.json()["etat"] == "ok"
 
 
 # API-02 : sans jeton, l'accès est refusé.

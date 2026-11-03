@@ -16,6 +16,7 @@
 - **Déjà livré et testé** : `scripts/sauvegarde.sh` (sauvegarde + rotation), procédure de
   restauration (exercice réussi : stock restauré), `scripts/reinitialiser_mot_de_passe.py`,
   `scripts/pharmacie.service`, `.env` avec secret fort.
+- **Ajouté** : route `GET /health` (alias de `/api/sante` pour les outils de surveillance).
 
 ---
 

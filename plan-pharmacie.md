@@ -268,6 +268,7 @@ Tous les échanges passent par **JSON** sur HTTP(S). Authentification par en-tê
 
 | Méthode | Route | Rôle | Description |
 |---|---|---|---|
+| GET | `/health` | public | État du serveur (alias de `/api/sante` pour les outils de surveillance) |
 | POST | `/api/auth/connexion` | public | Connexion → renvoie un jeton |
 | POST | `/api/auth/comptes` | pharmacien | Créer un compte utilisateur |
 | GET | `/api/medicaments` | connecté | Liste + recherche (`?recherche=`) |
