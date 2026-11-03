@@ -102,8 +102,8 @@
 ### Bilan des tâches
 
 - Total : **45 tâches** (T0.1 → T6.6)
-- Terminées : **38/45**
-- Tests vérifiés : **72/76** (voir `plan-tests.md`)
+- Terminées : **39/45**
+- Tests vérifiés : **73/76** (voir `plan-tests.md`)
 
 ---
 
