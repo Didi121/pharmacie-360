@@ -179,7 +179,7 @@ Colonne "Vérifié" à cocher quand le test est écrit ET passe.
 | TUI | 0 | 8 | 8 | 8/8 ✅ |
 | WEB | 0 | 7 | 7 | 7/7 ✅ |
 | IA | 0 | 6 | 6 | 5/6 🔄 |
-| SYS | 0 | 6 | 6 | 3/6 🔄 |
-| **Total** | **49** | **27** | **76** | **72/76** |
+| SYS | 0 | 6 | 6 | 4/6 🔄 |
+| **Total** | **49** | **27** | **76** | **73/76** |
 
-Mettre à jour cette ligne à chaque session : `72/76 tests vérifiés`.
+Mettre à jour cette ligne à chaque session : `73/76 tests vérifiés`.

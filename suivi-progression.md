@@ -82,9 +82,9 @@
 
 ## Phase 6 — Mise en service
 
-- [ ] **T6.1** Tailscale sur le PC et le téléphone — *vérif : SYS-01 (accès 4G, HTTPS vert)* — ⚠ à faire sur les appareils réels (voir GUIDE-MAINTENANCE §2 et SECURITE)
-- [ ] **T6.2** `scripts/sauvegarde.sh` + tâche cron quotidienne — *vérif : SYS-03* — ⚠ script livré ET testé (sauvegarde + rotation) ; reste à installer la ligne cron (GUIDE-MAINTENANCE §3)
-- [ ] **T6.3** `pharmacie.service` (systemd) : démarrage automatique — *vérif : SYS-02 (test après reboot)* — ⚠ unit validée par `systemd-analyze verify` ✓ ; reste `sudo systemctl enable --now pharmacie` (GUIDE-MAINTENANCE §2)
+- [ ] **T6.1** Tailscale sur le PC et le téléphone — *vérif : SYS-01 (accès 4G, HTTPS vert)* — ⚠ commandes prêtes ci-dessous ; nécessite ton compte Tailscale + mot de passe sudo
+- [x] **T6.2** `scripts/sauvegarde.sh` + tâche cron quotidienne — *vérif : SYS-03 — cron installé (02:00 quotidien) + sauvegarde exécutée avec succès ✓*
+- [ ] **T6.3** `pharmacie.service` (systemd) : démarrage automatique — *vérif : SYS-02 (test après reboot)* — ⚠ unit validée par `systemd-analyze verify` ✓ ; commandes sudo prêtes ci-dessous
 - [x] **T6.4** Restauration d'une sauvegarde testée — *vérif : SYS-04*
 - [ ] **T6.5** Comptes réels créés + secret `.env` fort + `scripts/reinitialiser_mot_de_passe.py` — *vérif : SYS-05, SYS-06, et le script réinitialise un mot de passe* — ⚠ .env avec secret fort créé ✓ et script testé ✓ ; restent les comptes réels (noms à décider)
 - [ ] **T6.6** Validation de phase 6 — *vérif : SYS-01 à SYS-06 cochés + commit final* — ⚠ en attente des actions ci-dessus
