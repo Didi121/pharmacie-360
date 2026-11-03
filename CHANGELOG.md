@@ -44,6 +44,10 @@
 - **Modules par compte** : l'administrateur coche les modules accordés à chaque utilisateur
   (grille dans 👥 Comptes ; vide = préréglage du rôle ; « caisse » contrôle l'encaissement —
   menu web ET terminal, droits relus à chaque requête)
+- **Permissions par opération** : 15 opérations sensibles cochables par compte
+  (ajouter/modifier/supprimer produit, entrée en stock, inventaire, annulation de vente,
+  comptes, fournisseurs, commandes) — chaque écriture est refusée (403) sans la permission,
+  indépendamment des menus ; les lectures (historique, journal, statistiques) suivent les modules
 - **Commandes fournisseurs** : brouillon → envoyée → reçue (entrée en stock automatique),
   **suggestion automatique de fin de journée** (besoin = max(seuil × 2, ventes sur 7 jours),
   cron quotidien 22:30 + consultable à tout moment dans 📦 Commandes)

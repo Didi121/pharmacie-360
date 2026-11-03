@@ -68,8 +68,10 @@ Pour un modèle **local** (gratuit, données privées) :
 | **caissier** | encaissement uniquement (depuis n'importe quel poste) | minimal (stock + caisse) |
 
 Le **pharmacien est l'administrateur**. Dans **👥 Comptes**, il peut **cocher les modules
-accordés à chaque utilisateur** (12 modules) : chaque compte a ainsi son propre niveau d'accès.
-Liste vide = préréglage du rôle.
+accordés à chaque utilisateur** (12 modules = menus) et **les opérations autorisées**
+(15 permissions = écritures : ajouter/modifier/supprimer, entrée en stock, inventaire,
+annulation, comptes, fournisseurs, commandes…). Chaque compte a ainsi son propre niveau
+d'accès : menus ET opérations. Liste vide = préréglage du rôle.
 
 ## Modules
 
