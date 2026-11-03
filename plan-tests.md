@@ -151,7 +151,7 @@ Colonne "Vérifié" à cocher quand le test est écrit ET passe.
 |---|---|---|---|
 | SYS-01 | Accès depuis la 4G | ouvrir l'URL Tailscale sur le téléphone, cadenas HTTPS vert | ⬜ |
 | SYS-02 | Redémarrage automatique | éteindre/rallumer le PC : tout se relance seul | ⬜ |
-| SYS-03 | Sauvegarde quotidienne | une sauvegarde datée existe chaque jour dans `data/sauvegardes/` | ⬜ |
+| SYS-03 | Sauvegarde quotidienne | une sauvegarde datée existe chaque jour dans `data/sauvegardes/` (cron 02:00 installé, sauvegarde exécutée avec succès) | ✅ |
 | SYS-04 | Restauration testée | restaurer une sauvegarde sur une copie, vérifier les données | ✅ |
 | SYS-05 | Secret fort | `.env` contient un vrai secret (pas celui par défaut) | ✅ |
 | SYS-06 | Journal d'audit actif | connexions et ventes apparaissent dans le journal | ✅ |
