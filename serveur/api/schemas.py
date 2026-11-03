@@ -34,6 +34,10 @@ class DemandePermissions(BaseModel):
     permissions: list[str]
 
 
+class DemandeActivation(BaseModel):
+    actif: bool
+
+
 class DemandeMotDePasse(BaseModel):
     """Changement de mot de passe par l'utilisateur lui-même."""
     mot_de_passe_actuel: str = Field(min_length=1, max_length=128)
@@ -57,6 +61,7 @@ class DemandeMedicament(BaseModel):
     fournisseur_id: int | None = Field(default=None, gt=0)
     numero_lot: str = Field(default="", max_length=100)
     date_peremption: str = Field(default="", max_length=10)
+    controle: bool = False
 
 
 class DemandeModificationMedicament(BaseModel):
@@ -71,6 +76,7 @@ class DemandeModificationMedicament(BaseModel):
     fournisseur_id: int | None = Field(default=None, gt=0)
     numero_lot: str | None = Field(default=None, max_length=100)
     date_peremption: str | None = Field(default=None, max_length=10)
+    controle: bool | None = None
 
 
 class DemandeReapprovisionnement(BaseModel):

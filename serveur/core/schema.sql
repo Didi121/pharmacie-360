@@ -13,6 +13,7 @@ CREATE TABLE IF NOT EXISTS utilisateurs (
     peut_encaisser    INTEGER NOT NULL DEFAULT 1 CHECK (peut_encaisser IN (0, 1)),
     modules           TEXT NOT NULL DEFAULT '',      -- liste explicite de modules (vide = préréglage du rôle)
     permissions       TEXT NOT NULL DEFAULT '',      -- liste explicite d'opérations autorisées (vide = préréglage du rôle)
+    actif             INTEGER NOT NULL DEFAULT 1 CHECK (actif IN (0, 1)),  -- compte désactivé = connexion refusée (401 uniforme)
     cree_le           TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
@@ -44,6 +45,7 @@ CREATE TABLE IF NOT EXISTS medicaments (
     fournisseur_id   INTEGER REFERENCES fournisseurs(id),
     numero_lot       TEXT NOT NULL DEFAULT '',       -- n° de lot (traçabilité)
     date_peremption  TEXT NOT NULL DEFAULT '',       -- AAAA-MM-JJ (vide = inconnue)
+    controle         INTEGER NOT NULL DEFAULT 0 CHECK (controle IN (0, 1)),  -- stupéfiant/psychotrope : vente réservée aux comptes habilités
     cree_le          TEXT NOT NULL DEFAULT (datetime('now')),
     modifie_le       TEXT NOT NULL DEFAULT (datetime('now'))
 );
@@ -108,3 +110,25 @@ CREATE TABLE IF NOT EXISTS journal (                 -- piste d'audit
     details        TEXT NOT NULL DEFAULT '',
     cree_le        TEXT NOT NULL DEFAULT (datetime('now'))
 );
+
+-- Append-only : l'audit ne peut être ni modifié ni effacé (même en SQL direct).
+-- Seule exception : le SET NULL automatique de utilisateur_id (suppression d'un
+-- compte, intégrité référentielle) — tout le reste est infalsifiable.
+DROP TRIGGER IF EXISTS journal_append_only_update;
+CREATE TRIGGER journal_append_only_update
+BEFORE UPDATE ON journal
+WHEN OLD.id != NEW.id
+  OR OLD.action != NEW.action
+  OR OLD.details != NEW.details
+  OR OLD.cree_le != NEW.cree_le
+  OR (NEW.utilisateur_id IS NOT NULL AND OLD.utilisateur_id != NEW.utilisateur_id)
+BEGIN
+    SELECT RAISE(ABORT, 'journal : append-only (UPDATE interdit)');
+END;
+
+DROP TRIGGER IF EXISTS journal_append_only_delete;
+CREATE TRIGGER journal_append_only_delete
+BEFORE DELETE ON journal
+BEGIN
+    SELECT RAISE(ABORT, 'journal : append-only (DELETE interdit)');
+END;

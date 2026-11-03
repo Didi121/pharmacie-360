@@ -441,6 +441,94 @@ def test_export_suggestions_csv(client):
     assert "code;nom;fournisseur" in r.text
 
 
+# --- Produits contrôlés, comptes désactivés, audit append-only (inspiré d'officine-erp) --
+
+def test_produit_controle_reserve_aux_habilités(client):
+    """Un produit contrôlé exige la permission (ou le rôle pharmacien)."""
+    _creer("ph")
+    _creer("ven", "vendeur")
+    jeton_ph = _jeton(client, "ph")
+    jeton_ven = _jeton(client, "ven")
+    identifiant = _ajouter_med(client, jeton_ph, controle=True)
+    # vendeur sans habilitation → 403
+    r = client.post("/api/ventes", headers=_entetes(jeton_ven),
+                    json={"lignes": [{"medicament_id": identifiant, "quantite": 1}]})
+    assert r.status_code == 403
+    # le pharmacien peut
+    assert client.post("/api/ventes", headers=_entetes(jeton_ph),
+                       json={"lignes": [{"medicament_id": identifiant, "quantite": 1}]}).status_code == 201
+    # un vendeur explicitement habilité peut aussi
+    comptes = client.get("/api/auth/comptes", headers=_entetes(jeton_ph)).json()
+    vendeur_id = next(c["id"] for c in comptes if c["nom_utilisateur"] == "ven")
+    client.post(f"/api/auth/comptes/{vendeur_id}/permissions",
+                headers=_entetes(jeton_ph), json={"permissions": ["gerer_produits_controles"]})
+    assert client.post("/api/ventes", headers=_entetes(jeton_ven),
+                       json={"lignes": [{"medicament_id": identifiant, "quantite": 1}]}).status_code == 201
+
+
+def test_caissier_ne_peut_pas_recevoir_la_permission_controlee(client):
+    """Règle réglementaire : le caissier ne reçoit jamais la permission contrôlée."""
+    _creer("ph")
+    _creer("caisse", "caissier")
+    jeton_ph = _jeton(client, "ph")
+    comptes = client.get("/api/auth/comptes", headers=_entetes(jeton_ph)).json()
+    caissier_id = next(c["id"] for c in comptes if c["nom_utilisateur"] == "caisse")
+    r = client.post(f"/api/auth/comptes/{caissier_id}/permissions",
+                    headers=_entetes(jeton_ph), json={"permissions": ["gerer_produits_controles"]})
+    assert r.status_code == 400
+
+
+def test_compte_desactive_401_uniforme_et_revocation(client):
+    """Désactiver un compte : connexion refusée avec le même 401 que pour un inconnu,
+    et les sessions existantes sont révoquées immédiatement."""
+    _creer("ph")
+    _creer("ven", "vendeur")
+    jeton_ph = _jeton(client, "ph")
+    comptes = client.get("/api/auth/comptes", headers=_entetes(jeton_ph)).json()
+    vendeur_id = next(c["id"] for c in comptes if c["nom_utilisateur"] == "ven")
+    jeton_ven = _jeton(client, "ven")
+    assert client.get("/api/medicaments", headers=_entetes(jeton_ven)).status_code == 200
+    r = client.post(f"/api/auth/comptes/{vendeur_id}/activation",
+                    headers=_entetes(jeton_ph), json={"actif": False})
+    assert r.status_code == 200
+    # session révoquée
+    assert client.get("/api/medicaments", headers=_entetes(jeton_ven)).status_code == 401
+    # même message que pour un compte inconnu (pas de fuite d'information)
+    r1 = client.post("/api/auth/connexion",
+                     json={"nom_utilisateur": "ven", "mot_de_passe": "motdepasse123"})
+    r2 = client.post("/api/auth/connexion",
+                     json={"nom_utilisateur": "inconnu", "mot_de_passe": "x"})
+    assert r1.status_code == 401 and r2.status_code == 401
+    assert r1.json()["detail"] == r2.json()["detail"]
+    # réactivation → la connexion repasse
+    client.post(f"/api/auth/comptes/{vendeur_id}/activation",
+                headers=_entetes(jeton_ph), json={"actif": True})
+    assert client.post("/api/auth/connexion",
+                       json={"nom_utilisateur": "ven", "mot_de_passe": "motdepasse123"}).status_code == 200
+
+
+def test_activation_reservee_gerer_acces(client):
+    _creer("ph")
+    _creer("ven", "vendeur")
+    jeton_ven = _jeton(client, "ven")
+    assert client.post("/api/auth/comptes/1/activation",
+                       headers=_entetes(jeton_ven), json={"actif": False}).status_code == 403
+
+
+def test_audit_append_only(client):
+    """Le journal d'audit ne peut être ni modifié ni effacé, même en SQL direct."""
+    _creer("ph")
+    _jeton(client, "ph")  # la connexion crée une entrée d'audit
+    conn = base_donnees.connexion()
+    try:
+        with pytest.raises(Exception):
+            conn.execute("UPDATE journal SET action = 'truque' WHERE id = 1")
+        with pytest.raises(Exception):
+            conn.execute("DELETE FROM journal WHERE id = 1")
+    finally:
+        conn.close()
+
+
 # --- Permissions par opération (2026-11-04) ------------------------------------
 
 def test_permissions_par_operation(client):

@@ -7,6 +7,7 @@ Lancement (depuis la racine du projet, avec le venv activé) :
 - / (racine) : le client web (téléphone/tablette) — page provisoire en phase 0.
 - La base SQLite est initialisée automatiquement au démarrage.
 """
+import os
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -20,7 +21,18 @@ from .core import base_donnees, config
 
 @asynccontextmanager
 async def duree_de_vie(_app: FastAPI):
-    """Prépare la base de données au démarrage du serveur."""
+    """Prépare la base de données au démarrage du serveur.
+
+    Refuse de démarrer sans un secret conforme (inspiré d'officine-erp) :
+    en production, PHARMACIE_SECRET doit être défini dans .env et faire au
+    moins 32 caractères ; en développement, le secret par défaut est toléré.
+    """
+    if config.MODE == "prod" and not os.environ.get("PHARMACIE_SECRET"):
+        raise RuntimeError(
+            "PHARMACIE_MODE=prod exige PHARMACIE_SECRET dans .env (32 caractères minimum)."
+        )
+    if len(config.SECRET) < 32:
+        raise RuntimeError("PHARMACIE_SECRET trop court (32 caractères minimum).")
     base_donnees.initialiser_base()
     yield
 

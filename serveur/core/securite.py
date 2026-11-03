@@ -54,12 +54,16 @@ PERMISSIONS_DISPONIBLES: tuple[str, ...] = (
     "creer_compte", "reinitialiser_mot_de_passe", "gerer_acces",
     "ajouter_fournisseur", "modifier_fournisseur", "supprimer_fournisseur",
     "creer_commande", "envoyer_commande", "recevoir_commande",
+    "gerer_produits_controles",   # vente de stupéfiants/psychotropes
 )
 PERMISSIONS_PAR_ROLE: dict[str, tuple[str, ...]] = {
     "pharmacien": PERMISSIONS_DISPONIBLES,
     "vendeur": (),
     "caissier": (),
 }
+# Règle réglementaire (inspirée d'officine-erp) : un caissier ne reçoit JAMAIS
+# une permission liée aux produits contrôlés.
+PERMISSIONS_INTERDITES_CAISSIER: tuple[str, ...] = ("gerer_produits_controles",)
 
 
 def _valider_permissions(permissions: list[str]) -> list[str]:
@@ -171,7 +175,11 @@ def authentifier(
     ligne = conn.execute(
         "SELECT * FROM utilisateurs WHERE nom_utilisateur = ?", (nom,)
     ).fetchone()
-    if ligne is None or not verifier_mot_de_passe(mot_de_passe, ligne["mot_de_passe_hash"]):
+    # Même message pour compte inconnu, mot de passe faux OU compte désactivé :
+    # on ne révèle jamais l'existence ni l'état d'un compte.
+    if ligne is None or not ligne["actif"] or not verifier_mot_de_passe(
+        mot_de_passe, ligne["mot_de_passe_hash"]
+    ):
         raise ErreurAuthentification("Nom d'utilisateur ou mot de passe incorrect.")
     return {
         "id": ligne["id"],
@@ -246,11 +254,13 @@ def compte_existe(conn: sqlite3.Connection, utilisateur_id: int) -> bool:
 
 
 def droits_utilisateur(conn: sqlite3.Connection, utilisateur_id: int) -> dict | None:
-    """Les droits courants du compte (rôle + modules + permissions), ou None si supprimé."""
+    """Les droits courants du compte (rôle + modules + permissions), ou None si
+    supprimé OU désactivé (la session est alors révoquée)."""
     ligne = conn.execute(
-        "SELECT role, modules, permissions FROM utilisateurs WHERE id = ?", (utilisateur_id,)
+        "SELECT role, modules, permissions, actif FROM utilisateurs WHERE id = ?",
+        (utilisateur_id,),
     ).fetchone()
-    if ligne is None:
+    if ligne is None or not ligne["actif"]:
         return None
     return {
         "role": ligne["role"],
@@ -347,6 +357,13 @@ def definir_permissions(
     if ligne is None:
         raise ValueError(f"Aucun compte avec l'identifiant {utilisateur_id}.")
     permissions = _valider_permissions(permissions)
+    if ligne["role"] == "caissier":
+        interdites = [p for p in permissions if p in PERMISSIONS_INTERDITES_CAISSIER]
+        if interdites:
+            raise ValueError(
+                "Règle réglementaire : un caissier ne peut pas recevoir les "
+                f"permissions {', '.join(interdites)}."
+            )
     valeur = ",".join(permissions)
     with transaction(conn):
         conn.execute(
@@ -368,7 +385,7 @@ def definir_permissions(
 def lister_utilisateurs(conn: sqlite3.Connection) -> list[dict]:
     """Les comptes SANS le hachage des mots de passe (jamais exposé)."""
     lignes = conn.execute(
-        "SELECT id, nom_utilisateur, role, peut_encaisser, modules, permissions, cree_le"
+        "SELECT id, nom_utilisateur, role, peut_encaisser, modules, permissions, actif, cree_le"
         " FROM utilisateurs ORDER BY nom_utilisateur"
     ).fetchall()
     return [
@@ -378,10 +395,41 @@ def lister_utilisateurs(conn: sqlite3.Connection) -> list[dict]:
             "role": ligne["role"],
             "modules": modules_utilisateur_depuis_ligne(ligne),
             "permissions": permissions_utilisateur_depuis_ligne(ligne),
+            "actif": bool(ligne["actif"]),
             "cree_le": ligne["cree_le"],
         }
         for ligne in lignes
     ]
+
+
+def basculer_activation(
+    conn: sqlite3.Connection,
+    utilisateur_id: int,
+    actif: bool,
+    *,
+    par_utilisateur_id: int | None = None,
+) -> dict:
+    """Active ou désactive un compte (la désactivation révoque les sessions)."""
+    ligne = conn.execute(
+        "SELECT * FROM utilisateurs WHERE id = ?", (utilisateur_id,)
+    ).fetchone()
+    if ligne is None:
+        raise ValueError(f"Aucun compte avec l'identifiant {utilisateur_id}.")
+    valeur = 1 if actif else 0
+    with transaction(conn):
+        conn.execute(
+            "UPDATE utilisateurs SET actif = ? WHERE id = ?", (valeur, utilisateur_id)
+        )
+        journaliser_sans_commit(
+            conn, par_utilisateur_id,
+            "activation_compte" if actif else "desactivation_compte",
+            f"Compte « {ligne['nom_utilisateur']} » {'activé' if actif else 'désactivé'}",
+        )
+    ligne = conn.execute(
+        "SELECT id, nom_utilisateur, role, actif FROM utilisateurs WHERE id = ?",
+        (utilisateur_id,),
+    ).fetchone()
+    return {**dict(ligne), "actif": bool(ligne["actif"])}
 
 
 def changer_mot_de_passe(

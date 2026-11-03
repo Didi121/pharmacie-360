@@ -48,7 +48,8 @@ class EcranProduits(Screen):
         self.charger()
 
     def on_data_table_row_selected(self, event: DataTable.RowSelected) -> None:
-        self.selection = str(event.row_key) if event.row_key else None
+        valeur = event.row_key.value if event.row_key else None
+        self.selection = str(valeur) if valeur is not None else None
         produit = next(
             (p for p in self.produits if str(p["id"]) == self.selection), None
         )

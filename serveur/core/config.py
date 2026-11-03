@@ -49,6 +49,11 @@ FACTURE_PREFIXE = os.getenv("PHARMACIE_FACTURE_PREFIXE", "F")
 # 0.18 = 18 % (taux UEMOA par défaut). Mettre 0 pour une activité non assujettie.
 TVA_TAUX = float(os.getenv("PHARMACIE_TVA", "0.18"))
 
+# --- Mode d'exécution ---
+# « dev » (défaut) tolère le secret par défaut ; « prod » REFUSE de démarrer
+# sans PHARMACIE_SECRET explicite (≥ 32 caractères).
+MODE = os.getenv("PHARMACIE_MODE", "dev").lower()
+
 # --- Sécurité de la connexion ---
 # Limite anti force-brute : nombre maximal d'échecs par compte/adresse, par fenêtre.
 MAX_ECHECS_CONNEXION = int(os.getenv("PHARMACIE_MAX_ECHECS", "5"))

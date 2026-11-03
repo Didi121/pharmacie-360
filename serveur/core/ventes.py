@@ -30,6 +30,10 @@ class ErreurVente(Exception):
     """Problème métier sur une vente (panier vide, stock insuffisant…)."""
 
 
+class ErreurControle(ErreurVente):
+    """Vente d'un produit contrôlé (stupéfiant/psychotrope) sans habilitation."""
+
+
 def enregistrer_vente(
     conn: sqlite3.Connection,
     lignes: list[dict],
@@ -39,6 +43,7 @@ def enregistrer_vente(
     client_telephone: str = "",
     mode_paiement: str = "especes",
     reference_paiement: str = "",
+    autorise_controles: bool = False,
 ) -> dict:
     """Enregistre une vente complète et renvoie son détail (avec facture).
 
@@ -82,6 +87,13 @@ def enregistrer_vente(
                 raise ErreurVente(
                     f"Stock insuffisant pour « {medicament['nom']} » : "
                     f"{medicament['stock']} disponible(s)."
+                )
+            # Règle réglementaire : produits contrôlés (stupéfiants/psychotropes)
+            # réservés aux comptes habilités.
+            if medicament["controle"] and not autorise_controles:
+                raise ErreurControle(
+                    f"« {medicament['nom']} » est un produit contrôlé : "
+                    "vente réservée aux comptes habilités."
                 )
             total_min += medicament["prix_vente_min"] * quantite
             detail.append((medicament, quantite))

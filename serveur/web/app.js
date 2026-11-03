@@ -25,7 +25,8 @@ const PERMISSIONS = ["ajouter_produit", "modifier_produit", "supprimer_produit",
                      "entree_stock", "inventaire", "annuler_vente",
                      "creer_compte", "reinitialiser_mot_de_passe", "gerer_acces",
                      "ajouter_fournisseur", "modifier_fournisseur", "supprimer_fournisseur",
-                     "creer_commande", "envoyer_commande", "recevoir_commande"];
+                     "creer_commande", "envoyer_commande", "recevoir_commande",
+                     "gerer_produits_controles"];
 
 // --- Petites aides ----------------------------------------------------
 function $(id) { return document.getElementById(id); }
@@ -408,8 +409,10 @@ async function chargerProduits() {
       const margePourcent = m.prix_achat_min > 0 ? Math.round(marge / m.prix_achat_min * 100) : 0;
       return (
         "<li>" +
-        "<div class='infos'><div class='nom'>" + echapper(m.nom) + "</div>" +
-        "<div class='detail'>" + echapper(m.code) + " · achat " + formaterPrix(m.prix_achat_min) +
+        "<div class='infos'><div class='nom'>" + echapper(m.nom) +
+        (m.controle ? " ⚠" : "") + "</div>" +
+        "<div class='detail'>" + echapper(m.code) + (m.controle ? " · PRODUIT CONTRÔLÉ" : "") +
+        " · achat " + formaterPrix(m.prix_achat_min) +
         " · vente " + formaterPrix(m.prix_vente_min) +
         " · marge " + formaterPrix(marge) + " (" + margePourcent + " %)" +
         " · stock " + m.stock + " (seuil " + m.seuil_alerte + ")" +
@@ -438,6 +441,7 @@ function viderFormulaireProduit() {
     $(id).value = "";
   }
   $("p-fournisseur").value = "";
+  $("p-controle").checked = false;
 }
 
 function editerProduit(identifiant) {
@@ -458,6 +462,7 @@ function editerProduit(identifiant) {
   $("p-fournisseur").value = produit.fournisseur_id ? String(produit.fournisseur_id) : "";
   $("p-lot").value = produit.numero_lot || "";
   $("p-peremption").value = produit.date_peremption || "";
+  $("p-controle").checked = !!produit.controle;
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
@@ -477,6 +482,7 @@ async function enregistrerProduit(evenement) {
     fournisseur_id: $("p-fournisseur").value ? parseInt($("p-fournisseur").value, 10) : null,
     numero_lot: $("p-lot").value.trim(),
     date_peremption: $("p-peremption").value,
+    controle: $("p-controle").checked,
   };
   try {
     if (produitEnEdition === null) {
@@ -947,8 +953,10 @@ async function chargerComptes() {
   try {
     const comptes = await api("/auth/comptes");
     $("liste-comptes").innerHTML = comptes.map((c) => (
-      "<li><div class='infos'><div class='nom'>" + echapper(c.nom_utilisateur) + "</div>" +
-      "<div class='detail'>" + c.role + " · " + c.modules.length + " module(s) · " +
+      "<li><div class='infos'><div class='nom'>" + echapper(c.nom_utilisateur) +
+      (c.actif ? "" : " ⏸") + "</div>" +
+      "<div class='detail'>" + c.role + (c.actif ? "" : " · COMPTE DÉSACTIVÉ") +
+      " · " + c.modules.length + " module(s) · " +
       c.permissions.length + " opération(s) · créé le " + c.cree_le.slice(0, 10) + "</div>" +
       "<details class='modules-coches'><summary>🔧 Modules (menus)</summary><div class='grille-modules'>" +
       MODULES.map((m) => (
@@ -962,6 +970,8 @@ async function chargerComptes() {
         (c.permissions.includes(p) ? " checked" : "") + "> " + p + "</label>"
       )).join("") +
       "</div><p class='sous-titre'>Vide = préréglage du rôle. Chaque opération est refusée (403) si non cochée.</p></details></div>" +
+      "<button data-basculer-activation='" + c.id + "' title='Activer/désactiver le compte'>" +
+      (c.actif ? "⏸" : "▶") + "</button>" +
       "<input class='saisie-mdp' type='password' placeholder='Nouveau mdp' data-mdp-compte='" + c.id + "'>" +
       "<button data-reinit-mdp='" + c.id + "' title='Réinitialiser le mot de passe'>🔑</button></li>"
     )).join("");
@@ -1051,6 +1061,19 @@ async function changerMonMotDePasse(evenement) {
     });
     afficherToast("Mot de passe changé ✓");
     $("m-actuel").value = ""; $("m-nouveau").value = "";
+  } catch (erreur) {
+    afficherToast(erreur.message, true);
+  }
+}
+
+async function basculerActivation(identifiant, actif) {
+  try {
+    await api("/auth/comptes/" + identifiant + "/activation", {
+      method: "POST",
+      body: JSON.stringify({ actif }),
+    });
+    afficherToast(actif ? "Compte activé ✓" : "Compte désactivé (sessions révoquées) ✓");
+    chargerComptes();
   } catch (erreur) {
     afficherToast(erreur.message, true);
   }
@@ -1234,6 +1257,9 @@ document.addEventListener("click", (evenement) => {
   if (cible.dataset.receptionnerCommande) ouvrirReception(cible.dataset.receptionnerCommande);
   if (cible.id === "bouton-valider-reception") validerReception(cible.dataset.commande);
   if (cible.dataset.reinitMdp) reinitialiserMotDePasse(cible.dataset.reinitMdp);
+  if (cible.dataset.basculerActivation) {
+    basculerActivation(cible.dataset.basculerActivation, cible.textContent.trim() === "▶");
+  }
   if (cible.dataset.plus) modifierQuantite(cible.dataset.plus, +1);
   if (cible.dataset.moins) modifierQuantite(cible.dataset.moins, -1);
 });

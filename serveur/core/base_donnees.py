@@ -69,6 +69,16 @@ def _migrations(conn: sqlite3.Connection) -> None:
         conn.execute(
             "ALTER TABLE lignes_vente ADD COLUMN prix_achat_min INTEGER NOT NULL DEFAULT 0"
         )
+    colonnes_medicaments = {ligne["name"] for ligne in conn.execute("PRAGMA table_info(medicaments)")}
+    if "controle" not in colonnes_medicaments:
+        conn.execute(
+            "ALTER TABLE medicaments ADD COLUMN controle INTEGER NOT NULL DEFAULT 0"
+        )
+    colonnes_utilisateurs = {ligne["name"] for ligne in conn.execute("PRAGMA table_info(utilisateurs)")}
+    if "actif" not in colonnes_utilisateurs:
+        conn.execute(
+            "ALTER TABLE utilisateurs ADD COLUMN actif INTEGER NOT NULL DEFAULT 1"
+        )
 
 
 @contextmanager

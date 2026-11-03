@@ -24,6 +24,7 @@ class MedicamentIntrouvable(ErreurStock):
 CHAMPS_MODIFIABLES = frozenset({
     "code", "nom", "dosage", "forme", "prix_achat_min", "prix_vente_min",
     "stock", "seuil_alerte", "fournisseur_id", "numero_lot", "date_peremption",
+    "controle",
 })
 
 
@@ -64,6 +65,7 @@ def valider_medicament(
     numero_lot: str = "",
     date_peremption: str = "",
     fournisseur_id: object = None,
+    controle: bool = False,
 ) -> dict:
     """Vérifie les champs d'un médicament et renvoie les valeurs normalisées."""
     if not str(code).strip():
@@ -80,6 +82,7 @@ def valider_medicament(
         "numero_lot": str(numero_lot).strip(),
         "date_peremption": _valider_date(date_peremption),
         "fournisseur_id": _normaliser_fournisseur(fournisseur_id),
+        "controle": 1 if controle else 0,
     }
 
 
@@ -159,13 +162,14 @@ def ajouter_medicament(
     fournisseur_id: object = None,
     numero_lot: str = "",
     date_peremption: str = "",
+    controle: bool = False,
     utilisateur_id: int | None = None,
 ) -> int:
     """Ajoute un médicament et renvoie son identifiant."""
     valeurs = valider_medicament(
         code, nom, prix_achat_min, prix_vente_min, stock, seuil_alerte,
         numero_lot=numero_lot, date_peremption=date_peremption,
-        fournisseur_id=fournisseur_id,
+        fournisseur_id=fournisseur_id, controle=controle,
     )
     try:
         with transaction(conn):
@@ -173,10 +177,10 @@ def ajouter_medicament(
                 """
                 INSERT INTO medicaments
                     (code, nom, dosage, forme, prix_achat_min, prix_vente_min, stock, seuil_alerte,
-                     fournisseur_id, numero_lot, date_peremption)
+                     fournisseur_id, numero_lot, date_peremption, controle)
                 VALUES
                     (:code, :nom, :dosage, :forme, :prix_achat_min, :prix_vente_min, :stock, :seuil_alerte,
-                     :fournisseur_id, :numero_lot, :date_peremption)
+                     :fournisseur_id, :numero_lot, :date_peremption, :controle)
                 """,
                 {**valeurs, "dosage": str(dosage).strip(), "forme": str(forme).strip()},
             )
@@ -210,6 +214,7 @@ def modifier_medicament(
         numero_lot=fusion.get("numero_lot", ""),
         date_peremption=fusion.get("date_peremption", ""),
         fournisseur_id=fusion.get("fournisseur_id"),
+        controle=bool(fusion.get("controle", 0)),
     )
     # Suivi des prix : tout changement d'achat ou de vente est journalisé (ancien → nouveau).
     changements = []
@@ -264,6 +269,7 @@ def reapprovisionner(
     numero_lot: str = "",
     date_peremption: str = "",
     fournisseur_id: object = None,
+    controle: bool = False,
 ) -> dict:
     """Ajoute du stock à un médicament et renvoie le médicament à jour.
 

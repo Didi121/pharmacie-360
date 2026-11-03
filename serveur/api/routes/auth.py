@@ -92,6 +92,25 @@ def creer_compte(
     }
 
 
+@routeur.post("/comptes/{utilisateur_id}/activation")
+def basculer_activation(
+    utilisateur_id: int,
+    demande: schemas.DemandeActivation,
+    autorise: dict = Depends(dependances.exiger_permission("gerer_acces")),
+    conn: sqlite3.Connection = Depends(dependances.obtenir_connexion),
+):
+    """Active ou désactive un compte (désactiver révoque ses sessions)."""
+    try:
+        return securite.basculer_activation(
+            conn, utilisateur_id, demande.actif,
+            par_utilisateur_id=autorise["id"],
+        )
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)
+        ) from exc
+
+
 @routeur.post("/comptes/{utilisateur_id}/modules")
 def definir_modules(
     utilisateur_id: int,

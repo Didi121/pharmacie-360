@@ -49,7 +49,8 @@ class EcranVente(Screen):
             self.charger(event.input.value)
 
     def on_data_table_row_selected(self, event: DataTable.RowSelected) -> None:
-        self.selection = str(event.row_key) if event.row_key else None
+        valeur = event.row_key.value if event.row_key else None
+        self.selection = str(valeur) if valeur is not None else None
 
     def on_button_pressed(self, event: Button.Pressed) -> None:
         identifiant = event.button.id
