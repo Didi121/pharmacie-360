@@ -7,6 +7,19 @@
 
 ---
 
+## Séance du 2026-11-04 (nuit 2) — Compte administrateur et SYS-03 ✅
+
+**Ce qui a été fait** :
+- **Compte admin : `dr.demo`** (pharmacien = administrateur) — mot de passe fort généré
+  (le mot de passe de démo `motdepasse123` était connu : remplacé). Compte caissier
+  `caissier.demo` sécurisé de la même façon. Connexions vérifiées.
+- **SYS-03** : cron de sauvegarde installé (02:00 quotidien) et exécuté avec succès.
+
+**Prochaine étape** : SYS-02 (sudo systemctl enable --now pharmacie) puis SYS-01 (Tailscale) —
+commandes données à l'utilisateur.
+
+---
+
 ## Séance du 2026-11-04 (nuit) — Gestion complète : sécurité, réglementaire, factures MECeF, MoMo ✅
 
 **Ce qui a été fait** (checklist E6→E12 du suivi, toutes cochées) :
