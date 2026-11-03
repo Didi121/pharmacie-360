@@ -63,19 +63,31 @@ Pour un modèle **local** (gratuit, données privées) :
 
 | Profil | Peut faire | Menu |
 |---|---|---|
-| **pharmacien** | tout : stock, entrées, inventaire, ventes, comptes, chiffres | complet |
+| **pharmacien** 👑 | tout : produits, entrées, inventaire, fournisseurs, ventes, factures, comptes, journal, chiffres | complet |
 | **vendeur** | ventes + lecture du stock, alertes, assistant | réduit |
 | **caissier** | encaissement uniquement (depuis n'importe quel poste) | minimal (stock + caisse) |
 
-Créer un profil : `python -m scripts.creer_compte <nom> <mot_de_passe> <pharmacien|vendeur|caissier>`
+Le **pharmacien est l'administrateur** : c'est lui qui gère les comptes et consulte l'audit.
 
 ## Modules
 
-- **📝 Produits** : ajouter, modifier, supprimer des articles (web + terminal) — pharmacien
-- **📥 Entrées en stock** : réception de marchandise (web + terminal) — pharmacien
-- **📋 Inventaire** : compter le stock réel, les écarts sont journalisés — pharmacien
-- **🛒 Caisse** : panier + encaissement — tous les profils
+- **📝 Produits** : ajouter, modifier, supprimer (avec fournisseur, lot, péremption) — pharmacien
+- **📥 Entrées en stock** : réception de marchandise — pharmacien
+- **📋 Inventaire** : compter le stock réel, écarts journalisés — pharmacien
+- **🚚 Fournisseurs** : fiches et rattachement — pharmacien
+- **🧾 Ventes** : historique, factures normalisées (`F-AAAA-NNNNNNNNN`, format MECeF local), annulation (retour), export CSV — pharmacien
+- **👥 Comptes** : création, réinitialisation, mon mot de passe — pharmacien (chacun change le sien)
+- **🕵️ Journal** : audit complet (qui a fait quoi, quand) — pharmacien
+- **🛒 Caisse** : panier + encaissement **espèces / MoMo / carte** (+ référence de transaction) — tous
+- **🤖 Assistant IA** : optionnel (Ollama local)
 - Thème : monospace noir sur blanc, inspiré d'aion.bio
+
+## Sécurité
+
+- Connexion protégée contre la force brute (5 échecs / 15 min → blocage)
+- Session révoquée si le compte est supprimé · déconnexion auto après 15 min d'inactivité
+- Mots de passe bcrypt, jamais en clair · journal d'audit sur chaque action sensible
+- `SECURITE.md` pour la conduite en cas d'incident
 
 ## Tests et démonstrations
 

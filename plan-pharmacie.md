@@ -269,17 +269,27 @@ Tous les échanges passent par **JSON** sur HTTP(S). Authentification par en-tê
 | Méthode | Route | Rôle | Description |
 |---|---|---|---|
 | GET | `/health` | public | État du serveur (alias de `/api/sante` pour les outils de surveillance) |
-| POST | `/api/auth/connexion` | public | Connexion → renvoie un jeton |
+| POST | `/api/auth/connexion` | public | Connexion → renvoie un jeton (protégée contre la force brute : 429) |
 | POST | `/api/auth/comptes` | pharmacien | Créer un compte utilisateur |
+| GET | `/api/auth/comptes` | pharmacien | Lister les comptes (jamais les mots de passe) |
+| POST | `/api/auth/mot_de_passe` | connecté | Changer SON mot de passe |
+| POST | `/api/auth/comptes/{id}/mot_de_passe` | pharmacien | Réinitialiser un mot de passe |
 | GET | `/api/medicaments` | connecté | Liste + recherche (`?recherche=`) |
 | POST | `/api/medicaments` | pharmacien | Ajouter un médicament |
 | PUT | `/api/medicaments/{id}` | pharmacien | Modifier (dont réapprovisionnement) |
 | DELETE | `/api/medicaments/{id}` | pharmacien | Supprimer |
 | GET | `/api/alertes` | connecté | Médicaments sous le seuil |
+| GET | `/api/peremptions` | connecté | Péremptions (90 jours) |
 | POST | `/api/inventaire` | pharmacien | Enregistrer un inventaire (stocks comptés → écarts journalisés) |
-| POST | `/api/ventes` | connecté | Enregistrer une vente (panier) |
+| GET/POST/PUT/DELETE | `/api/fournisseurs` | GET connecté, écritures pharmacien | Fiches fournisseurs |
+| GET/DELETE | `/api/clients` | pharmacien | Fiches clients |
+| POST | `/api/ventes` | connecté | Enregistrer une vente (panier, mode de paiement, client, facture normalisée) |
 | GET | `/api/ventes` | pharmacien | Historique des ventes |
+| GET | `/api/ventes/{id}` | pharmacien | Détail d'une vente (facture, client, lignes) |
+| POST | `/api/ventes/{id}/annuler` | pharmacien | Annuler une vente (retour : stock restauré) |
+| GET | `/api/export/ventes` | pharmacien | Export CSV des ventes |
 | GET | `/api/stats` | pharmacien | Chiffres du tableau de bord |
+| GET | `/api/journal` | pharmacien | Journal d'audit |
 | POST | `/api/assistant/chat` | connecté | Question au modèle IA (phase E) |
 
 **Règles d'API** :
@@ -420,6 +430,11 @@ actions se font sur les appareils réels (Tailscale, cron, systemd, comptes, té
 
 ## 14. Évolutions du plan (consignées au fil de l'eau)
 
+- **2026-11-04 (nuit)** — Gestion complète (checklist E6→E12 du suivi, tout livré et vérifié) :
+  force brute et révocation de session, déconnexion auto, comptes/audit consultables, lots et
+  péremptions (alerte 90 j), fournisseurs, clients, **factures normalisées MECeF local**
+  (`F-AAAA-NNNNNNNNN` séquentiel — masque à confirmer lors de l'immatriculation fiscale),
+  modes de paiement **espèces/MoMo/carte** (+ référence), annulation de vente, export CSV.
 - **2026-11-04** — Demandes utilisateur : profil **caissier** (encaissement dédié, menu minimal),
   module **entrées de stock** (web + terminal), module **inventaire** (comptage → écarts journalisés),
   thème **aion.bio** (monospace, noir sur blanc) appliqué au web, au terminal et au tableau de bord.

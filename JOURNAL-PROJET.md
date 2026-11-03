@@ -7,6 +7,25 @@
 
 ---
 
+## Séance du 2026-11-04 (nuit) — Gestion complète : sécurité, réglementaire, factures MECeF, MoMo ✅
+
+**Ce qui a été fait** (checklist E6→E12 du suivi, toutes cochées) :
+- **Sécurité** : force-brute (429 après 5 échecs/15 min), révocation de session (compte supprimé → 401),
+  déconnexion auto web (15 min), changement de mot de passe par l'utilisateur.
+- **Réglementaire** : lots + péremption (alertes à 90 jours), fournisseurs rattachés aux produits.
+- **Facturation normalisée (MECeF local)** : numéro `F-AAAA-NNNNNNNNN` séquentiel par année, écran
+  facture imprimable, historique des ventes avec détail, annulation (retour → stock restauré).
+- **Paiements** : espèces / MoMo / carte + référence de transaction.
+- **Clients** : fiche légère rattachée à la vente. **Export CSV** des ventes.
+- **Vérifications** : 89 tests verts (21 nouveaux), web 9/9 navigateur réel, terminal 7/7.
+- ⚠ Le numéro de facture suit le format MECeF local ; le masque exact est à confirmer lors de
+  l'immatriculation fiscale. L'intégration d'une passerelle MoMo réelle (Orange/MTN/CinetPay)
+  demandera les identifiants du prestataire — la structure (mode + référence) est prête.
+
+**Prochaine étape** : SYS-01/02/03 (Tailscale, systemd, cron) + IA-02 (Ollama, reporté).
+
+---
+
 ## Séance du 2026-11-04 (soir) — Modules demandés : caissier, entrées, inventaire, thème aion.bio ✅
 
 **Ce qui a été fait** (demandes de l'utilisateur, hors plan initial — notées E1-E4 dans le suivi) :

@@ -35,6 +35,10 @@
       <button data-vue="entrees" title="Entrées en stock">📥</button>
       <button data-vue="inventaire" title="Inventaire">📋</button>
       <button data-vue="produits" title="Produits">📝</button>
+      <button data-vue="fournisseurs" title="Fournisseurs">🚚</button>
+      <button data-vue="ventes" title="Ventes et factures">🧾</button>
+      <button data-vue="comptes" title="Comptes">👥</button>
+      <button data-vue="journal" title="Journal d'audit">🕵️</button>
       <button data-vue="caisse" title="Caisse">🛒 <span id="badge-panier">0</span></button>
       <button data-vue="chat" title="Assistant IA">🤖</button>
       <button id="bouton-deconnexion" title="Déconnexion">🚪</button>
@@ -52,6 +56,8 @@
         <p id="message-tableau" class="sous-titre"></p>
         <h3>🔔 Alertes de stock</h3>
         <ul id="liste-alertes" class="liste"></ul>
+        <h3>⏳ Péremptions (90 jours)</h3>
+        <ul id="liste-peremptions" class="liste"></ul>
       </div>
 
       <div id="vue-stock" class="vue-interne cache">
@@ -87,6 +93,9 @@
           <input id="p-prix-vente" type="number" min="0" step="0.01" placeholder="Prix de vente" required>
           <input id="p-stock" type="number" min="0" placeholder="Stock initial">
           <input id="p-seuil" type="number" min="0" placeholder="Seuil d'alerte">
+          <select id="p-fournisseur"><option value="">Fournisseur (facultatif)</option></select>
+          <input id="p-lot" placeholder="Numéro de lot (traçabilité)">
+          <input id="p-peremption" type="date" placeholder="Péremption">
           <button type="submit" class="principal" id="bouton-produit">➕ Ajouter le produit</button>
           <button type="button" id="bouton-annuler-produit" class="cache">✕ Annuler la modification</button>
         </form>
@@ -94,12 +103,71 @@
         <ul id="liste-produits" class="liste"></ul>
       </div>
 
+      <div id="vue-fournisseurs" class="vue-interne cache">
+        <h2>🚚 Fournisseurs</h2>
+        <p class="sous-titre" id="mode-fournisseur">Nouveau fournisseur</p>
+        <form id="formulaire-fournisseur">
+          <input id="f-nom" placeholder="Nom" required>
+          <input id="f-tel" placeholder="Téléphone">
+          <input id="f-email" placeholder="Email">
+          <button type="submit" class="principal" id="bouton-fournisseur">➕ Ajouter le fournisseur</button>
+        </form>
+        <ul id="liste-fournisseurs" class="liste"></ul>
+      </div>
+
+      <div id="vue-ventes" class="vue-interne cache">
+        <h2>🧾 Ventes et factures</h2>
+        <button id="bouton-export-ventes">⬇ Exporter CSV</button>
+        <ul id="liste-ventes" class="liste"></ul>
+        <div id="detail-vente"></div>
+      </div>
+
+      <div id="vue-comptes" class="vue-interne cache">
+        <h2>👥 Comptes</h2>
+        <div id="gestion-comptes">
+          <h3>Nouveau compte</h3>
+          <form id="formulaire-compte">
+            <input id="c-nom" placeholder="Nom d'utilisateur" required>
+            <input id="c-mdp" type="password" placeholder="Mot de passe (8 caractères min.)" required>
+            <select id="c-role">
+              <option value="vendeur">vendeur</option>
+              <option value="caissier">caissier</option>
+              <option value="pharmacien">pharmacien</option>
+            </select>
+            <button type="submit" class="principal">➕ Créer le compte</button>
+          </form>
+          <h3>Comptes existants</h3>
+          <ul id="liste-comptes" class="liste"></ul>
+        </div>
+        <h3>Mon mot de passe</h3>
+        <form id="formulaire-mon-mdp">
+          <input id="m-actuel" type="password" placeholder="Mot de passe actuel" required>
+          <input id="m-nouveau" type="password" placeholder="Nouveau mot de passe (8+)" required>
+          <button type="submit" class="principal">💾 Changer mon mot de passe</button>
+        </form>
+      </div>
+
+      <div id="vue-journal" class="vue-interne cache">
+        <h2>🕵️ Journal d'audit</h2>
+        <p class="sous-titre">Qui a fait quoi, quand — les 200 dernières actions.</p>
+        <ul id="liste-journal" class="liste"></ul>
+      </div>
+
       <div id="vue-caisse" class="vue-interne cache">
         <h2>🛒 Caisse</h2>
         <ul id="liste-panier" class="liste"></ul>
         <p id="panier-vide" class="sous-titre">Le panier est vide — ajoutez des articles depuis l'écran 📦.</p>
         <p id="total-panier" class="total">Total : 0</p>
+        <select id="paiement-mode">
+          <option value="especes">💵 Espèces</option>
+          <option value="momo">📱 Mobile Money</option>
+          <option value="carte">💳 Carte</option>
+        </select>
+        <input id="paiement-reference" placeholder="Référence de transaction (MoMo/carte)" class="cache">
+        <input id="client-nom" placeholder="Client — nom (facultatif)">
+        <input id="client-tel" placeholder="Client — téléphone">
         <button id="bouton-encaisser" class="principal">💵 Encaisser</button>
+        <p id="facture-encaissee" class="sous-titre"></p>
       </div>
 
       <div id="vue-chat" class="vue-interne cache">

@@ -4,6 +4,7 @@
    Pharmacie 360 — client web (téléphone/tablette)
    Aucun framework : HTML + CSS + fetch. Tout le reste est côté serveur.
    ============================================================ */
+
 // --- État de la session ----------------------------------------------
 const etat = {
   jeton: localStorage.getItem("pharmacie_jeton") || null,
@@ -21,7 +22,7 @@ function afficherToast(message, erreur = false) {
   toast.textContent = message;
   toast.className = "visible" + (erreur ? " erreur" : "");
   clearTimeout(afficherToast.minuteur);
-  afficherToast.minuteur = setTimeout(() => { toast.className = ""; }, 3500);
+  afficherToast.minuteur = setTimeout(() => { toast.className = ""; }, 4000);
 }
 
 function formaterPrix(montant) {
@@ -31,6 +32,12 @@ function formaterPrix(montant) {
     ? { maximumFractionDigits: 0 }
     : { minimumFractionDigits: 2 };
   return valeur.toLocaleString("fr-FR", options) + " " + etat.monnaie.symbole;
+}
+
+function echapper(texte) {
+  return String(texte).replace(/[&<>"']/g, (c) => (
+    { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]
+  ));
 }
 
 // --- Appels à l'API ----------------------------------------------------
@@ -60,12 +67,25 @@ async function api(chemin, options = {}) {
   return reponse.json();
 }
 
+// --- Déconnexion automatique après inactivité (E6.3) --------------------
+let dernierInstantActif = Date.now();
+for (const type of ["click", "keydown", "touchstart"]) {
+  document.addEventListener(type, () => { dernierInstantActif = Date.now(); }, true);
+}
+setInterval(() => {
+  if (etat.jeton && Date.now() - dernierInstantActif > 15 * 60 * 1000) {
+    deconnecter();
+    afficherToast("Déconnecté (15 min d'inactivité).", true);
+  }
+}, 30000);
+
 // --- Navigation entre les écrans ---------------------------------------
 // Chaque rôle voit sa propre barre de navigation (léger : pas de menu inutile).
 const VUES_PAR_ROLE = {
-  pharmacien: ["tableau", "stock", "entrees", "inventaire", "produits", "caisse", "chat"],
-  vendeur: ["tableau", "stock", "caisse", "chat"],
-  caissier: ["stock", "caisse"],   // profil dédié à l'encaissement
+  pharmacien: ["tableau", "stock", "entrees", "inventaire", "produits", "fournisseurs",
+               "ventes", "comptes", "journal", "caisse", "chat"],
+  vendeur: ["tableau", "stock", "caisse", "chat", "comptes"],
+  caissier: ["stock", "caisse", "comptes"],   // profil dédié à l'encaissement
 };
 
 let vueActive = "tableau";
@@ -75,6 +95,7 @@ function appliquerNavigation() {
   for (const bouton of document.querySelectorAll(".barre-navigation button[data-vue]")) {
     bouton.classList.toggle("cache", !vues.includes(bouton.dataset.vue));
   }
+  $("gestion-comptes").classList.toggle("cache", etat.role !== "pharmacien");
   // Le caissier arrive directement sur la caisse, quel que soit le poste.
   changerVue(etat.role === "caissier" ? "caisse" : "tableau");
 }
@@ -100,6 +121,10 @@ function rafraichirVueActive() {
     entrees: chargerEntrees,
     inventaire: chargerInventaire,
     produits: chargerProduits,
+    fournisseurs: chargerFournisseurs,
+    ventes: chargerVentes,
+    comptes: chargerComptes,
+    journal: chargerJournal,
     caisse: rafraichirPanier,
     chat: () => {},
   };
@@ -161,17 +186,29 @@ async function chargerTableau() {
   $("stat-total").textContent = "—";
   $("message-tableau").textContent = "";
   $("liste-alertes").innerHTML = "";
+  $("liste-peremptions").innerHTML = "";
 
   try {
     const alertes = await api("/alertes");
     $("stat-alertes").textContent = alertes.length;
     $("liste-alertes").innerHTML = alertes.map((m) => (
-      "<li><div class='infos'><div class='nom'>" + m.nom + "</div>" +
+      "<li><div class='infos'><div class='nom'>" + echapper(m.nom) + "</div>" +
       "<div class='detail'>stock : " + m.stock + " (seuil " + m.seuil_alerte + ")</div></div>" +
       "<span class='stock-faible'>" + m.stock + " ⚠</span></li>"
     )).join("");
     if (alertes.length === 0) {
       $("liste-alertes").innerHTML = "<li class='sous-titre'>Aucune alerte 🎉</li>";
+    }
+
+    const peremptions = await api("/peremptions");
+    $("liste-peremptions").innerHTML = peremptions.map((m) => (
+      "<li><div class='infos'><div class='nom'>" + echapper(m.nom) + "</div>" +
+      "<div class='detail'>péremption : " + m.date_peremption +
+      (m.numero_lot ? " · lot " + echapper(m.numero_lot) : "") +
+      " · stock : " + m.stock + "</div></div><span class='stock-faible'>⚠</span></li>"
+    )).join("");
+    if (peremptions.length === 0) {
+      $("liste-peremptions").innerHTML = "<li class='sous-titre'>Aucune péremption proche.</li>";
     }
 
     if (pharmacien) {
@@ -196,8 +233,8 @@ async function chargerStock() {
       const faible = m.stock <= m.seuil_alerte ? " stock-faible" : "";
       return (
         "<li>" +
-        "<div class='infos'><div class='nom'>" + m.nom + "</div>" +
-        "<div class='detail'>" + m.code + (m.forme ? " · " + m.forme : "") +
+        "<div class='infos'><div class='nom'>" + echapper(m.nom) + "</div>" +
+        "<div class='detail'>" + echapper(m.code) + (m.forme ? " · " + echapper(m.forme) : "") +
         " · stock : <span data-stock='" + m.id + "'>" + m.stock + "</span></div></div>" +
         "<span class='prix" + faible + "'>" + formaterPrix(m.prix_vente_min) + "</span>" +
         "<button class='bouton-ajouter' data-ajouter='" + m.id + "' title='Ajouter au panier'>➕</button>" +
@@ -219,10 +256,10 @@ async function chargerEntrees() {
     const medicaments = await api("/medicaments?recherche=" + encodeURIComponent(recherche));
     $("liste-entrees").innerHTML = medicaments.map((m) => (
       "<li>" +
-      "<div class='infos'><div class='nom'>" + m.nom + "</div>" +
-      "<div class='detail'>" + m.code + " · stock actuel : " + m.stock + "</div></div>" +
+      "<div class='infos'><div class='nom'>" + echapper(m.nom) + "</div>" +
+      "<div class='detail'>" + echapper(m.code) + " · stock actuel : " + m.stock + "</div></div>" +
       "<input class='saisie-quantite' type='number' min='1' value='1' data-quantite-entree='" + m.id + "'>" +
-      "<button class='bouton-ajouter' data-entrer='" + m.id + "' title='Valider l'entrée'>➕</button>" +
+      "<button class='bouton-ajouter' data-entrer='" + m.id + "' title=\"Valider l'entrée\">➕</button>" +
       "</li>"
     )).join("");
     if (medicaments.length === 0) {
@@ -259,8 +296,8 @@ async function chargerInventaire() {
     const medicaments = await api("/medicaments");
     $("liste-inventaire").innerHTML = medicaments.map((m) => (
       "<li>" +
-      "<div class='infos'><div class='nom'>" + m.nom + "</div>" +
-      "<div class='detail'>" + m.code + " · théorique : " + m.stock + "</div></div>" +
+      "<div class='infos'><div class='nom'>" + echapper(m.nom) + "</div>" +
+      "<div class='detail'>" + echapper(m.code) + " · théorique : " + m.stock + "</div></div>" +
       "<input class='saisie-quantite' type='number' min='0' value='" + m.stock + "' data-compte='" + m.id + "'>" +
       "</li>"
     )).join("");
@@ -311,15 +348,26 @@ function prixSaisiVersMineures(valeur) {
   return Math.round(nombre * (etat.monnaie.divisions || 1));
 }
 
+async function chargerFournisseursPourFormulaire() {
+  try {
+    const fournisseurs = await api("/fournisseurs");
+    $("p-fournisseur").innerHTML = "<option value=''>Fournisseur (facultatif)</option>" +
+      fournisseurs.map((f) => "<option value='" + f.id + "'>" + echapper(f.nom) + "</option>").join("");
+  } catch (_) { /* facultatif */ }
+}
+
 async function chargerProduits() {
   try {
     produitsCache = await api("/medicaments");
     $("liste-produits").innerHTML = produitsCache.map((m) => (
       "<li>" +
-      "<div class='infos'><div class='nom'>" + m.nom + "</div>" +
-      "<div class='detail'>" + m.code + " · achat " + formaterPrix(m.prix_achat_min) +
+      "<div class='infos'><div class='nom'>" + echapper(m.nom) + "</div>" +
+      "<div class='detail'>" + echapper(m.code) + " · achat " + formaterPrix(m.prix_achat_min) +
       " · vente " + formaterPrix(m.prix_vente_min) + " · stock " + m.stock +
-      " (seuil " + m.seuil_alerte + ")</div></div>" +
+      " (seuil " + m.seuil_alerte + ")" +
+      (m.numero_lot ? " · lot " + echapper(m.numero_lot) : "") +
+      (m.date_peremption ? " · péremption " + m.date_peremption : "") +
+      "</div></div>" +
       "<button data-editer-produit='" + m.id + "' title='Modifier'>✏️</button>" +
       "<button data-supprimer-produit='" + m.id + "' title='Supprimer'>🗑</button>" +
       "</li>"
@@ -337,9 +385,10 @@ function viderFormulaireProduit() {
   $("mode-produits").textContent = "Nouveau produit";
   $("bouton-produit").textContent = "➕ Ajouter le produit";
   $("bouton-annuler-produit").classList.add("cache");
-  for (const id of ["p-code", "p-nom", "p-dosage", "p-forme", "p-prix-achat", "p-prix-vente", "p-stock", "p-seuil"]) {
+  for (const id of ["p-code", "p-nom", "p-dosage", "p-forme", "p-prix-achat", "p-prix-vente", "p-stock", "p-seuil", "p-lot", "p-peremption"]) {
     $(id).value = "";
   }
+  $("p-fournisseur").value = "";
 }
 
 function editerProduit(identifiant) {
@@ -357,6 +406,9 @@ function editerProduit(identifiant) {
   $("p-prix-vente").value = (produit.prix_vente_min / (etat.monnaie.divisions || 1)).toString();
   $("p-stock").value = produit.stock;
   $("p-seuil").value = produit.seuil_alerte;
+  $("p-fournisseur").value = produit.fournisseur_id ? String(produit.fournisseur_id) : "";
+  $("p-lot").value = produit.numero_lot || "";
+  $("p-peremption").value = produit.date_peremption || "";
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
@@ -373,6 +425,9 @@ async function enregistrerProduit(evenement) {
     prix_vente_min: prixVente,
     stock: parseInt($("p-stock").value || "0", 10),
     seuil_alerte: parseInt($("p-seuil").value || "5", 10),
+    fournisseur_id: $("p-fournisseur").value ? parseInt($("p-fournisseur").value, 10) : null,
+    numero_lot: $("p-lot").value.trim(),
+    date_peremption: $("p-peremption").value,
   };
   try {
     if (produitEnEdition === null) {
@@ -404,6 +459,251 @@ async function supprimerProduit(identifiant, bouton) {
   bouton.dataset.confirme = "1";
   bouton.textContent = "⚠ sûr ?";
   setTimeout(() => { bouton.dataset.confirme = "0"; bouton.textContent = "🗑"; }, 4000);
+}
+
+// --- Fournisseurs (pharmacien) ----------------------------------------------
+let fournisseurEnEdition = null;
+
+async function chargerFournisseurs() {
+  try {
+    const fournisseurs = await api("/fournisseurs");
+    chargerFournisseurs.cache = fournisseurs;
+    $("liste-fournisseurs").innerHTML = fournisseurs.map((f) => (
+      "<li><div class='infos'><div class='nom'>" + echapper(f.nom) + "</div>" +
+      "<div class='detail'>" + echapper(f.telephone) + (f.email ? " · " + echapper(f.email) : "") +
+      "</div></div>" +
+      "<button data-editer-fournisseur='" + f.id + "'>✏️</button>" +
+      "<button data-supprimer-fournisseur='" + f.id + "'>🗑</button></li>"
+    )).join("");
+    if (fournisseurs.length === 0) {
+      $("liste-fournisseurs").innerHTML = "<li class='sous-titre'>Aucun fournisseur.</li>";
+    }
+  } catch (erreur) {
+    afficherToast(erreur.message, true);
+  }
+}
+
+function editerFournisseur(identifiant) {
+  const fournisseur = (chargerFournisseurs.cache || []).find((f) => String(f.id) === String(identifiant));
+  if (!fournisseur) { afficherToast("Fournisseur introuvable — rafraîchissez.", true); return; }
+  fournisseurEnEdition = identifiant;
+  $("mode-fournisseur").textContent = "Modification : " + fournisseur.nom;
+  $("bouton-fournisseur").textContent = "💾 Enregistrer";
+  $("f-nom").value = fournisseur.nom;
+  $("f-tel").value = fournisseur.telephone || "";
+  $("f-email").value = fournisseur.email || "";
+}
+
+async function enregistrerFournisseur(evenement) {
+  evenement.preventDefault();
+  const corps = {
+    nom: $("f-nom").value.trim(),
+    telephone: $("f-tel").value.trim(),
+    email: $("f-email").value.trim(),
+  };
+  try {
+    if (fournisseurEnEdition === null) {
+      await api("/fournisseurs", { method: "POST", body: JSON.stringify(corps) });
+      afficherToast("Fournisseur ajouté ✓");
+    } else {
+      await api("/fournisseurs/" + fournisseurEnEdition, { method: "PUT", body: JSON.stringify(corps) });
+      afficherToast("Fournisseur modifié ✓");
+    }
+    fournisseurEnEdition = null;
+    $("mode-fournisseur").textContent = "Nouveau fournisseur";
+    $("bouton-fournisseur").textContent = "➕ Ajouter le fournisseur";
+    $("f-nom").value = ""; $("f-tel").value = ""; $("f-email").value = "";
+    chargerFournisseurs();
+  } catch (erreur) {
+    afficherToast(erreur.message, true);
+  }
+}
+
+async function supprimerFournisseur(identifiant, bouton) {
+  if (bouton.dataset.confirme === "1") {
+    try {
+      await api("/fournisseurs/" + identifiant, { method: "DELETE" });
+      afficherToast("Fournisseur supprimé ✓");
+      chargerFournisseurs();
+    } catch (erreur) {
+      afficherToast(erreur.message, true);
+    }
+    return;
+  }
+  bouton.dataset.confirme = "1";
+  bouton.textContent = "⚠ sûr ?";
+  setTimeout(() => { bouton.dataset.confirme = "0"; bouton.textContent = "🗑"; }, 4000);
+}
+
+// --- Ventes, factures, annulation, export (pharmacien) ------------------------
+async function chargerVentes() {
+  try {
+    const ventes = await api("/ventes");
+    $("liste-ventes").innerHTML = ventes.map((v) => (
+      "<li class='" + (v.statut === "annulee" ? "vente-annulee" : "") + "'>" +
+      "<div class='infos'><div class='nom'>" + (v.facture_numero || "—") + "</div>" +
+      "<div class='detail'>" + v.cree_le.slice(0, 16).replace("T", " ") + " · " + echapper(v.vendeur) +
+      (v.client_nom ? " · client : " + echapper(v.client_nom) : "") +
+      " · " + v.mode_paiement +
+      (v.statut === "annulee" ? " · ANNULÉE" : "") + "</div></div>" +
+      "<span class='prix'>" + formaterPrix(v.total_min) + "</span>" +
+      "<button data-detail-vente='" + v.id + "'>🧾</button>" +
+      (v.statut === "validee" ? "<button data-annuler-vente='" + v.id + "' title='Annuler (retour)'>↩</button>" : "") +
+      "</li>"
+    )).join("");
+    if (ventes.length === 0) {
+      $("liste-ventes").innerHTML = "<li class='sous-titre'>Aucune vente pour l'instant.</li>";
+    }
+  } catch (erreur) {
+    afficherToast(erreur.message, true);
+  }
+}
+
+async function chargerDetailVente(identifiant) {
+  try {
+    const v = await api("/ventes/" + identifiant);
+    const lignes = v.lignes.map((l) => (
+      "<li><div class='infos'><div class='nom'>" + echapper(l.nom) + "</div>" +
+      "<div class='detail'>" + echapper(l.code) + "</div></div>" +
+      "<span>" + l.quantite + " × " + formaterPrix(l.prix_unitaire_min) + "</span></li>"
+    )).join("");
+    $("detail-vente").innerHTML =
+      "<div class='carte facture' id='facture-a-imprimer'>" +
+      "<h2>🧾 Facture " + echapper(v.facture_numero) + "</h2>" +
+      "<p class='detail'>Date : " + v.cree_le.slice(0, 16).replace("T", " ") + "</p>" +
+      "<p class='detail'>Vendeur : " + echapper(v.vendeur) + "</p>" +
+      (v.client_nom ? "<p class='detail'>Client : " + echapper(v.client_nom) +
+        (v.client_telephone ? " · " + echapper(v.client_telephone) : "") + "</p>" : "") +
+      "<ul class='liste'>" + lignes + "</ul>" +
+      "<p class='total'>Total : " + formaterPrix(v.total_min) + "</p>" +
+      "<p class='detail'>Paiement : " + v.mode_paiement +
+        (v.reference_paiement ? " · réf. " + echapper(v.reference_paiement) : "") + "</p>" +
+      (v.statut === "annulee" ? "<p class='stock-faible'>⚠ VENTE ANNULÉE</p>" : "") +
+      "</div>" +
+      "<button onclick='window.print()'>🖨 Imprimer la facture</button>" +
+      "<button onclick=\"document.getElementById('detail-vente').innerHTML=''\">✕ Fermer</button>";
+    $("detail-vente").scrollIntoView({ behavior: "smooth" });
+  } catch (erreur) {
+    afficherToast(erreur.message, true);
+  }
+}
+
+async function annulerVente(identifiant, bouton) {
+  if (bouton.dataset.confirme === "1") {
+    try {
+      await api("/ventes/" + identifiant + "/annuler", { method: "POST" });
+      afficherToast("Vente annulée — stock restauré ✓");
+      chargerVentes();
+      $("detail-vente").innerHTML = "";
+    } catch (erreur) {
+      afficherToast(erreur.message, true);
+    }
+    return;
+  }
+  bouton.dataset.confirme = "1";
+  bouton.textContent = "⚠ sûr ?";
+  setTimeout(() => { bouton.dataset.confirme = "0"; bouton.textContent = "↩"; }, 4000);
+}
+
+async function exporterVentes() {
+  try {
+    const entetes = { Authorization: "Bearer " + etat.jeton };
+    const reponse = await fetch("/api/export/ventes", { headers: entetes });
+    if (!reponse.ok) { afficherToast("Export impossible.", true); return; }
+    const blob = await reponse.blob();
+    const lien = document.createElement("a");
+    lien.href = URL.createObjectURL(blob);
+    lien.download = "ventes.csv";
+    lien.click();
+    URL.revokeObjectURL(lien.href);
+  } catch (erreur) {
+    afficherToast(erreur.message, true);
+  }
+}
+
+// --- Comptes (gestion + mon mot de passe) -------------------------------------
+async function chargerComptes() {
+  if (etat.role !== "pharmacien") return;
+  try {
+    const comptes = await api("/auth/comptes");
+    $("liste-comptes").innerHTML = comptes.map((c) => (
+      "<li><div class='infos'><div class='nom'>" + echapper(c.nom_utilisateur) + "</div>" +
+      "<div class='detail'>" + c.role + " · créé le " + c.cree_le.slice(0, 10) + "</div></div>" +
+      "<input class='saisie-mdp' type='password' placeholder='Nouveau mdp' data-mdp-compte='" + c.id + "'>" +
+      "<button data-reinit-mdp='" + c.id + "' title='Réinitialiser le mot de passe'>🔑</button></li>"
+    )).join("");
+  } catch (erreur) {
+    afficherToast(erreur.message, true);
+  }
+}
+
+async function creerCompte(evenement) {
+  evenement.preventDefault();
+  try {
+    await api("/auth/comptes", {
+      method: "POST",
+      body: JSON.stringify({
+        nom_utilisateur: $("c-nom").value.trim(),
+        mot_de_passe: $("c-mdp").value,
+        role: $("c-role").value,
+      }),
+    });
+    afficherToast("Compte créé ✓");
+    $("c-nom").value = ""; $("c-mdp").value = "";
+    chargerComptes();
+  } catch (erreur) {
+    afficherToast(erreur.message, true);
+  }
+}
+
+async function reinitialiserMotDePasse(identifiant) {
+  const champ = document.querySelector('[data-mdp-compte="' + identifiant + '"]');
+  const nouveau = champ ? champ.value : "";
+  if (nouveau.length < 8) { afficherToast("Nouveau mot de passe : 8 caractères minimum.", true); return; }
+  try {
+    await api("/auth/comptes/" + identifiant + "/mot_de_passe", {
+      method: "POST",
+      body: JSON.stringify({ nouveau_mot_de_passe: nouveau }),
+    });
+    afficherToast("Mot de passe réinitialisé ✓");
+    chargerComptes();
+  } catch (erreur) {
+    afficherToast(erreur.message, true);
+  }
+}
+
+async function changerMonMotDePasse(evenement) {
+  evenement.preventDefault();
+  try {
+    await api("/auth/mot_de_passe", {
+      method: "POST",
+      body: JSON.stringify({
+        mot_de_passe_actuel: $("m-actuel").value,
+        nouveau_mot_de_passe: $("m-nouveau").value,
+      }),
+    });
+    afficherToast("Mot de passe changé ✓");
+    $("m-actuel").value = ""; $("m-nouveau").value = "";
+  } catch (erreur) {
+    afficherToast(erreur.message, true);
+  }
+}
+
+// --- Journal d'audit -----------------------------------------------------------
+async function chargerJournal() {
+  try {
+    const entrees = await api("/journal");
+    $("liste-journal").innerHTML = entrees.map((e) => (
+      "<li><div class='infos'><div class='nom'>" + echapper(e.action) + "</div>" +
+      "<div class='detail'>" + e.cree_le.slice(0, 16).replace("T", " ") + " · " + echapper(e.auteur) +
+      " · " + echapper(e.details) + "</div></div></li>"
+    )).join("");
+    if (entrees.length === 0) {
+      $("liste-journal").innerHTML = "<li class='sous-titre'>Journal vide.</li>";
+    }
+  } catch (erreur) {
+    afficherToast(erreur.message, true);
+  }
 }
 
 // --- Panier et caisse -----------------------------------------------------
@@ -452,12 +752,17 @@ function rafraichirPanier() {
   $("panier-vide").classList.toggle("cache", etat.panier.length > 0);
   $("liste-panier").innerHTML = etat.panier.map((l) => (
     "<li>" +
-    "<div class='infos'><div class='nom'>" + l.nom + "</div>" +
+    "<div class='infos'><div class='nom'>" + echapper(l.nom) + "</div>" +
     "<div class='detail'>" + formaterPrix(l.prix_vente_min) + " × " + l.quantite + "</div></div>" +
     "<button class='bouton-moins' data-moins='" + l.medicament_id + "'>−</button>" +
     "<button class='bouton-plus' data-plus='" + l.medicament_id + "'>+</button>" +
     "</li>"
   )).join("");
+}
+
+function majAffichagePaiement() {
+  const mode = $("paiement-mode").value;
+  $("paiement-reference").classList.toggle("cache", mode === "especes");
 }
 
 async function encaisser() {
@@ -467,8 +772,21 @@ async function encaisser() {
   }
   const lignes = etat.panier.map((l) => ({ medicament_id: l.medicament_id, quantite: l.quantite }));
   try {
-    const vente = await api("/ventes", { method: "POST", body: JSON.stringify({ lignes }) });
-    afficherToast("Vente enregistrée : " + formaterPrix(vente.total_min) + " ✓");
+    const vente = await api("/ventes", {
+      method: "POST",
+      body: JSON.stringify({
+        lignes,
+        mode_paiement: $("paiement-mode").value,
+        reference_paiement: $("paiement-reference").value.trim(),
+        client_nom: $("client-nom").value.trim(),
+        client_telephone: $("client-tel").value.trim(),
+      }),
+    });
+    afficherToast("Vente enregistrée — Facture " + vente.facture_numero + " ✓");
+    $("facture-encaissee").textContent = "Facture : " + vente.facture_numero +
+      " · " + formaterPrix(vente.total_min) + " · " + vente.mode_paiement;
+    $("client-nom").value = ""; $("client-tel").value = "";
+    $("paiement-reference").value = "";
     etat.panier = [];
     rafraichirPanier();
   } catch (erreur) {
@@ -515,7 +833,12 @@ $("recherche-entrees").addEventListener("input", chargerEntrees);
 $("bouton-inventaire").addEventListener("click", enregistrerInventaire);
 $("formulaire-produit").addEventListener("submit", enregistrerProduit);
 $("bouton-annuler-produit").addEventListener("click", viderFormulaireProduit);
+$("formulaire-fournisseur").addEventListener("submit", enregistrerFournisseur);
+$("bouton-export-ventes").addEventListener("click", exporterVentes);
+$("formulaire-compte").addEventListener("submit", creerCompte);
+$("formulaire-mon-mdp").addEventListener("submit", changerMonMotDePasse);
 $("bouton-encaisser").addEventListener("click", encaisser);
+$("paiement-mode").addEventListener("change", majAffichagePaiement);
 $("formulaire-chat").addEventListener("submit", envoyerQuestion);
 
 for (const bouton of document.querySelectorAll(".barre-navigation button[data-vue]")) {
@@ -530,6 +853,11 @@ document.addEventListener("click", (evenement) => {
   if (cible.dataset.entrer) entrerStock(cible.dataset.entrer);
   if (cible.dataset.editerProduit) editerProduit(cible.dataset.editerProduit);
   if (cible.dataset.supprimerProduit) supprimerProduit(cible.dataset.supprimerProduit, cible);
+  if (cible.dataset.editerFournisseur) editerFournisseur(cible.dataset.editerFournisseur);
+  if (cible.dataset.supprimerFournisseur) supprimerFournisseur(cible.dataset.supprimerFournisseur, cible);
+  if (cible.dataset.detailVente) chargerDetailVente(cible.dataset.detailVente);
+  if (cible.dataset.annulerVente) annulerVente(cible.dataset.annulerVente, cible);
+  if (cible.dataset.reinitMdp) reinitialiserMotDePasse(cible.dataset.reinitMdp);
   if (cible.dataset.plus) modifierQuantite(cible.dataset.plus, +1);
   if (cible.dataset.moins) modifierQuantite(cible.dataset.moins, -1);
 });

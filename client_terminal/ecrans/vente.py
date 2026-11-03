@@ -134,7 +134,10 @@ class EcranVente(Screen):
 
     def _vente_reussie(self, vente: dict) -> None:
         total = self.app.api.formater_prix(vente["total_min"])
-        self.app.notify(f"Vente enregistrée : {total} ✓", severity="information")
+        message = f"Vente enregistrée : {total} ✓"
+        if vente.get("facture_numero"):
+            message += f" — Facture {vente['facture_numero']}"
+        self.app.notify(message, severity="information")
         self.panier.clear()
         self._rafraichir_panier()
         try:

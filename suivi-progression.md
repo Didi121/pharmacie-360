@@ -120,16 +120,16 @@
 ### E6 — Sécurité renforcée
 - [x] **E6.1** Limite anti force-brute sur la connexion (5 échecs / 15 min → 429)
 - [x] **E6.2** Révocation de session : compte supprimé → jeton refusé (401)
-- [ ] **E6.3** Déconnexion automatique du web après inactivité (15 min)
+- [x] **E6.3** Déconnexion automatique du web après inactivité (15 min)
 - [x] **E6.4** Changement de mot de passe par l'utilisateur lui-même
 
 ### E7 — Comptes et audit (interfaces)
-- [ ] **E7.1** Écran « 👥 Comptes » (web) : liste, création, réinitialisation de mot de passe
-- [ ] **E7.2** Écran « 🕵️ Journal » (web) : consultation de l'audit
+- [x] **E7.1** Écran « 👥 Comptes » (web) : liste, création, réinitialisation de mot de passe
+- [x] **E7.2** Écran « 🕵️ Journal » (web) : consultation de l'audit
 
 ### E8 — Péremption et lots (réglementaire)
 - [x] **E8.1** Champs `numero_lot` + `date_peremption` sur les produits (API + formulaires)
-- [ ] **E8.2** Alertes de péremption (écran + tableau de bord)
+- [x] **E8.2** Alertes de péremption (écran + tableau de bord)
 
 ### E9 — Fournisseurs
 - [x] **E9.1** CRUD fournisseurs (API + écran web « 🚚 ») + rattachement aux produits
@@ -138,13 +138,13 @@
 - [x] **E10.1** Client sur la vente (nom + téléphone, fiche légère)
 - [x] **E10.2** Facture normalisée par vente : numéro `F-AAAA-NNNNNNNNN`, séquentiel par année
 - [x] **E10.3** Modes de paiement **espèces / MoMo / carte** + référence de transaction
-- [ ] **E10.4** Écran facture imprimable (web)
+- [x] **E10.4** Écran facture imprimable (web)
 
 ### E11 — Historique des ventes, retours, exports
-- [ ] **E11.1** Écran « 🧾 Ventes » (web) : historique avec détail
+- [x] **E11.1** Écran « 🧾 Ventes » (web) : historique avec détail
 - [x] **E11.2** Annulation de vente (retour → stock restauré + audit)
 - [x] **E11.3** Export CSV des ventes
 
 ### E12 — Vérifications de l'ensemble
-- [ ] **E12.1** Tests bonus écrits et verts (pytest complet)
-- [ ] **E12.2** Vérification navigateur réel (verifier_web étendu) + terminal
+- [x] **E12.1** Tests bonus écrits et verts (pytest complet)
+- [x] **E12.2** Vérification navigateur réel (verifier_web étendu) + terminal

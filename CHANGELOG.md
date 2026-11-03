@@ -28,8 +28,20 @@
 - **Ajouté** : module **produits** (catalogue) : ajouter / modifier / supprimer des articles,
   sur le web (« 📝 Produits ») et le terminal (« 📝 Produits », pharmacien) — l'API existait,
   l'interface manquait
-- **Vérifié** : 68 tests verts, web **9/9** en navigateur réel (dont le cycle complet produits),
-  terminal 7/7 + réactivité
+
+### 0.8.0 — Gestion complète de la pharmacie (2026-11-04)
+- **Sécurité** : limite anti force-brute (5 échecs/15 min → 429), révocation de session
+  (compte supprimé → 401), déconnexion auto du web après 15 min d'inactivité, changement de
+  mot de passe par l'utilisateur, journal d'audit consultable
+- **Réglementaire** : numéros de lot + dates de péremption (alertes à 90 jours), fournisseurs
+  (CRUD + rattachement aux produits)
+- **Facturation normalisée MECeF locale** : chaque vente reçoit un numéro `F-AAAA-NNNNNNNNN`
+  séquentiel par année, écran facture imprimable, historique des ventes avec détail
+- **Paiements** : modes **espèces / MoMo / carte** + référence de transaction
+- **Clients** : fiche légère (nom + téléphone) rattachée à la vente
+- **Retours** : annulation de vente → stock restauré + audit (pharmacien)
+- **Export CSV** des ventes
+- **Vérifié** : 89 tests verts (21 nouveaux), web 9/9 en navigateur réel, terminal 7/7
 
 ---
 

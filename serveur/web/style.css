@@ -51,6 +51,32 @@ input {
 }
 input:focus { outline: 2px solid var(--bord); outline-offset: -1px; }
 
+select {
+  width: 100%;
+  font: inherit;
+  padding: .7rem;
+  border: 1px solid var(--bord);
+  background: var(--fond);
+  color: var(--texte);
+  margin-top: .3rem;
+}
+select:focus { outline: 2px solid var(--bord); outline-offset: -1px; }
+.saisie-mdp { width: 9rem; padding: .45rem; margin: 0; }
+.vente-annulee { opacity: .55; text-decoration: line-through; }
+.facture { margin-top: 1rem; }
+
+/* ---- Impression de la facture ---- */
+@media print {
+  body * { visibility: hidden; }
+  #facture-a-imprimer, #facture-a-imprimer * { visibility: visible; }
+  #facture-a-imprimer {
+    position: absolute;
+    left: 0; top: 0;
+    width: 100%;
+    border: none;
+  }
+}
+
 button {
   font: inherit;
   font-size: 1rem;
@@ -71,15 +97,16 @@ button:active { transform: scale(.98); }
   position: fixed;
   bottom: 0; left: 0; right: 0;
   display: flex;
+  flex-wrap: wrap;               /* beaucoup de modules pour le pharmacien */
   background: var(--fond);
   border-top: 1px solid var(--bord);
   z-index: 10;
 }
 .barre-navigation button {
-  flex: 1;
+  flex: 1 0 12%;
   border: none;
-  font-size: 1.1rem;
-  padding: .7rem 0;
+  font-size: 1rem;
+  padding: .6rem 0;
 }
 .barre-navigation button.actif { background: var(--bord); color: var(--fond); }
 #badge-panier {
