@@ -1,0 +1,107 @@
+"""Client HTTP asynchrone vers l'API du serveur Pharmacie 360.
+
+Tous les appels sont asynchrones (httpx.AsyncClient) : l'interface Textual ne
+se fige jamais pendant une requête réseau. L'adresse du serveur se règle via
+la variable d'environnement PHARMACIE_SERVEUR (défaut : http://127.0.0.1:8000).
+"""
+from __future__ import annotations
+
+import os
+
+import httpx
+
+ADRESSE_SERVEUR = os.getenv("PHARMACIE_SERVEUR", "http://127.0.0.1:8000")
+
+
+class ErreurApi(Exception):
+    """Le serveur a répondu par une erreur, ou est injoignable."""
+
+
+class ClientApi:
+    """Regroupe les appels à l'API, avec des messages d'erreur en français."""
+
+    def __init__(self) -> None:
+        self._client = httpx.AsyncClient(base_url=ADRESSE_SERVEUR, timeout=10.0)
+        self.jeton: str | None = None
+        # Profil monnaie reçu du serveur via /api/sante (mis à jour à la connexion).
+        self.monnaie: dict = {"code": "XOF", "symbole": "FCFA", "divisions": 1}
+
+    def _entetes(self) -> dict:
+        return {"Authorization": f"Bearer {self.jeton}"} if self.jeton else {}
+
+    async def _requete(self, methode: str, chemin: str, **arguments) -> dict:
+        try:
+            reponse = await self._client.request(methode, chemin, **arguments)
+        except httpx.HTTPError as exc:
+            raise ErreurApi(
+                f"Serveur injoignable ({ADRESSE_SERVEUR}). Vérifier qu'il tourne."
+            ) from exc
+        if reponse.status_code >= 400:
+            detail: object = "Erreur inconnue."
+            try:
+                detail = reponse.json().get("detail", detail)
+            except ValueError:
+                pass
+            if isinstance(detail, list) and detail:
+                champ = str(detail[0].get("loc", ["?"])[-1])
+                detail = f"Entrée invalide (champ « {champ} »)."
+            raise ErreurApi(f"Erreur {reponse.status_code} : {detail}")
+        if reponse.status_code == 204:
+            return {}
+        return reponse.json()
+
+    # --- Général -----------------------------------------------------------
+
+    async def sante(self) -> dict:
+        """Interroge le serveur et mémorise le profil monnaie."""
+        donnees = await self._requete("GET", "/api/sante")
+        self.monnaie = donnees.get("monnaie", self.monnaie)
+        return donnees
+
+    # --- Authentification --------------------------------------------------
+
+    async def connexion(self, nom_utilisateur: str, mot_de_passe: str) -> dict:
+        """Se connecte et mémorise le jeton pour les appels suivants."""
+        donnees = await self._requete(
+            "POST", "/api/auth/connexion",
+            json={"nom_utilisateur": nom_utilisateur, "mot_de_passe": mot_de_passe},
+        )
+        self.jeton = donnees["jeton"]
+        return donnees
+
+    # --- Stock -------------------------------------------------------------
+
+    async def lister_medicaments(self, recherche: str = "") -> list[dict]:
+        return await self._requete(
+            "GET", "/api/medicaments",
+            params={"recherche": recherche},
+            headers=self._entetes(),
+        )
+
+    async def alertes(self) -> list[dict]:
+        return await self._requete("GET", "/api/alertes", headers=self._entetes())
+
+    # --- Ventes ------------------------------------------------------------
+
+    async def enregistrer_vente(self, lignes: list[dict]) -> dict:
+        return await self._requete(
+            "POST", "/api/ventes", json={"lignes": lignes}, headers=self._entetes()
+        )
+
+    # --- Assistant IA (phase 5) --------------------------------------------
+
+    async def questionner_assistant(self, question: str) -> dict:
+        return await self._requete(
+            "POST", "/api/assistant/chat", json={"question": question}, headers=self._entetes()
+        )
+
+    # --- Formatage ---------------------------------------------------------
+
+    def formater_prix(self, montant_min: int) -> str:
+        """Affiche un montant (unités mineures) avec la monnaie du serveur."""
+        divisions = self.monnaie.get("divisions", 1)
+        symbole = self.monnaie.get("symbole", "FCFA")
+        valeur = montant_min / divisions
+        if divisions == 1:
+            return f"{valeur:,.0f} {symbole}".replace(",", " ")
+        return f"{valeur:,.2f} {symbole}".replace(",", " ")

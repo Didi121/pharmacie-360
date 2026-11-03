@@ -1,0 +1,54 @@
+"""Écran d'accueil : le menu principal, entièrement cliquable."""
+from __future__ import annotations
+
+from textual.app import ComposeResult
+from textual.containers import Vertical
+from textual.screen import Screen
+from textual.widgets import Button, Static
+
+
+class EcranAccueil(Screen):
+    """Le menu : stock, caisse, alertes, assistant, déconnexion."""
+
+    BINDINGS = [("escape", "deconnexion", "Déconnexion")]
+
+    def __init__(self, nom_utilisateur: str, role: str) -> None:
+        super().__init__()
+        self.nom_utilisateur = nom_utilisateur
+        self.role = role
+
+    def compose(self) -> ComposeResult:
+        with Vertical(id="conteneur"):
+            yield Static("🏥 Pharmacie 360", id="titre")
+            yield Static(
+                f"Connecté : {self.nom_utilisateur} ({self.role})", id="sous-titre"
+            )
+            yield Button("📦 Stock", variant="primary", id="stock")
+            yield Button("🛒 Caisse — nouvelle vente", variant="success", id="vente")
+            yield Button("🔔 Alertes de stock", variant="warning", id="alertes")
+            yield Button("🤖 Assistant IA", id="assistant")
+            yield Button("🚪 Déconnexion", id="deconnexion")
+
+    def on_button_pressed(self, event: Button.Pressed) -> None:
+        identifiant = event.button.id
+        if identifiant == "stock":
+            from .stock import EcranStock
+            self.app.push_screen(EcranStock())
+        elif identifiant == "vente":
+            from .vente import EcranVente
+            self.app.push_screen(EcranVente())
+        elif identifiant == "alertes":
+            from .stock import EcranStock
+            self.app.push_screen(EcranStock(en_alerte=True))
+        elif identifiant == "assistant":
+            from .assistant import EcranAssistant
+            self.app.push_screen(EcranAssistant())
+        elif identifiant == "deconnexion":
+            self._deconnecter()
+
+    def _deconnecter(self) -> None:
+        self.app.api.jeton = None
+        self.app.pop_screen()
+
+    def action_deconnexion(self) -> None:
+        self._deconnecter()

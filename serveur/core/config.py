@@ -32,6 +32,13 @@ SECRET = os.getenv("PHARMACIE_SECRET", "secret-de-developpement-a-changer")
 DUREE_JETON_S = int(os.getenv("PHARMACIE_DUREE_JETON", "43200"))  # 12 heures
 COUT_BCRYPT = int(os.getenv("PHARMACIE_COUT_BCRYPT", "12"))
 
+# --- Assistant IA (phase 5) ---
+# « aucun » (défaut) : l'assistant répond qu'il n'est pas configuré.
+# « ollama » : modèle local gratuit, les données restent sur la machine.
+IA_FOURNISSEUR = os.getenv("PHARMACIE_IA_FOURNISSEUR", "aucun").lower()
+IA_MODELE = os.getenv("PHARMACIE_IA_MODELE", "llama3.2")
+IA_URL = os.getenv("PHARMACIE_IA_URL", "http://localhost:11434")
+
 
 def profil_monnaie() -> dict:
     """Le profil monnaie envoyé aux clients (via /api/sante) pour formater les prix."""

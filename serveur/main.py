@@ -13,6 +13,7 @@ from pathlib import Path
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
+from .api.routes import assistant as routes_assistant
 from .api.routes import auth, stock, ventes
 from .core import base_donnees, config
 
@@ -38,10 +39,11 @@ def sante() -> dict:
     return {"etat": "ok", "monnaie": config.profil_monnaie()}
 
 
-# Les routes de l'API (auth, stock, ventes) sous le préfixe /api.
+# Les routes de l'API (auth, stock, ventes, assistant) sous le préfixe /api.
 app.include_router(auth.routeur)
 app.include_router(stock.routeur)
 app.include_router(ventes.routeur)
+app.include_router(routes_assistant.routeur)
 
 
 # Le client web (téléphone/tablette) est servi à la racine.

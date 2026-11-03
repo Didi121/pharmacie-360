@@ -56,3 +56,7 @@ class LignePanier(BaseModel):
 
 class DemandeVente(BaseModel):
     lignes: list[LignePanier] = Field(min_length=1)
+
+
+class DemandeQuestion(BaseModel):
+    question: str = Field(min_length=1, max_length=1000)

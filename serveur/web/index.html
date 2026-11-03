@@ -4,36 +4,80 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Pharmacie 360</title>
-  <style>
-    body {
-      font-family: system-ui, sans-serif;
-      background: #f4f6f8;
-      color: #1f2937;
-      display: flex;
-      min-height: 100vh;
-      align-items: center;
-      justify-content: center;
-      margin: 0;
-    }
-    .carte {
-      background: #fff;
-      border: 1px solid #e5e7eb;
-      border-radius: 1rem;
-      padding: 2rem;
-      text-align: center;
-      max-width: 26rem;
-    }
-    h1 { margin-top: 0; }
-    code { background: #eef2ff; padding: .2rem .5rem; border-radius: .4rem; }
-  </style>
+  <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <div class="carte">
-    <h1>🏥 Pharmacie 360</h1>
-    <p>Le serveur tourne correctement. ✅</p>
-    <p>Cette page provisoire sera remplacée par l'interface web tactile
-       (téléphone/tablette) en <strong>phase 4</strong>.</p>
-    <p>État du serveur : <code>/api/sante</code></p>
-  </div>
+
+  <!-- ===== Écran de connexion ===== -->
+  <section id="vue-connexion" class="vue">
+    <div class="carte">
+      <h1>🏥 Pharmacie 360</h1>
+      <p class="sous-titre" id="etat-serveur">Contact du serveur…</p>
+      <form id="formulaire-connexion">
+        <label>Nom d'utilisateur
+          <input id="champ-nom" autocomplete="username" required>
+        </label>
+        <label>Mot de passe
+          <input id="champ-mot-de-passe" type="password" autocomplete="current-password" required>
+        </label>
+        <button type="submit" class="principal">Se connecter</button>
+        <p id="erreur-connexion" class="erreur"></p>
+      </form>
+    </div>
+  </section>
+
+  <!-- ===== Application ===== -->
+  <section id="vue-app" class="vue cache">
+    <nav class="barre-navigation">
+      <button data-vue="tableau" class="actif" title="Tableau de bord">📊</button>
+      <button data-vue="stock" title="Stock">📦</button>
+      <button data-vue="caisse" title="Caisse">🛒 <span id="badge-panier">0</span></button>
+      <button data-vue="chat" title="Assistant IA">🤖</button>
+      <button id="bouton-deconnexion" title="Déconnexion">🚪</button>
+    </nav>
+    <main>
+
+      <div id="vue-tableau" class="vue-interne">
+        <h2>📊 Tableau de bord</h2>
+        <div class="grille-statistiques" id="statistiques">
+          <div class="stat"><div class="valeur" id="stat-medicaments">—</div><div class="nom">Médicaments</div></div>
+          <div class="stat"><div class="valeur" id="stat-alertes">—</div><div class="nom">Alertes</div></div>
+          <div class="stat"><div class="valeur" id="stat-ventes">—</div><div class="nom">Ventes du jour</div></div>
+          <div class="stat"><div class="valeur" id="stat-total">—</div><div class="nom">Total du jour</div></div>
+        </div>
+        <p id="message-tableau" class="sous-titre"></p>
+        <h3>🔔 Alertes de stock</h3>
+        <ul id="liste-alertes" class="liste"></ul>
+      </div>
+
+      <div id="vue-stock" class="vue-interne cache">
+        <h2>📦 Stock</h2>
+        <input id="recherche-stock" type="search" placeholder="Rechercher (nom, code…)">
+        <ul id="liste-stock" class="liste"></ul>
+      </div>
+
+      <div id="vue-caisse" class="vue-interne cache">
+        <h2>🛒 Caisse</h2>
+        <ul id="liste-panier" class="liste"></ul>
+        <p id="panier-vide" class="sous-titre">Le panier est vide — ajoutez des articles depuis l'écran 📦.</p>
+        <p id="total-panier" class="total">Total : 0</p>
+        <button id="bouton-encaisser" class="principal">💵 Encaisser</button>
+      </div>
+
+      <div id="vue-chat" class="vue-interne cache">
+        <h2>🤖 Assistant IA</h2>
+        <p class="sous-titre">Posez une question sur le stock — le modèle ne reçoit ni prix ni données personnelles.</p>
+        <div id="historique-chat" class="historique"></div>
+        <form id="formulaire-chat">
+          <input id="champ-question" placeholder="Votre question…" required>
+          <button type="submit" class="principal">Envoyer</button>
+        </form>
+      </div>
+
+    </main>
+  </section>
+
+  <div id="toast"></div>
+  <script src="app.js"></script>
 </body>
 </html>

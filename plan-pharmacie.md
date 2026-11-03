@@ -44,7 +44,7 @@ Tous les appareils s'y connectent ; personne ne touche jamais la base directemen
 
 ```
                  ┌───────────────────────┐
-   PC pharmacie  │   client-terminal     │  interface terminal cliquable (Textual)
+   PC pharmacie  │   client_terminal     │  interface terminal cliquable (Textual)
                  └──────────┬────────────┘
                             │ HTTP/HTTPS (API)
    Téléphone /    ┌──────────▼────────────┐
@@ -116,7 +116,7 @@ pharmacie/
 │       ├── style.css
 │       └── app.js             # JavaScript simple (fetch), sans framework
 │
-├── client-terminal/           # interface PC : moderne, cliquable, rapide
+├── client_terminal/           # interface PC : moderne, cliquable, rapide
 │   ├── __init__.py
 │   ├── __main__.py            # permet : python -m client_terminal
 │   ├── main.py                # application Textual
@@ -334,7 +334,7 @@ phase suivante qu'après validation ensemble.
 - Tests : `test_api.py` (TestClient : connexion, 401/403, vente complète).
 - **Ça marche si** : `pytest` est vert ; un `curl` permet de se connecter, lister le stock, vendre ; sans jeton → 401.
 
-### Phase 3 — Client terminal (`client-terminal/`) — le PC de la pharmacie
+### Phase 3 — Client terminal (`client_terminal/`) — le PC de la pharmacie
 - App **Textual** : écrans connexion → accueil → stock → caisse.
 - **Cliquable à la souris** (boutons, tableau triable) + navigation clavier.
 - `api_client.py` : appels HTTP **asynchrones** (l'interface ne se fige jamais).

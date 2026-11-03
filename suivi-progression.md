@@ -25,7 +25,7 @@
 
 ## Phase 0 — Socle du projet
 
-- [x] **T0.1** Créer le dossier `pharmacie/` avec l'arborescence du plan (`serveur/`, `client-terminal/`, `tests/`, `scripts/`) — *vérif : l'arborescence correspond au plan*
+- [x] **T0.1** Créer le dossier `pharmacie/` avec l'arborescence du plan (`serveur/`, `client_terminal/`, `tests/`, `scripts/`) — *vérif : l'arborescence correspond au plan*
 - [x] **T0.2** Créer l'environnement virtuel `.venv` et installer `requirements.txt` — *vérif : `.venv/bin/python -c "import fastapi, textual, httpx, bcrypt, jwt, dotenv"` ne produit aucune erreur*
 - [x] **T0.3** Créer `.gitignore`, `.env.example`, `README.md`, `pyproject.toml` — *vérif : les 4 fichiers existent ; le README contient présentation, installation, démarrage rapide et renvoi vers le plan ; `.gitignore` exclut `.env`, `*.db` et `.venv/`*
 - [x] **T0.4** `git init` + premier commit — *vérif : `git log` affiche au moins un commit*
@@ -52,7 +52,7 @@
 - [x] **T2.6** `scripts/creer_compte.py` : création du **premier** compte (amorçage) — *vérif : le script crée un compte avec lequel on se connecte*
 - [x] **T2.7** Validation de phase 2 — *vérif : `pytest` 100 % vert (49 tests) + scénario `curl` complet (connexion → ajout → vente → alerte) + commit*
 
-## Phase 3 — Client terminal (`client-terminal/`)
+## Phase 3 — Client terminal (`client_terminal/`)
 
 - [ ] **T3.1** `main.py` : application Textual + navigation entre écrans — *vérif : TUI-01*
 - [ ] **T3.2** `api_client.py` : client HTTP asynchrone vers l'API — *vérif : TUI-07 (jamais figé)*

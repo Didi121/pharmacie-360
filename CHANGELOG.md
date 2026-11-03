@@ -54,7 +54,7 @@
 
 ## [0.1.0] — 2026-11-03
 ### Ajouté
-- Structure des dossiers (`serveur/`, `client-terminal/`, `tests/`, `scripts/`)
+- Structure des dossiers (`serveur/`, `client_terminal/`, `tests/`, `scripts/`)
 - Environnement virtuel et `requirements.txt`
 - `.gitignore`, `.env.example`, `README.md`, configuration pytest
 - `serveur/main.py` minimal : route `GET /api/sante` (état du serveur + profil monnaie FCFA) et page d'accueil provisoire
