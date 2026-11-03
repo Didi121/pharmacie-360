@@ -4,6 +4,7 @@ from __future__ import annotations
 from textual import work
 from textual.app import ComposeResult
 from textual.containers import Horizontal, Vertical
+from textual.css.query import NoMatches
 from textual.screen import Screen
 from textual.widgets import Button, DataTable, Input, Static
 
@@ -66,7 +67,7 @@ class EcranVente(Screen):
 
     def ajouter_au_panier(self) -> None:
         if self.selection is None:
-            self.notify("Sélectionnez d'abord une ligne du tableau.", severity="warning")
+            self.app.notify("Sélectionnez d'abord une ligne du tableau.", severity="warning")
             return
         medicament = next(
             (m for m in self.medicaments if str(m["id"]) == self.selection), None
@@ -76,10 +77,10 @@ class EcranVente(Screen):
         try:
             quantite = int(self.query_one("#quantite", Input).value.strip())
         except ValueError:
-            self.notify("Quantité invalide.", severity="error")
+            self.app.notify("Quantité invalide.", severity="error")
             return
         if quantite <= 0:
-            self.notify("Quantité invalide.", severity="error")
+            self.app.notify("Quantité invalide.", severity="error")
             return
         if medicament["id"] not in self.panier:
             self.panier[medicament["id"]] = {"med": medicament, "quantite": 0}
@@ -87,9 +88,14 @@ class EcranVente(Screen):
         self._rafraichir_panier()
 
     def _rafraichir_panier(self) -> None:
+        try:
+            panier = self.query_one("#panier", Static)
+            total = self.query_one("#total", Static)
+        except NoMatches:
+            return  # écran quitté pendant l'appel réseau
         if not self.panier:
-            self.query_one("#panier", Static).update("Panier vide.")
-            self.query_one("#total", Static).update("Total : 0")
+            panier.update("Panier vide.")
+            total.update("Total : 0")
             return
         lignes = []
         for element in self.panier.values():
@@ -99,19 +105,17 @@ class EcranVente(Screen):
                 f"- {medicament['nom']} × {element['quantite']} — "
                 f"{self.app.api.formater_prix(montant)}"
             )
-        total = sum(
+        total_panier = sum(
             e["med"]["prix_vente_min"] * e["quantite"] for e in self.panier.values()
         )
-        self.query_one("#panier", Static).update("\n".join(lignes))
-        self.query_one("#total", Static).update(
-            f"Total : {self.app.api.formater_prix(total)}"
-        )
+        panier.update("\n".join(lignes))
+        total.update(f"Total : {self.app.api.formater_prix(total_panier)}")
 
     # --- Encaissement ------------------------------------------------------
 
     def _encaisser(self) -> None:
         if not self.panier:
-            self.notify("Le panier est vide.", severity="warning")
+            self.app.notify("Le panier est vide.", severity="warning")
             return
         lignes = [
             {"medicament_id": identifiant, "quantite": element["quantite"]}
@@ -130,13 +134,17 @@ class EcranVente(Screen):
 
     def _vente_reussie(self, vente: dict) -> None:
         total = self.app.api.formater_prix(vente["total_min"])
-        self.notify(f"Vente enregistrée : {total} ✓", severity="information")
+        self.app.notify(f"Vente enregistrée : {total} ✓", severity="information")
         self.panier.clear()
         self._rafraichir_panier()
-        self.charger(self.query_one("#recherche", Input).value)
+        try:
+            recherche = self.query_one("#recherche", Input).value
+        except NoMatches:
+            return
+        self.charger(recherche)
 
     def _notifier_erreur(self, message: str) -> None:
-        self.notify(f"❌ {message}", severity="error")
+        self.app.notify(f"❌ {message}", severity="error")
 
     # --- Chargement --------------------------------------------------------
 
@@ -150,7 +158,10 @@ class EcranVente(Screen):
         self._remplir_tableau()
 
     def _remplir_tableau(self) -> None:
-        tableau = self.query_one("#tableau", DataTable)
+        try:
+            tableau = self.query_one("#tableau", DataTable)
+        except NoMatches:
+            return  # écran quitté pendant l'appel réseau
         tableau.clear()
         for medicament in self.medicaments:
             tableau.add_row(

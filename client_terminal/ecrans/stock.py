@@ -4,6 +4,7 @@ from __future__ import annotations
 from textual import work
 from textual.app import ComposeResult
 from textual.containers import Horizontal, Vertical
+from textual.css.query import NoMatches
 from textual.screen import Screen
 from textual.widgets import Button, DataTable, Input, Static
 
@@ -61,7 +62,10 @@ class EcranStock(Screen):
         self._remplir()
 
     def _remplir(self) -> None:
-        tableau = self.query_one("#tableau", DataTable)
+        try:
+            tableau = self.query_one("#tableau", DataTable)
+        except NoMatches:
+            return  # écran quitté pendant l'appel réseau
         tableau.clear()
         for medicament in self.medicaments:
             stock_valeur = medicament["stock"]
@@ -78,7 +82,10 @@ class EcranStock(Screen):
         self._maj("#etat", f"{len(self.medicaments)} médicament(s) affiché(s)")
 
     def _maj(self, identifiant: str, texte: str) -> None:
-        self.query_one(identifiant, Static).update(texte)
+        try:
+            self.query_one(identifiant, Static).update(texte)
+        except NoMatches:
+            pass
 
     def action_retour(self) -> None:
         self.app.pop_screen()

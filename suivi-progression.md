@@ -69,14 +69,14 @@
 - [x] **T4.3** `app.js` : appels `fetch` vers l'API, sans framework — *vérif : WEB-03 (données affichées)*
 - [x] **T4.4** Écrans : connexion, tableau de bord, stock, caisse — *vérif : WEB-02, WEB-04, WEB-05*
 - [x] **T4.5** Temps réel entre le terminal et le web — *vérif : WEB-07*
-- [ ] **T4.6** Validation de phase 4 — *vérif : WEB-01 à WEB-07 cochés sur un vrai téléphone + commit* — ⚠ code livré et servi (200) ; à valider sur téléphone réel
+- [ ] **T4.6** Validation de phase 4 — *vérif : WEB-01 à WEB-07 cochés sur un vrai téléphone + commit* — ⚠ à valider dans TON navigateur : lancer le serveur (`uvicorn serveur.main:app`) puis ouvrir http://localhost:8000 (PC ou téléphone)
 
 ## Phase 5 — Assistant IA (`serveur/services/`)
 
 - [x] **T5.1** `assistant.py` : interface abstraite + liste blanche de contexte (règles de confidentialité) — *vérif : IA-01, IA-03*
 - [ ] **T5.2** Implémentation **Ollama** (modèle local) — *vérif : IA-02* — ⚠ code livré, testé avec un modèle factice ; nécessite l'installation d'Ollama sur la machine
 - [x] **T5.3** Chat dans le terminal — *vérif : IA-04*
-- [ ] **T5.4** Chat sur le web — *vérif : IA-05* — ⚠ code livré (app.js valide) ; à vérifier dans un navigateur réel
+- [ ] **T5.4** Chat sur le web — *vérif : IA-05* — ⚠ à tester dans TON navigateur : écran 🤖 du web (le modèle par défaut répond « non configuré »)
 - [x] **T5.5** Vérification de la remplaçabilité (Ollama → cloud en un fichier) — *vérif : IA-06*
 - [ ] **T5.6** Validation de phase 5 — *vérif : IA-01 à IA-06 cochés + commit* — ⚠ en attente d'Ollama et du test navigateur
 
@@ -84,7 +84,7 @@
 
 - [ ] **T6.1** Tailscale sur le PC et le téléphone — *vérif : SYS-01 (accès 4G, HTTPS vert)* — ⚠ à faire sur les appareils réels (voir GUIDE-MAINTENANCE §2 et SECURITE)
 - [ ] **T6.2** `scripts/sauvegarde.sh` + tâche cron quotidienne — *vérif : SYS-03* — ⚠ script livré ET testé (sauvegarde + rotation) ; reste à installer la ligne cron (GUIDE-MAINTENANCE §3)
-- [ ] **T6.3** `pharmacie.service` (systemd) : démarrage automatique — *vérif : SYS-02 (test après reboot)* — ⚠ fichier livré avec les bons chemins ; reste `sudo systemctl enable --now pharmacie` (GUIDE-MAINTENANCE §2)
+- [ ] **T6.3** `pharmacie.service` (systemd) : démarrage automatique — *vérif : SYS-02 (test après reboot)* — ⚠ unit validée par `systemd-analyze verify` ✓ ; reste `sudo systemctl enable --now pharmacie` (GUIDE-MAINTENANCE §2)
 - [x] **T6.4** Restauration d'une sauvegarde testée — *vérif : SYS-04*
 - [ ] **T6.5** Comptes réels créés + secret `.env` fort + `scripts/reinitialiser_mot_de_passe.py` — *vérif : SYS-05, SYS-06, et le script réinitialise un mot de passe* — ⚠ .env avec secret fort créé ✓ et script testé ✓ ; restent les comptes réels (noms à décider)
 - [ ] **T6.6** Validation de phase 6 — *vérif : SYS-01 à SYS-06 cochés + commit final* — ⚠ en attente des actions ci-dessus

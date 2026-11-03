@@ -7,6 +7,27 @@
 
 ---
 
+## Séance du 2026-11-04 — Tests restants : TUI-07 vérifié, navigateur prêt pour l'utilisateur
+
+**Ce qui a été fait** :
+- **TUI-07 vérifié automatiquement** (`scripts/verifier_reactivite.py`) : réseau simulé à 2 s
+  par réponse → retour en 0,38 s, saisie en 0,17 s, réponse affichée sans erreur après départ
+  de l'écran. L'interface ne fige jamais.
+- Robustesse ajoutée : quitter un écran pendant un appel réseau ne produit plus d'erreur
+  (gardes `NoMatches`), notifications via `app.notify` (toujours valides).
+- Web : **temps réel** ajouté (rafraîchissement automatique toutes les 10 s — WEB-07) et
+  stock visible dans la liste des articles.
+- `scripts/verifier_web.py` prêt : vérifie le web dans un vrai navigateur (Firefox headless,
+  360 px) via geckodriver — **à lancer ensemble quand l'utilisateur voudra tester**.
+- Unité systemd validée par `systemd-analyze verify` ✓.
+- Suite : 61 tests verts, terminal vérifié 7/7, tableau de bord à jour (36/45, 65/76).
+
+**Prochaine étape (avec l'utilisateur, dans SON navigateur)** :
+- Lancer le serveur, ouvrir http://localhost:8000 (PC ou téléphone) et dérouler WEB-02→07 + IA-05,
+  puis cocher ensemble. Resteront alors : IA-02 (Ollama), SYS-01/02/03 (Tailscale, reboot, cron).
+
+---
+
 ## Séance du 2026-11-03 (fin) — Phases 3 à 6 : code livré, validations utilisateur en attente
 
 **Ce qui a été fait** :

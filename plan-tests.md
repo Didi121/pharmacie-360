@@ -119,10 +119,10 @@ Colonne "Vérifié" à cocher quand le test est écrit ET passe.
 | TUI-04 | La recherche filtre | taper "para" ne montre que les correspondances | ✅ |
 | TUI-05 | Tout est faisable à la souris ET au clavier | chaque action a un bouton cliquable + un raccourci | ✅ |
 | TUI-06 | Une vente complète fonctionne | panier → encaissement → le stock affiché diminue | ✅ |
-| TUI-07 | L'interface ne se fige jamais | pendant un appel réseau lent, l'écran reste réactif | ⬜ |
+| TUI-07 | L'interface ne se fige jamais | pendant un appel réseau lent, l'écran reste réactif (vérifié automatiquement : réponse 0,4 s pendant un appel de 2 s) | ✅ |
 | TUI-08 | Cohérence avec le web | une vente au terminal est visible sur le web (et inversement) | ✅ |
 
-### WEB — client web (phase 4, tests **manuels** sur téléphone/tablette)
+### WEB — client web (phase 4, tests **manuels** — à faire dans TON navigateur : lancer le serveur puis ouvrir http://localhost:8000, PC ou téléphone)
 
 | ID | Scénario | Comment vérifier | Vérifié |
 |---|---|---|---|
@@ -176,10 +176,10 @@ Colonne "Vérifié" à cocher quand le test est écrit ET passe.
 | STO | 12 | 0 | 12 | 12/12 ✅ |
 | VEN | 10 | 0 | 10 | 10/10 ✅ |
 | API | 17 | 0 | 17 | 17/17 ✅ |
-| TUI | 0 | 8 | 8 | 7/8 🔄 |
+| TUI | 0 | 8 | 8 | 8/8 ✅ |
 | WEB | 0 | 7 | 7 | 1/7 🔄 |
 | IA | 0 | 6 | 6 | 4/6 🔄 |
 | SYS | 0 | 6 | 6 | 3/6 🔄 |
-| **Total** | **49** | **27** | **76** | **64/76** |
+| **Total** | **49** | **27** | **76** | **65/76** |
 
-Mettre à jour cette ligne à chaque session : `64/76 tests vérifiés`.
+Mettre à jour cette ligne à chaque session : `65/76 tests vérifiés`.

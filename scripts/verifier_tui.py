@@ -18,6 +18,8 @@ async def attendre_jusqua(pilot, nom_ecran: str, essais: int = 200) -> None:
     """Attend que l'écran courant soit l'écran voulu (avec de vrais délais)."""
     for _ in range(essais):
         if pilot.app.screen.__class__.__name__ == nom_ecran:
+            # Laisser la mise en page de l'écran se terminer avant d'y cliquer.
+            await pilot.pause(delay=0.3)
             return
         await pilot.pause(delay=0.05)
     raise AssertionError(

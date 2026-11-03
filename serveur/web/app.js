@@ -4,7 +4,6 @@
    Pharmacie 360 — client web (téléphone/tablette)
    Aucun framework : HTML + CSS + fetch. Tout le reste est côté serveur.
    ============================================================ */
-
 // --- État de la session ----------------------------------------------
 const etat = {
   jeton: localStorage.getItem("pharmacie_jeton") || null,
@@ -62,21 +61,33 @@ async function api(chemin, options = {}) {
 }
 
 // --- Navigation entre les écrans ---------------------------------------
+let vueActive = "tableau";
+
 function changerVue(nom) {
+  vueActive = nom;
   for (const element of document.querySelectorAll(".vue-interne")) {
     element.classList.toggle("cache", element.id !== "vue-" + nom);
   }
   for (const bouton of document.querySelectorAll(".barre-navigation button[data-vue]")) {
     bouton.classList.toggle("actif", bouton.dataset.vue === nom);
   }
+  rafraichirVueActive();
+}
+
+// Temps réel : la vue active se rafraîchit toute seule (une vente faite au
+// terminal apparaît sur le web sans recharger la page — test WEB-07).
+function rafraichirVueActive() {
+  if (!etat.jeton) return;
   const actions = {
     tableau: chargerTableau,
     stock: chargerStock,
     caisse: rafraichirPanier,
     chat: () => {},
   };
-  actions[nom]();
+  actions[vueActive]();
 }
+
+setInterval(rafraichirVueActive, 10000);
 
 // --- Connexion / déconnexion -------------------------------------------
 async function verifierServeur() {
@@ -167,7 +178,8 @@ async function chargerStock() {
       return (
         "<li>" +
         "<div class='infos'><div class='nom'>" + m.nom + "</div>" +
-        "<div class='detail'>" + m.code + (m.forme ? " · " + m.forme : "") + "</div></div>" +
+        "<div class='detail'>" + m.code + (m.forme ? " · " + m.forme : "") +
+        " · stock : <span data-stock='" + m.id + "'>" + m.stock + "</span></div></div>" +
         "<span class='prix" + faible + "'>" + formaterPrix(m.prix_vente_min) + "</span>" +
         "<button class='bouton-ajouter' data-ajouter='" + m.id + "' title='Ajouter au panier'>➕</button>" +
         "</li>"

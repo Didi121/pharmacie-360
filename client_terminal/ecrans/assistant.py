@@ -8,6 +8,7 @@ from __future__ import annotations
 from textual import work
 from textual.app import ComposeResult
 from textual.containers import Horizontal, Vertical
+from textual.css.query import NoMatches
 from textual.screen import Screen
 from textual.widgets import Button, Input, Static
 
@@ -53,7 +54,10 @@ class EcranAssistant(Screen):
         self._maj("#reponse", donnees.get("reponse", ""))
 
     def _maj(self, identifiant: str, texte: str) -> None:
-        self.query_one(identifiant, Static).update(texte)
+        try:
+            self.query_one(identifiant, Static).update(texte)
+        except NoMatches:
+            pass  # écran quitté pendant l'appel réseau
 
     def action_retour(self) -> None:
         self.app.pop_screen()

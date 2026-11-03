@@ -33,6 +33,10 @@
 ### Ajouté
 - Interface web tactile mobile-first (HTML/CSS/JS sans framework) : connexion, tableau de bord,
   stock avec recherche, caisse avec panier, chat
+- Temps réel : la vue active se rafraîchit toute seule toutes les 10 s (une vente faite au
+  terminal apparaît sur le web sans recharger)
+- Stock affiché dans la liste des articles du web
+- `scripts/verifier_web.py` : vérification dans un vrai navigateur (Firefox headless, 360 px)
 - Vérifié : page, CSS et JS servis (200), syntaxe JS validée (`node --check`)
 
 ## [0.4.0] — 2026-11-03
@@ -42,10 +46,12 @@
 - Client HTTP asynchrone (`client_terminal/api_client.py`) — l'interface ne se fige jamais
 - `scripts/verifier_tui.py` : pilotage automatique de l'interface (7 étapes, dont une vente réelle
   et la cohérence avec l'API)
+- `scripts/verifier_reactivite.py` : TUI-07 vérifié (réponse 0,4 s pendant un appel réseau de 2 s)
 ### Corrigé
 - Dossier renommé `client-terminal` → `client_terminal` (importable en Python)
 - Touche Échap (`escape`) et mise à jour de l'interface depuis les workers asynchrones (Textual 8)
 - Boutons poussés hors écran par les champs dans les rangées horizontales (CSS `width: 1fr`)
+- Quitter un écran pendant un appel réseau en cours ne produit plus d'erreur (gardes `NoMatches`)
 
 ## [0.3.0] — 2026-11-03
 ### Ajouté
