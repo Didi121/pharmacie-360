@@ -1,0 +1,28 @@
+# Service systemd pour Pharmacie 360.
+#
+# Installation (une seule fois) — voir GUIDE-MAINTENANCE.md §2 :
+#   sudo cp scripts/pharmacie.service /etc/systemd/system/pharmacie.service
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now pharmacie
+#
+# Vérification :
+#   systemctl status pharmacie
+#   journalctl -u pharmacie -f
+#
+# ⚠ Adapter User / WorkingDirectory / ExecStart si le projet est déplacé.
+
+[Unit]
+Description=Serveur Pharmacie 360 (FastAPI/uvicorn)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=abdyhw
+WorkingDirectory=/home/abdyhw/Bureau/py/pharmacie
+ExecStart=/home/abdyhw/Bureau/py/pharmacie/.venv/bin/uvicorn serveur.main:app --host 0.0.0.0 --port 8000
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

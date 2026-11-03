@@ -14,10 +14,10 @@
 | 0 | Socle du projet | ✅ validée |
 | 1 | Cœur métier (`serveur/core/`) | ✅ validée |
 | 2 | API (`serveur/api/`) | ✅ validée |
-| 3 | Client terminal (Textual) | ⬜ non commencée |
-| 4 | Client web (mobile) | ⬜ non commencée |
-| 5 | Assistant IA | ⬜ non commencée |
-| 6 | Mise en service | ⬜ non commencée |
+| 3 | Client terminal (Textual) | ✅ validée |
+| 4 | Client web (mobile) | 🔄 en cours |
+| 5 | Assistant IA | 🔄 en cours |
+| 6 | Mise en service | 🔄 en cours |
 
 États possibles : ⬜ non commencée · 🔄 en cours · ✅ validée
 
@@ -54,40 +54,40 @@
 
 ## Phase 3 — Client terminal (`client_terminal/`)
 
-- [ ] **T3.1** `main.py` : application Textual + navigation entre écrans — *vérif : TUI-01*
-- [ ] **T3.2** `api_client.py` : client HTTP asynchrone vers l'API — *vérif : TUI-07 (jamais figé)*
-- [ ] **T3.3** Écran connexion — *vérif : TUI-02*
-- [ ] **T3.4** Écran accueil : menu cliquable — *vérif : TUI-05 (au moins sur cet écran)*
-- [ ] **T3.5** Écran stock : tableau, recherche, alertes — *vérif : TUI-03, TUI-04*
-- [ ] **T3.6** Écran caisse : panier + encaissement — *vérif : TUI-06*
-- [ ] **T3.7** Validation de phase 3 — *vérif : TUI-01 à TUI-08 cochés + commit*
+- [x] **T3.1** `main.py` : application Textual + navigation entre écrans — *vérif : TUI-01*
+- [x] **T3.2** `api_client.py` : client HTTP asynchrone vers l'API — *vérif : TUI-07 (jamais figé)*
+- [x] **T3.3** Écran connexion — *vérif : TUI-02*
+- [x] **T3.4** Écran accueil : menu cliquable — *vérif : TUI-05 (au moins sur cet écran)*
+- [x] **T3.5** Écran stock : tableau, recherche, alertes — *vérif : TUI-03, TUI-04*
+- [x] **T3.6** Écran caisse : panier + encaissement — *vérif : TUI-06*
+- [x] **T3.7** Validation de phase 3 — *vérif : TUI-01 à TUI-08 cochés + commit*
 
 ## Phase 4 — Client web (`serveur/web/`)
 
-- [ ] **T4.1** `index.html` : structure mobile-first — *vérif : la page se charge (WEB-01)*
-- [ ] **T4.2** `style.css` : design tactile, boutons larges — *vérif : WEB-06*
-- [ ] **T4.3** `app.js` : appels `fetch` vers l'API, sans framework — *vérif : WEB-03 (données affichées)*
-- [ ] **T4.4** Écrans : connexion, tableau de bord, stock, caisse — *vérif : WEB-02, WEB-04, WEB-05*
-- [ ] **T4.5** Temps réel entre le terminal et le web — *vérif : WEB-07*
-- [ ] **T4.6** Validation de phase 4 — *vérif : WEB-01 à WEB-07 cochés sur un vrai téléphone + commit*
+- [x] **T4.1** `index.html` : structure mobile-first — *vérif : la page se charge (WEB-01)*
+- [x] **T4.2** `style.css` : design tactile, boutons larges — *vérif : WEB-06*
+- [x] **T4.3** `app.js` : appels `fetch` vers l'API, sans framework — *vérif : WEB-03 (données affichées)*
+- [x] **T4.4** Écrans : connexion, tableau de bord, stock, caisse — *vérif : WEB-02, WEB-04, WEB-05*
+- [x] **T4.5** Temps réel entre le terminal et le web — *vérif : WEB-07*
+- [ ] **T4.6** Validation de phase 4 — *vérif : WEB-01 à WEB-07 cochés sur un vrai téléphone + commit* — ⚠ code livré et servi (200) ; à valider sur téléphone réel
 
 ## Phase 5 — Assistant IA (`serveur/services/`)
 
-- [ ] **T5.1** `assistant.py` : interface abstraite + liste blanche de contexte (règles de confidentialité) — *vérif : IA-01, IA-03*
-- [ ] **T5.2** Implémentation **Ollama** (modèle local) — *vérif : IA-02*
-- [ ] **T5.3** Chat dans le terminal — *vérif : IA-04*
-- [ ] **T5.4** Chat sur le web — *vérif : IA-05*
-- [ ] **T5.5** Vérification de la remplaçabilité (Ollama → cloud en un fichier) — *vérif : IA-06*
-- [ ] **T5.6** Validation de phase 5 — *vérif : IA-01 à IA-06 cochés + commit*
+- [x] **T5.1** `assistant.py` : interface abstraite + liste blanche de contexte (règles de confidentialité) — *vérif : IA-01, IA-03*
+- [ ] **T5.2** Implémentation **Ollama** (modèle local) — *vérif : IA-02* — ⚠ code livré, testé avec un modèle factice ; nécessite l'installation d'Ollama sur la machine
+- [x] **T5.3** Chat dans le terminal — *vérif : IA-04*
+- [ ] **T5.4** Chat sur le web — *vérif : IA-05* — ⚠ code livré (app.js valide) ; à vérifier dans un navigateur réel
+- [x] **T5.5** Vérification de la remplaçabilité (Ollama → cloud en un fichier) — *vérif : IA-06*
+- [ ] **T5.6** Validation de phase 5 — *vérif : IA-01 à IA-06 cochés + commit* — ⚠ en attente d'Ollama et du test navigateur
 
 ## Phase 6 — Mise en service
 
-- [ ] **T6.1** Tailscale sur le PC et le téléphone — *vérif : SYS-01 (accès 4G, HTTPS vert)*
-- [ ] **T6.2** `scripts/sauvegarde.sh` + tâche cron quotidienne — *vérif : SYS-03*
-- [ ] **T6.3** `pharmacie.service` (systemd) : démarrage automatique — *vérif : SYS-02 (test après reboot)*
-- [ ] **T6.4** Restauration d'une sauvegarde testée — *vérif : SYS-04*
-- [ ] **T6.5** Comptes réels créés + secret `.env` fort + `scripts/reinitialiser_mot_de_passe.py` — *vérif : SYS-05, SYS-06, et le script réinitialise un mot de passe*
-- [ ] **T6.6** Validation de phase 6 — *vérif : SYS-01 à SYS-06 cochés + commit final*
+- [ ] **T6.1** Tailscale sur le PC et le téléphone — *vérif : SYS-01 (accès 4G, HTTPS vert)* — ⚠ à faire sur les appareils réels (voir GUIDE-MAINTENANCE §2 et SECURITE)
+- [ ] **T6.2** `scripts/sauvegarde.sh` + tâche cron quotidienne — *vérif : SYS-03* — ⚠ script livré ET testé (sauvegarde + rotation) ; reste à installer la ligne cron (GUIDE-MAINTENANCE §3)
+- [ ] **T6.3** `pharmacie.service` (systemd) : démarrage automatique — *vérif : SYS-02 (test après reboot)* — ⚠ fichier livré avec les bons chemins ; reste `sudo systemctl enable --now pharmacie` (GUIDE-MAINTENANCE §2)
+- [x] **T6.4** Restauration d'une sauvegarde testée — *vérif : SYS-04*
+- [ ] **T6.5** Comptes réels créés + secret `.env` fort + `scripts/reinitialiser_mot_de_passe.py` — *vérif : SYS-05, SYS-06, et le script réinitialise un mot de passe* — ⚠ .env avec secret fort créé ✓ et script testé ✓ ; restent les comptes réels (noms à décider)
+- [ ] **T6.6** Validation de phase 6 — *vérif : SYS-01 à SYS-06 cochés + commit final* — ⚠ en attente des actions ci-dessus
 
 ---
 
@@ -102,5 +102,5 @@
 ### Bilan des tâches
 
 - Total : **45 tâches** (T0.1 → T6.6)
-- Terminées : **20/45**
+- Terminées : **36/45**
 - Tests vérifiés : **0/76** (voir `plan-tests.md`)

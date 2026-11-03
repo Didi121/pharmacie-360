@@ -411,5 +411,18 @@ phase suivante qu'après validation ensemble.
 
 ## 13. Prochaine étape
 
-Passer en **mode Build** pour démarrer la **Phase 0**, puis enchaîner les phases une à une,
-chacune validée par les tests (`pytest`) et un essai manuel avant de passer à la suivante.
+Les phases 0 à 3 sont validées ; les phases 4 à 6 sont livrées et en cours de validation
+finale (voir `suivi-progression.md` : 36/45 tâches, 64/76 tests vérifiés). Les dernières
+actions se font sur les appareils réels (Tailscale, cron, systemd, comptes, téléphone).
+
+## 14. Évolutions du plan (consignées au fil de l'eau)
+
+- **2026-11-03** — Dossier du client terminal renommé `client-terminal/` → `client_terminal/`
+  (un tiret rend le paquet non importable en Python).
+- **2026-11-03** — Textual 8 exécute les workers asynchrones sur la boucle d'événements :
+  l'interface se met à jour directement (pas de `call_from_thread`).
+- **2026-11-03** — SQLite + FastAPI : `check_same_thread=False` (une connexion par requête,
+  jamais d'accès concurrent) pour les routes asynchrones.
+- **2026-11-03** — `scripts/verifier_tui.py` ajouté : pilotage automatique de l'interface
+  terminal (vérification bonus, hors plan des 76 tests).
+- **2026-11-03** — 5 tests bonus `tests/test_assistant.py` (liste blanche, modèle factice, route).

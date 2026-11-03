@@ -7,6 +7,39 @@
 
 ---
 
+## Séance du 2026-11-03 (fin) — Phases 3 à 6 : code livré, validations utilisateur en attente
+
+**Ce qui a été fait** :
+- Phase 3 — Client terminal Textual complet, **vérifié par pilotage automatique** (7 étapes :
+  connexion, accueil, stock, recherche clavier, caisse, vente réelle, assistant).
+- Phase 4 — Client web mobile (HTML/CSS/JS sans framework) : servi (200) et syntaxe JS validée.
+- Phase 5 — Assistant IA : interface + liste blanche (jamais de prix ni de données personnelles),
+  route `/api/assistant/chat`, chat terminal (vérifié) et web ; 5 tests bonus.
+- Phase 6 — `sauvegarde.sh` (testée, rotation incluse), `reinitialiser_mot_de_passe.py` (testé),
+  `pharmacie.service`, `.env` avec secret fort. **Exercice de restauration réussi** (stock restauré).
+- Suite de tests : **61 passés** (49 du plan + 7 bonus assistant/TUI + cas paramétrés).
+
+**Problèmes rencontrés et solutions** (mémoire pour la suite) :
+- Dossier `client-terminal` non importable en Python → renommé `client_terminal`.
+- Textual 8 exécute les workers asynchrones sur la boucle d'événements → mise à jour directe
+  de l'interface (pas de `call_from_thread`).
+- SQLite + FastAPI : connexion ouverte dans un thread, utilisée dans un autre →
+  `check_same_thread=False` (une connexion par requête, jamais d'accès concurrent).
+- Boutons poussés hors écran par les champs dans les rangées horizontales → CSS `width: 1fr`.
+- `pilot.pause()` ne laisse pas passer de vrai temps → attente avec `pause(delay=…)`.
+
+**Restant (actions à faire sur les appareils réels)** :
+- [ ] Installer Tailscale (PC + téléphone) puis `tailscale serve --bg 8000`
+- [ ] Installer la ligne cron de sauvegarde quotidienne (GUIDE-MAINTENANCE §3)
+- [ ] Activer le service : `sudo cp scripts/pharmacie.service /etc/systemd/system/` puis `sudo systemctl enable --now pharmacie`
+- [ ] Créer les comptes réels : `python -m scripts.creer_compte …`
+- [ ] Tester sur un vrai téléphone (WEB-02 à 07, IA-05) et depuis la 4G (SYS-01)
+- [ ] Installer Ollama si l'assistant IA est souhaité (T5.2), puis `PHARMACIE_IA_FOURNISSEUR=ollama`
+
+**Prochaine étape** : exécuter les actions ci-dessus, puis cocher les dernières cases ensemble.
+
+---
+
 ## Séance du 2026-11-03 (nuit) — Phase 2 livrée ✅
 
 **Ce qui a été fait** :

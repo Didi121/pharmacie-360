@@ -9,30 +9,43 @@
 
 ## À venir (non publié)
 
-### 0.4.0 — Client terminal (Phase 3)
-- **Ajouté** : application Textual (connexion, accueil, stock, caisse), cliquable à la souris
-- **Ajouté** : client HTTP asynchrone (`api_client.py`)
-- **Ajouté** : vérifications manuelles TUI-01 à TUI-08
-
-### 0.5.0 — Client web (Phase 4)
-- **Ajouté** : interface web tactile mobile-first (HTML/CSS/JS sans framework)
-- **Ajouté** : écrans connexion, tableau de bord, stock, caisse
-- **Ajouté** : vérifications manuelles WEB-01 à WEB-07
-
-### 0.6.0 — Assistant IA (Phase 5)
-- **Ajouté** : interface abstraite `Assistant` + liste blanche de contexte
-- **Ajouté** : implémentation Ollama (locale), chat terminal et web
-- **Ajouté** : vérifications IA-01 à IA-06
-
-### 1.0.0 — Mise en service (Phase 6)
-- **Ajouté** : accès distant sécurisé (Tailscale, HTTPS)
-- **Ajouté** : sauvegardes automatiques (cron) et démarrage automatique (systemd)
-- **Ajouté** : script de réinitialisation de mot de passe
-- **Ajouté** : vérifications SYS-01 à SYS-06
+### 1.0.0 — Mise en service (Phase 6, en attente des actions utilisateur)
+- **Restant à faire** : installation de Tailscale (PC + téléphone), installation de la ligne cron
+  (sauvegarde quotidienne), activation du service systemd (`sudo systemctl enable --now pharmacie`),
+  création des comptes réels, validation sur téléphone réel.
+- **Déjà livré et testé** : `scripts/sauvegarde.sh` (sauvegarde + rotation), procédure de
+  restauration (exercice réussi : stock restauré), `scripts/reinitialiser_mot_de_passe.py`,
+  `scripts/pharmacie.service`, `.env` avec secret fort.
 
 ---
 
 ## Historique
+
+## [0.6.0] — 2026-11-03
+### Ajouté
+- Interface abstraite `Assistant` + liste blanche de contexte (jamais de prix ni de données personnelles)
+- Implémentation Ollama (locale) prête, fournisseur par défaut « aucun » (réponse claire)
+- Route `POST /api/assistant/chat` + chat dans le terminal et sur le web
+- 5 tests bonus (`tests/test_assistant.py`) : liste blanche, modèle factice, route
+- Vérifié : chat terminal par pilotage automatique (7ᵉ étape du vérificateur)
+
+## [0.5.0] — 2026-11-03
+### Ajouté
+- Interface web tactile mobile-first (HTML/CSS/JS sans framework) : connexion, tableau de bord,
+  stock avec recherche, caisse avec panier, chat
+- Vérifié : page, CSS et JS servis (200), syntaxe JS validée (`node --check`)
+
+## [0.4.0] — 2026-11-03
+### Ajouté
+- Application Textual complète : connexion, accueil, stock, caisse, assistant — cliquable à la souris,
+  pilotable au clavier (Échap)
+- Client HTTP asynchrone (`client_terminal/api_client.py`) — l'interface ne se fige jamais
+- `scripts/verifier_tui.py` : pilotage automatique de l'interface (7 étapes, dont une vente réelle
+  et la cohérence avec l'API)
+### Corrigé
+- Dossier renommé `client-terminal` → `client_terminal` (importable en Python)
+- Touche Échap (`escape`) et mise à jour de l'interface depuis les workers asynchrones (Textual 8)
+- Boutons poussés hors écran par les champs dans les rangées horizontales (CSS `width: 1fr`)
 
 ## [0.3.0] — 2026-11-03
 ### Ajouté

@@ -1,8 +1,8 @@
 # Pharmacie 360
 
 Gestion de pharmacie **simple, légère, robuste et évolutive** — le successeur moderne
-de Cryptoterm : PC (terminal cliquable), téléphone/tablette (web tactile), et bientôt
-un assistant IA. Monnaie : **FCFA** par défaut (euro/dollar possibles).
+de Cryptoterm : PC (terminal cliquable), téléphone/tablette (web tactile), et un
+assistant IA. Monnaie : **FCFA** par défaut (euro/dollar possibles).
 
 ## Documents de pilotage (à lire dans l'ordre)
 
@@ -19,29 +19,69 @@ un assistant IA. Monnaie : **FCFA** par défaut (euro/dollar possibles).
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
+cp .env.example .env        # puis générer un vrai PHARMACIE_SECRET (voir SECURITE.md)
 ```
 
-## Démarrage rapide
+## Démarrage
+
+### 1. Le serveur (obligatoire — c'est le cerveau)
 
 ```bash
-cp .env.example .env        # puis modifier PHARMACIE_SECRET !
 uvicorn serveur.main:app --reload --host 0.0.0.0 --port 8000
 ```
 
 - PC : <http://localhost:8000>
-- Téléphone/tablette (même Wi-Fi) : <http://ADRESSE-IP-DU-PC:8000> (trouver l'adresse avec `hostname -I`)
+- Téléphone/tablette (même Wi-Fi) : <http://ADRESSE-IP-DU-PC:8000> (`hostname -I` pour trouver l'adresse)
 - État du serveur + profil monnaie : <http://localhost:8000/api/sante>
 
-## Tests
+### 2. Le premier compte (une seule fois)
 
 ```bash
-pytest
+python -m scripts.creer_compte <nom> <mot_de_passe> pharmacien
 ```
+
+### 3. L'interface terminal (le PC de la pharmacie)
+
+```bash
+python -m client_terminal
+```
+
+### 4. L'interface web (téléphone / tablette)
+
+Ouvrir <http://ADRESSE-IP-DU-PC:8000> dans le navigateur — rien à installer.
+
+## Assistant IA (optionnel)
+
+Sans configuration, l'assistant répond qu'il n'est pas activé (tout le reste marche).
+Pour un modèle **local** (gratuit, données privées) :
+
+1. Installer Ollama : <https://ollama.com>
+2. `ollama pull llama3.2`
+3. Dans `.env` : `PHARMACIE_IA_FOURNISSEUR=ollama` puis redémarrer le serveur.
+
+## Tests et démonstrations
+
+```bash
+pytest                        # 61 tests (49 du plan + bonus)
+python -m scripts.demo        # démo du cœur métier (base temporaire)
+python -m scripts.verifier_tui <nom> <mot_de_passe>   # pilotage auto de l'interface terminal (serveur lancé)
+```
+
+## Sauvegardes et sécurité
+
+```bash
+bash scripts/sauvegarde.sh    # sauvegarde manuelle (rotation : 30 dernières)
+python -m scripts.reinitialiser_mot_de_passe <nom> <nouveau_mdp>
+```
+
+Détails : `GUIDE-MAINTENANCE.md` (exploitation), `DEPANNAGE.md` (problèmes courants),
+`SECURITE.md` (incidents et règles).
 
 ## Commandes courtes
 
-`make test`, `make run`, `make demo`, `make sauvegarde`… (voir le `Makefile`).
+`make test`, `make run`, `make demo`, `make terminal`, `make sauvegarde`… (voir le `Makefile`).
 
 ## État du projet
 
-Phase 0 (socle) en cours — voir `suivi-progression.md` et `CHANGELOG.md`.
+- Phases **0 à 3 validées** ✅ · Phases **4 à 6 livrées**, validation finale sur les appareils réels
+  en attente (Tailscale, cron, systemd, comptes, téléphone) — voir `suivi-progression.md` (36/45) et `CHANGELOG.md`.
