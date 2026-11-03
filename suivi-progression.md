@@ -113,3 +113,4 @@
 - [x] **E2** Module **entrées en stock** (réception de marchandise) sur le web et le terminal — *vérif : API reapprovisionner + écran stock*
 - [x] **E3** Module **inventaire** : comptage → écarts journalisés (`POST /api/inventaire`) — *vérif : 3 tests bonus*
 - [x] **E4** Thème **aion.bio** (monospace, noir sur blanc) sur le web, le terminal et le tableau de bord — *vérif : web 8/8 en navigateur réel après restylage*
+- [x] **E5** Module **produits** : ajouter / modifier / supprimer des articles (web « 📝 Produits » + terminal « 📝 Produits », pharmacien) — *vérif : cycle complet testé en navigateur réel (ajout → modification → suppression)*

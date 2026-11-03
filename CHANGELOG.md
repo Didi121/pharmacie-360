@@ -25,7 +25,11 @@
 - **Ajouté** : module **inventaire** (comptage → écarts journalisés dans l'audit), `POST /api/inventaire`
 - **Ajouté** : thème **aion.bio** (monospace, noir sur blanc, angles droits) sur le web,
   le terminal et le tableau de bord
-- **Vérifié** : 68 tests verts, web 8/8 en navigateur réel
+- **Ajouté** : module **produits** (catalogue) : ajouter / modifier / supprimer des articles,
+  sur le web (« 📝 Produits ») et le terminal (« 📝 Produits », pharmacien) — l'API existait,
+  l'interface manquait
+- **Vérifié** : 68 tests verts, web **9/9** en navigateur réel (dont le cycle complet produits),
+  terminal 7/7 + réactivité
 
 ---
 

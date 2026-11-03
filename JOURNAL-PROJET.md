@@ -18,6 +18,9 @@
   → écarts journalisés dans l'audit (action « inventaire »).
 - **Thème aion.bio** : monospace, noir sur blanc, angles droits, boutons plats — appliqué au web,
   au terminal (Textual) et au tableau de bord.
+- **Module produits** (ajouté ensuite) : ajouter / modifier / supprimer des articles sur le web
+  (« 📝 Produits ») et le terminal (« 📝 Produits ») — le cycle complet est vérifié **en navigateur
+  réel** (9ᵉ étape du vérificateur : ajout → modification → suppression), terminal re-vérifié 7/7.
 - 7 tests bonus (`tests/test_caissier_inventaire.py`) → **68 tests verts** ; web re-vérifié **8/8**
   en navigateur réel après restylage ; serveur de démo relancé avec 3 profils (dr.demo, caissier.demo).
 

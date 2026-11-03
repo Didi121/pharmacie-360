@@ -63,7 +63,7 @@ async function api(chemin, options = {}) {
 // --- Navigation entre les écrans ---------------------------------------
 // Chaque rôle voit sa propre barre de navigation (léger : pas de menu inutile).
 const VUES_PAR_ROLE = {
-  pharmacien: ["tableau", "stock", "entrees", "inventaire", "caisse", "chat"],
+  pharmacien: ["tableau", "stock", "entrees", "inventaire", "produits", "caisse", "chat"],
   vendeur: ["tableau", "stock", "caisse", "chat"],
   caissier: ["stock", "caisse"],   // profil dédié à l'encaissement
 };
@@ -99,6 +99,7 @@ function rafraichirVueActive() {
     stock: chargerStock,
     entrees: chargerEntrees,
     inventaire: chargerInventaire,
+    produits: chargerProduits,
     caisse: rafraichirPanier,
     chat: () => {},
   };
@@ -299,6 +300,112 @@ async function enregistrerInventaire() {
   }
 }
 
+// --- Produits (catalogue : ajouter / modifier / supprimer, pharmacien) -------
+let produitEnEdition = null;
+let produitsCache = [];
+
+function prixSaisiVersMineures(valeur) {
+  // La saisie est dans la monnaie d'affichage ; on convertit en unités mineures.
+  const nombre = parseFloat(valeur);
+  if (Number.isNaN(nombre) || nombre < 0) return null;
+  return Math.round(nombre * (etat.monnaie.divisions || 1));
+}
+
+async function chargerProduits() {
+  try {
+    produitsCache = await api("/medicaments");
+    $("liste-produits").innerHTML = produitsCache.map((m) => (
+      "<li>" +
+      "<div class='infos'><div class='nom'>" + m.nom + "</div>" +
+      "<div class='detail'>" + m.code + " · achat " + formaterPrix(m.prix_achat_min) +
+      " · vente " + formaterPrix(m.prix_vente_min) + " · stock " + m.stock +
+      " (seuil " + m.seuil_alerte + ")</div></div>" +
+      "<button data-editer-produit='" + m.id + "' title='Modifier'>✏️</button>" +
+      "<button data-supprimer-produit='" + m.id + "' title='Supprimer'>🗑</button>" +
+      "</li>"
+    )).join("");
+    if (produitsCache.length === 0) {
+      $("liste-produits").innerHTML = "<li class='sous-titre'>Aucun produit.</li>";
+    }
+  } catch (erreur) {
+    afficherToast(erreur.message, true);
+  }
+}
+
+function viderFormulaireProduit() {
+  produitEnEdition = null;
+  $("mode-produits").textContent = "Nouveau produit";
+  $("bouton-produit").textContent = "➕ Ajouter le produit";
+  $("bouton-annuler-produit").classList.add("cache");
+  for (const id of ["p-code", "p-nom", "p-dosage", "p-forme", "p-prix-achat", "p-prix-vente", "p-stock", "p-seuil"]) {
+    $(id).value = "";
+  }
+}
+
+function editerProduit(identifiant) {
+  const produit = produitsCache.find((m) => String(m.id) === String(identifiant));
+  if (!produit) return;
+  produitEnEdition = identifiant;
+  $("mode-produits").textContent = "Modification : " + produit.nom + " (" + produit.code + ")";
+  $("bouton-produit").textContent = "💾 Enregistrer les modifications";
+  $("bouton-annuler-produit").classList.remove("cache");
+  $("p-code").value = produit.code;
+  $("p-nom").value = produit.nom;
+  $("p-dosage").value = produit.dosage || "";
+  $("p-forme").value = produit.forme || "";
+  $("p-prix-achat").value = (produit.prix_achat_min / (etat.monnaie.divisions || 1)).toString();
+  $("p-prix-vente").value = (produit.prix_vente_min / (etat.monnaie.divisions || 1)).toString();
+  $("p-stock").value = produit.stock;
+  $("p-seuil").value = produit.seuil_alerte;
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+async function enregistrerProduit(evenement) {
+  evenement.preventDefault();
+  const prixVente = prixSaisiVersMineures($("p-prix-vente").value);
+  if (prixVente === null) { afficherToast("Prix de vente invalide.", true); return; }
+  const corps = {
+    code: $("p-code").value.trim(),
+    nom: $("p-nom").value.trim(),
+    dosage: $("p-dosage").value.trim(),
+    forme: $("p-forme").value.trim(),
+    prix_achat_min: prixSaisiVersMineures($("p-prix-achat").value) ?? 0,
+    prix_vente_min: prixVente,
+    stock: parseInt($("p-stock").value || "0", 10),
+    seuil_alerte: parseInt($("p-seuil").value || "5", 10),
+  };
+  try {
+    if (produitEnEdition === null) {
+      await api("/medicaments", { method: "POST", body: JSON.stringify(corps) });
+      afficherToast("Produit ajouté ✓");
+    } else {
+      await api("/medicaments/" + produitEnEdition, { method: "PUT", body: JSON.stringify(corps) });
+      afficherToast("Produit modifié ✓");
+    }
+    viderFormulaireProduit();
+    chargerProduits();
+  } catch (erreur) {
+    afficherToast(erreur.message, true);
+  }
+}
+
+async function supprimerProduit(identifiant, bouton) {
+  // Double-clic de sécurité (plus léger qu'une boîte de dialogue).
+  if (bouton.dataset.confirme === "1") {
+    try {
+      await api("/medicaments/" + identifiant, { method: "DELETE" });
+      afficherToast("Produit supprimé ✓");
+      chargerProduits();
+    } catch (erreur) {
+      afficherToast(erreur.message, true);
+    }
+    return;
+  }
+  bouton.dataset.confirme = "1";
+  bouton.textContent = "⚠ sûr ?";
+  setTimeout(() => { bouton.dataset.confirme = "0"; bouton.textContent = "🗑"; }, 4000);
+}
+
 // --- Panier et caisse -----------------------------------------------------
 function trouverDansPanier(medicament) {
   return etat.panier.find((ligne) => ligne.medicament_id === medicament.id);
@@ -406,6 +513,8 @@ $("bouton-deconnexion").addEventListener("click", deconnecter);
 $("recherche-stock").addEventListener("input", chargerStock);
 $("recherche-entrees").addEventListener("input", chargerEntrees);
 $("bouton-inventaire").addEventListener("click", enregistrerInventaire);
+$("formulaire-produit").addEventListener("submit", enregistrerProduit);
+$("bouton-annuler-produit").addEventListener("click", viderFormulaireProduit);
 $("bouton-encaisser").addEventListener("click", encaisser);
 $("formulaire-chat").addEventListener("submit", envoyerQuestion);
 
@@ -419,6 +528,8 @@ document.addEventListener("click", (evenement) => {
   if (!cible) return;
   if (cible.dataset.ajouter) ajouterAuPanier(cible.dataset.ajouter);
   if (cible.dataset.entrer) entrerStock(cible.dataset.entrer);
+  if (cible.dataset.editerProduit) editerProduit(cible.dataset.editerProduit);
+  if (cible.dataset.supprimerProduit) supprimerProduit(cible.dataset.supprimerProduit, cible);
   if (cible.dataset.plus) modifierQuantite(cible.dataset.plus, +1);
   if (cible.dataset.moins) modifierQuantite(cible.dataset.moins, -1);
 });

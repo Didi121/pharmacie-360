@@ -71,6 +71,7 @@ Créer un profil : `python -m scripts.creer_compte <nom> <mot_de_passe> <pharmac
 
 ## Modules
 
+- **📝 Produits** : ajouter, modifier, supprimer des articles (web + terminal) — pharmacien
 - **📥 Entrées en stock** : réception de marchandise (web + terminal) — pharmacien
 - **📋 Inventaire** : compter le stock réel, les écarts sont journalisés — pharmacien
 - **🛒 Caisse** : panier + encaissement — tous les profils

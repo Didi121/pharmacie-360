@@ -1,0 +1,174 @@
+"""Écran produits : ajouter, modifier, supprimer des articles (pharmacien)."""
+from __future__ import annotations
+
+from textual import work
+from textual.app import ComposeResult
+from textual.containers import Horizontal, Vertical
+from textual.css.query import NoMatches
+from textual.screen import Screen
+from textual.widgets import Button, DataTable, Input, Static
+
+from ..api_client import ErreurApi
+
+
+class EcranProduits(Screen):
+    """Gestion du catalogue : formulaire + tableau + actions."""
+
+    BINDINGS = [("escape", "retour", "Retour")]
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.produits: list[dict] = []
+        self.selection: str | None = None
+
+    def compose(self) -> ComposeResult:
+        with Vertical(id="conteneur"):
+            yield Static("📝 Produits", id="titre")
+            with Horizontal():
+                yield Input(placeholder="Code", id="p-code")
+                yield Input(placeholder="Nom", id="p-nom")
+            with Horizontal():
+                yield Input(placeholder="Prix d'achat", id="p-achat", restrict="[0-9]*")
+                yield Input(placeholder="Prix de vente", id="p-vente", restrict="[0-9]*")
+            with Horizontal():
+                yield Input(placeholder="Stock initial", id="p-stock", restrict="[0-9]*")
+                yield Input(placeholder="Seuil d'alerte", id="p-seuil", restrict="[0-9]*")
+            with Horizontal():
+                yield Button("➕ Ajouter", variant="primary", id="ajouter")
+                yield Button("💾 Enregistrer la sélection", id="enregistrer")
+                yield Button("🗑 Supprimer la sélection", id="supprimer")
+            yield DataTable(id="tableau")
+            yield Static("", id="etat")
+            yield Button("Retour", id="retour")
+
+    def on_mount(self) -> None:
+        tableau = self.query_one("#tableau", DataTable)
+        tableau.add_columns("Code", "Nom", "Stock", "Prix de vente")
+        tableau.cursor_type = "row"
+        self.charger()
+
+    def on_data_table_row_selected(self, event: DataTable.RowSelected) -> None:
+        self.selection = str(event.row_key) if event.row_key else None
+        produit = next(
+            (p for p in self.produits if str(p["id"]) == self.selection), None
+        )
+        if produit is not None:
+            self._remplir_formulaire(produit)
+
+    def on_button_pressed(self, event: Button.Pressed) -> None:
+        identifiant = event.button.id
+        if identifiant == "ajouter":
+            self._ajouter()
+        elif identifiant == "enregistrer":
+            self._enregistrer()
+        elif identifiant == "supprimer":
+            self._supprimer()
+        elif identifiant == "retour":
+            self.app.pop_screen()
+
+    # --- Formulaire -------------------------------------------------------
+
+    def _champs_formulaire(self) -> dict:
+        try:
+            return {
+                "code": self.query_one("#p-code", Input).value.strip(),
+                "nom": self.query_one("#p-nom", Input).value.strip(),
+                "prix_achat_min": int(self.query_one("#p-achat", Input).value.strip() or 0),
+                "prix_vente_min": int(self.query_one("#p-vente", Input).value.strip() or 0),
+                "stock": int(self.query_one("#p-stock", Input).value.strip() or 0),
+                "seuil_alerte": int(self.query_one("#p-seuil", Input).value.strip() or 5),
+            }
+        except ValueError:
+            self.app.notify("Valeurs invalides (nombres entiers attendus).", severity="error")
+            return {}
+
+    def _remplir_formulaire(self, produit: dict) -> None:
+        try:
+            self.query_one("#p-code", Input).value = produit["code"]
+            self.query_one("#p-nom", Input).value = produit["nom"]
+            self.query_one("#p-achat", Input).value = str(produit["prix_achat_min"])
+            self.query_one("#p-vente", Input).value = str(produit["prix_vente_min"])
+            self.query_one("#p-stock", Input).value = str(produit["stock"])
+            self.query_one("#p-seuil", Input).value = str(produit["seuil_alerte"])
+        except NoMatches:
+            pass
+
+    def _vider_formulaire(self) -> None:
+        for identifiant in ("#p-code", "#p-nom", "#p-achat", "#p-vente", "#p-stock", "#p-seuil"):
+            try:
+                self.query_one(identifiant, Input).value = ""
+            except NoMatches:
+                pass
+
+    # --- Actions ----------------------------------------------------------
+
+    def _ajouter(self) -> None:
+        champs = self._champs_formulaire()
+        if not champs:
+            return
+        self._envoyer("ajouter", None, champs)
+
+    def _enregistrer(self) -> None:
+        if self.selection is None:
+            self.app.notify("Sélectionnez d'abord une ligne du tableau.", severity="warning")
+            return
+        champs = self._champs_formulaire()
+        if not champs:
+            return
+        self._envoyer("modifier", int(self.selection), champs)
+
+    def _supprimer(self) -> None:
+        if self.selection is None:
+            self.app.notify("Sélectionnez d'abord une ligne du tableau.", severity="warning")
+            return
+        self._envoyer("supprimer", int(self.selection), None)
+
+    @work
+    async def _envoyer(self, action: str, medicament_id: int | None, champs: dict | None) -> None:
+        try:
+            if action == "ajouter":
+                produit = await self.app.api.ajouter_medicament(champs)
+                message = f"Produit « {produit['nom']} » ajouté ✓"
+                self._vider_formulaire()
+            elif action == "modifier":
+                produit = await self.app.api.modifier_medicament(medicament_id, champs)
+                message = f"Produit « {produit['nom']} » modifié ✓"
+            else:
+                await self.app.api.supprimer_medicament(medicament_id)
+                message = "Produit supprimé ✓"
+                self._vider_formulaire()
+                self.selection = None
+        except ErreurApi as exc:
+            self.app.notify(f"❌ {exc}", severity="error")
+            return
+        self.app.notify(message, severity="information")
+        self.charger()
+
+    # --- Chargement -------------------------------------------------------
+
+    @work(exclusive=True)
+    async def charger(self) -> None:
+        try:
+            self.produits = await self.app.api.lister_medicaments("")
+        except ErreurApi as exc:
+            self.app.notify(f"❌ {exc}", severity="error")
+            return
+        self._remplir_tableau()
+
+    def _remplir_tableau(self) -> None:
+        try:
+            tableau = self.query_one("#tableau", DataTable)
+        except NoMatches:
+            return
+        tableau.clear()
+        for produit in self.produits:
+            tableau.add_row(
+                produit["code"],
+                produit["nom"],
+                str(produit["stock"]),
+                self.app.api.formater_prix(produit["prix_vente_min"]),
+                key=str(produit["id"]),
+            )
+
+    def action_retour(self) -> None:
+        self.app.pop_screen()

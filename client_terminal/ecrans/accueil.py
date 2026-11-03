@@ -29,6 +29,8 @@ class EcranAccueil(Screen):
                 # Le profil caissier est dédié à l'encaissement : menu minimal.
                 yield Button("🔔 Alertes de stock", variant="warning", id="alertes")
                 yield Button("🤖 Assistant IA", id="assistant")
+            if self.role == "pharmacien":
+                yield Button("📝 Produits (ajouter / modifier / supprimer)", id="produits")
             yield Button("🚪 Déconnexion", id="deconnexion")
 
     def on_button_pressed(self, event: Button.Pressed) -> None:
@@ -45,6 +47,9 @@ class EcranAccueil(Screen):
         elif identifiant == "assistant":
             from .assistant import EcranAssistant
             self.app.push_screen(EcranAssistant())
+        elif identifiant == "produits":
+            from .produits import EcranProduits
+            self.app.push_screen(EcranProduits())
         elif identifiant == "deconnexion":
             self._deconnecter()
 

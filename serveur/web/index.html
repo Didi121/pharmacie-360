@@ -34,6 +34,7 @@
       <button data-vue="stock" title="Stock">📦</button>
       <button data-vue="entrees" title="Entrées en stock">📥</button>
       <button data-vue="inventaire" title="Inventaire">📋</button>
+      <button data-vue="produits" title="Produits">📝</button>
       <button data-vue="caisse" title="Caisse">🛒 <span id="badge-panier">0</span></button>
       <button data-vue="chat" title="Assistant IA">🤖</button>
       <button id="bouton-deconnexion" title="Déconnexion">🚪</button>
@@ -72,6 +73,25 @@
         <ul id="liste-inventaire" class="liste"></ul>
         <button id="bouton-inventaire" class="principal">Enregistrer l'inventaire</button>
         <p id="resultat-inventaire" class="sous-titre"></p>
+      </div>
+
+      <div id="vue-produits" class="vue-interne cache">
+        <h2>📝 Produits</h2>
+        <p class="sous-titre" id="mode-produits">Nouveau produit</p>
+        <form id="formulaire-produit">
+          <input id="p-code" placeholder="Code (ex. CIP-001)" required>
+          <input id="p-nom" placeholder="Nom" required>
+          <input id="p-dosage" placeholder="Dosage (ex. 500 mg)">
+          <input id="p-forme" placeholder="Forme (comprimé, sirop…)">
+          <input id="p-prix-achat" type="number" min="0" step="0.01" placeholder="Prix d'achat">
+          <input id="p-prix-vente" type="number" min="0" step="0.01" placeholder="Prix de vente" required>
+          <input id="p-stock" type="number" min="0" placeholder="Stock initial">
+          <input id="p-seuil" type="number" min="0" placeholder="Seuil d'alerte">
+          <button type="submit" class="principal" id="bouton-produit">➕ Ajouter le produit</button>
+          <button type="button" id="bouton-annuler-produit" class="cache">✕ Annuler la modification</button>
+        </form>
+        <h3>Produits existants</h3>
+        <ul id="liste-produits" class="liste"></ul>
       </div>
 
       <div id="vue-caisse" class="vue-interne cache">

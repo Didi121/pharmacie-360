@@ -302,6 +302,52 @@ def verifier(nom: str, mot_de_passe: str) -> int:
         assert deborde is False, "La page déborde horizontalement à 360 px !"
         print("8. Mise en page 360 px : aucun débordement horizontal ✓ (WEB-06)")
 
+        # 9. Produits : ajouter → modifier → supprimer (module catalogue).
+        navigateur.cliquer('.barre-navigation button[data-vue="produits"]')
+        navigateur.remplir("#p-code", "CIP-TEST")
+        navigateur.remplir("#p-nom", "Produit test")
+        navigateur.remplir("#p-prix-achat", "250")
+        navigateur.remplir("#p-prix-vente", "500")
+        navigateur.remplir("#p-stock", "3")
+        navigateur.remplir("#p-seuil", "2")
+        navigateur.cliquer("#formulaire-produit button[type=submit]")
+        attendre(
+            lambda: "Produit ajouté" in navigateur.texte("#toast"),
+            "le produit est ajouté",
+        )
+        attendre(
+            lambda: "Produit test" in navigateur.texte("#liste-produits"),
+            "le produit apparaît dans la liste",
+        )
+        navigateur.executer(
+            "const boutons = document.querySelectorAll('#liste-produits [data-editer-produit]');"
+            "for (const b of boutons) { if (b.closest('li').textContent.includes('Produit test')) { b.scrollIntoView(); b.click(); break; } }"
+        )
+        navigateur.remplir("#p-prix-vente", "600")
+        navigateur.cliquer("#formulaire-produit button[type=submit]")
+        attendre(
+            lambda: "Produit modifié" in navigateur.texte("#toast"),
+            "le produit est modifié",
+        )
+        attendre(
+            lambda: "600" in navigateur.texte("#liste-produits"),
+            "le nouveau prix apparaît",
+        )
+        for _ in range(2):  # double-clic de sécurité
+            navigateur.executer(
+                "const boutons = document.querySelectorAll('#liste-produits [data-supprimer-produit]');"
+                "for (const b of boutons) { if (b.closest('li').textContent.includes('Produit test')) { b.scrollIntoView(); b.click(); break; } }"
+            )
+        attendre(
+            lambda: "Produit supprimé" in navigateur.texte("#toast"),
+            "le produit est supprimé",
+        )
+        attendre(
+            lambda: "Produit test" not in navigateur.texte("#liste-produits"),
+            "le produit disparaît de la liste",
+        )
+        print("9. Produits : ajout, modification, suppression ✓ (module catalogue)")
+
         print("\n✅ Client web vérifié dans un vrai navigateur.")
         return 0
     finally:

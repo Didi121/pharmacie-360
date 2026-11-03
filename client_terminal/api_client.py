@@ -90,6 +90,23 @@ class ClientApi:
             json={"quantite": quantite}, headers=self._entetes(),
         )
 
+    # --- Produits (catalogue, pharmacien) ---------------------------------
+
+    async def ajouter_medicament(self, champs: dict) -> dict:
+        return await self._requete(
+            "POST", "/api/medicaments", json=champs, headers=self._entetes()
+        )
+
+    async def modifier_medicament(self, medicament_id: int, champs: dict) -> dict:
+        return await self._requete(
+            "PUT", f"/api/medicaments/{medicament_id}", json=champs, headers=self._entetes()
+        )
+
+    async def supprimer_medicament(self, medicament_id: int) -> None:
+        await self._requete(
+            "DELETE", f"/api/medicaments/{medicament_id}", headers=self._entetes()
+        )
+
     # --- Ventes ------------------------------------------------------------
 
     async def enregistrer_vente(self, lignes: list[dict]) -> dict:
