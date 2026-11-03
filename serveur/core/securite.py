@@ -16,7 +16,7 @@ import jwt
 from . import config
 from .base_donnees import transaction
 
-ROLES: tuple[str, ...] = ("pharmacien", "vendeur")
+ROLES: tuple[str, ...] = ("pharmacien", "vendeur", "caissier")
 LONGUEUR_MIN_MOT_DE_PASSE = 8
 
 

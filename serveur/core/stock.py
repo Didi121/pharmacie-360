@@ -208,3 +208,48 @@ def reapprovisionner(
             f"+{quantite} pour « {medicament['nom']} »",
         )
     return obtenir_medicament(conn, medicament_id)
+
+
+def enregistrer_inventaire(
+    conn: sqlite3.Connection,
+    ajustements: list[dict],
+    *,
+    utilisateur_id: int | None = None,
+) -> list[dict]:
+    """Applique les stocks comptés lors d'un inventaire et renvoie les écarts.
+
+    ajustements : liste de {"medicament_id": int, "stock_reel": int}.
+    Chaque écart (compté - théorique) est journalisé dans l'audit.
+    """
+    if not ajustements:
+        raise ErreurStock("L'inventaire est vide.")
+    resultats: list[dict] = []
+    with transaction(conn):
+        for ajustement in ajustements:
+            try:
+                medicament_id = int(ajustement["medicament_id"])
+                stock_reel = int(ajustement["stock_reel"])
+            except (KeyError, TypeError, ValueError) as exc:
+                raise ErreurStock(
+                    "Chaque ligne doit contenir medicament_id et stock_reel (entiers)."
+                ) from exc
+            if isinstance(stock_reel, bool) or stock_reel < 0:
+                raise ErreurStock("Le stock compté doit être un entier positif ou nul.")
+            medicament = obtenir_medicament(conn, medicament_id)
+            ecart = stock_reel - medicament["stock"]
+            conn.execute(
+                "UPDATE medicaments SET stock = ?, modifie_le = datetime('now') WHERE id = ?",
+                (stock_reel, medicament_id),
+            )
+            journaliser_sans_commit(
+                conn, utilisateur_id, "inventaire",
+                f"« {medicament['nom']} » : compté {stock_reel}, écart {ecart:+d}",
+            )
+            resultats.append({
+                "medicament_id": medicament_id,
+                "nom": medicament["nom"],
+                "avant": medicament["stock"],
+                "apres": stock_reel,
+                "ecart": ecart,
+            })
+    return resultats

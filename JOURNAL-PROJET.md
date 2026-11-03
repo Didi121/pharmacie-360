@@ -7,6 +7,24 @@
 
 ---
 
+## Séance du 2026-11-04 (soir) — Modules demandés : caissier, entrées, inventaire, thème aion.bio ✅
+
+**Ce qui a été fait** (demandes de l'utilisateur, hors plan initial — notées E1-E4 dans le suivi) :
+- **Profil caissier** : 3ᵉ rôle (schéma + validation + API), encaissement depuis n'importe quel
+  poste, menu minimal (stock + caisse) sur le web ET le terminal ; aucun droit sur le reste (403 testés).
+- **Entrées en stock** : module web « 📥 Entrées » (quantité reçue par article) + bouton « ➕ Entrée »
+  sur l'écran stock du terminal (pharmacien).
+- **Inventaire** : module web « 📋 Inventaire » (stock théorique vs compté) + `POST /api/inventaire`
+  → écarts journalisés dans l'audit (action « inventaire »).
+- **Thème aion.bio** : monospace, noir sur blanc, angles droits, boutons plats — appliqué au web,
+  au terminal (Textual) et au tableau de bord.
+- 7 tests bonus (`tests/test_caissier_inventaire.py`) → **68 tests verts** ; web re-vérifié **8/8**
+  en navigateur réel après restylage ; serveur de démo relancé avec 3 profils (dr.demo, caissier.demo).
+
+**Prochaine étape** : toujours SYS-01/02/03 (Tailscale, systemd, cron) + IA-02 (Ollama, reporté).
+
+---
+
 ## Séance du 2026-11-04 (suite) — WEB-02→07 et IA-05 vérifiés dans un vrai navigateur ✅
 
 **Ce qui a été fait** :

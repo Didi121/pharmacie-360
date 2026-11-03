@@ -25,8 +25,10 @@ class EcranAccueil(Screen):
             )
             yield Button("📦 Stock", variant="primary", id="stock")
             yield Button("🛒 Caisse — nouvelle vente", variant="success", id="vente")
-            yield Button("🔔 Alertes de stock", variant="warning", id="alertes")
-            yield Button("🤖 Assistant IA", id="assistant")
+            if self.role != "caissier":
+                # Le profil caissier est dédié à l'encaissement : menu minimal.
+                yield Button("🔔 Alertes de stock", variant="warning", id="alertes")
+                yield Button("🤖 Assistant IA", id="assistant")
             yield Button("🚪 Déconnexion", id="deconnexion")
 
     def on_button_pressed(self, event: Button.Pressed) -> None:

@@ -9,7 +9,7 @@ CREATE TABLE IF NOT EXISTS utilisateurs (
     id                INTEGER PRIMARY KEY AUTOINCREMENT,
     nom_utilisateur   TEXT NOT NULL UNIQUE,
     mot_de_passe_hash TEXT NOT NULL,                 -- jamais le mot de passe en clair
-    role              TEXT NOT NULL CHECK (role IN ('pharmacien', 'vendeur')),
+    role              TEXT NOT NULL CHECK (role IN ('pharmacien', 'vendeur', 'caissier')),
     cree_le           TEXT NOT NULL DEFAULT (datetime('now'))
 );
 

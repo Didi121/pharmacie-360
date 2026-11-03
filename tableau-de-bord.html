@@ -6,25 +6,24 @@
 <title>Pharmacie 360 — Tableau de bord</title>
 <style>
   :root {
-    --fond: #f4f6f8;
+    --fond: #ffffff;
     --carte: #ffffff;
-    --texte: #1f2937;
-    --doux: #6b7280;
-    --bord: #e5e7eb;
-    --vert: #16a34a;
-    --vert-fond: #ecfdf5;
-    --orange: #d97706;
-    --orange-fond: #fffbeb;
-    --bleu: #2563eb;
-    --rouge: #dc2626;
+    --texte: #000000;
+    --doux: #666666;
+    --bord: #000000;
+    --vert: #000000;
+    --orange: #000000;
+    --bleu: #000000;
+    --rouge: #000000;
   }
   * { box-sizing: border-box; }
   body {
     margin: 0;
-    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font-family: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, "Courier New", monospace;
     background: var(--fond);
     color: var(--texte);
     line-height: 1.5;
+    font-size: 14px;
   }
   header {
     background: var(--carte);
@@ -33,10 +32,9 @@
     position: sticky;
     top: 0;
     z-index: 10;
-    box-shadow: 0 1px 4px rgba(0,0,0,.05);
   }
-  h1 { margin: 0; font-size: 1.25rem; }
-  .sous-titre { margin: .25rem 0 0; color: var(--doux); font-size: .85rem; }
+  h1 { margin: 0; font-size: 1.1rem; text-transform: uppercase; letter-spacing: .02em; }
+  .sous-titre { margin: .25rem 0 0; color: var(--doux); font-size: .8rem; }
   .stats {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
@@ -46,22 +44,20 @@
   .stat {
     background: var(--fond);
     border: 1px solid var(--bord);
-    border-radius: .6rem;
     padding: .5rem .75rem;
   }
   .stat .valeur { font-size: 1.15rem; font-weight: 700; }
-  .stat .nom { font-size: .75rem; color: var(--doux); }
+  .stat .nom { font-size: .7rem; color: var(--doux); text-transform: uppercase; }
   .barre {
     height: 8px;
-    background: var(--bord);
-    border-radius: 999px;
+    background: #ffffff;
+    border: 1px solid var(--bord);
     overflow: hidden;
     margin-top: .5rem;
   }
   .barre > div {
     height: 100%;
     background: var(--bleu);
-    border-radius: 999px;
     transition: width .3s ease;
   }
   main {
@@ -72,7 +68,6 @@
   .carte {
     background: var(--carte);
     border: 1px solid var(--bord);
-    border-radius: .8rem;
     padding: 1rem 1.25rem;
     margin-bottom: 1rem;
   }
@@ -82,17 +77,17 @@
     gap: .6rem;
     flex-wrap: wrap;
   }
-  .en-tete-carte h2 { margin: 0; font-size: 1.05rem; flex: 1; }
+  .en-tete-carte h2 { margin: 0; font-size: .95rem; text-transform: uppercase; flex: 1; }
   .badge {
-    font-size: .72rem;
-    font-weight: 600;
+    font-size: .7rem;
+    font-weight: 700;
     padding: .15rem .6rem;
-    border-radius: 999px;
     white-space: nowrap;
+    text-transform: uppercase;
   }
-  .badge.non-commencee { background: var(--fond); color: var(--doux); border: 1px solid var(--bord); }
-  .badge.en-cours      { background: var(--orange-fond); color: var(--orange); border: 1px solid #fde68a; }
-  .badge.validee       { background: var(--vert-fond); color: var(--vert); border: 1px solid #bbf7d0; }
+  .badge.non-commencee { background: var(--fond); color: var(--doux); border: 1px solid var(--doux); }
+  .badge.en-cours      { background: var(--bord); color: var(--fond); border: 1px solid var(--bord); }
+  .badge.validee       { background: var(--fond); color: var(--texte); border: 1px solid var(--bord); font-weight: 700; }
   .tache {
     display: flex;
     gap: .5rem;
@@ -101,16 +96,17 @@
     border-bottom: 1px dashed var(--bord);
   }
   .tache:last-child { border-bottom: none; }
-  .tache input { margin-top: .2rem; flex-shrink: 0; width: 1.05rem; height: 1.05rem; accent-color: var(--vert); }
-  .tache .id { font-weight: 700; font-family: ui-monospace, monospace; font-size: .85rem; white-space: nowrap; }
+  .tache input { margin-top: .2rem; flex-shrink: 0; width: 1.05rem; height: 1.05rem; accent-color: #000; }
+  .tache .id { font-weight: 700; font-family: inherit; font-size: .85rem; white-space: nowrap; }
   .tache .libelle { flex: 1; }
-  .tache .verif { color: var(--doux); font-size: .78rem; }
+  .tache .verif { color: var(--doux); font-size: .75rem; }
   .tache.faite .libelle { color: var(--doux); text-decoration: line-through; }
-  details.groupe-tests { border: 1px solid var(--bord); border-radius: .6rem; margin-bottom: .6rem; background: var(--carte); }
+  details.groupe-tests { border: 1px solid var(--bord); margin-bottom: .6rem; background: var(--carte); }
   details.groupe-tests summary {
     cursor: pointer;
     padding: .6rem .9rem;
-    font-weight: 600;
+    font-weight: 700;
+    text-transform: uppercase;
     display: flex;
     align-items: center;
     gap: .6rem;
@@ -119,7 +115,7 @@
   }
   details.groupe-tests summary::-webkit-details-marker { display: none; }
   details.groupe-tests[open] summary { border-bottom: 1px solid var(--bord); }
-  .compteur { font-size: .78rem; color: var(--doux); font-weight: 500; }
+  .compteur { font-size: .78rem; color: var(--doux); font-weight: 400; }
   .tests { padding: .3rem .9rem .6rem; }
   .test {
     display: flex;
@@ -128,9 +124,9 @@
     padding: .2rem 0;
     font-size: .9rem;
   }
-  .test input { accent-color: var(--vert); }
-  .test .id { font-family: ui-monospace, monospace; font-size: .8rem; font-weight: 700; min-width: 4.2rem; }
-  .type { font-size: .68rem; padding: .1rem .45rem; border-radius: 999px; border: 1px solid var(--bord); color: var(--doux); }
+  .test input { accent-color: #000; }
+  .test .id { font-family: inherit; font-size: .8rem; font-weight: 700; min-width: 4.2rem; }
+  .type { font-size: .65rem; padding: .1rem .45rem; border: 1px solid var(--bord); color: var(--doux); text-transform: uppercase; }
   footer {
     position: fixed;
     bottom: 0;
@@ -148,25 +144,24 @@
     font: inherit;
     font-size: .85rem;
     padding: .45rem .8rem;
-    border-radius: .5rem;
     border: 1px solid var(--bord);
     background: var(--carte);
+    color: var(--texte);
     cursor: pointer;
   }
-  button:hover { background: var(--fond); }
+  button:hover { background: var(--bord); color: var(--fond); }
   button.principal { background: var(--bleu); border-color: var(--bleu); color: #fff; }
-  button.principal:hover { background: #1d4ed8; }
-  button.danger { color: var(--rouge); }
+  button.principal:hover { background: #fff; color: var(--bleu); }
+  button.danger { color: var(--rouge); font-weight: 700; }
   #sauvegarde-info { font-size: .75rem; color: var(--doux); margin-left: auto; }
   .toast {
     position: fixed;
     top: 5rem;
     left: 50%;
     transform: translateX(-50%);
-    background: #111827;
+    background: #000000;
     color: #fff;
     padding: .5rem 1rem;
-    border-radius: .5rem;
     font-size: .85rem;
     opacity: 0;
     transition: opacity .25s ease;
@@ -174,12 +169,12 @@
   }
   .toast.visible { opacity: 1; }
   @media (max-width: 560px) {
-    h1 { font-size: 1.05rem; }
+    h1 { font-size: 1rem; }
     .tache { flex-wrap: wrap; }
     .tache .verif { width: 100%; margin-left: 1.7rem; }
     footer { position: static; }
   }
-</style>
+  </style>
 </head>
 <body>
 

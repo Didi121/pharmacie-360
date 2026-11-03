@@ -211,7 +211,7 @@ CREATE TABLE IF NOT EXISTS utilisateurs (
     id                INTEGER PRIMARY KEY AUTOINCREMENT,
     nom_utilisateur   TEXT NOT NULL UNIQUE,
     mot_de_passe_hash TEXT NOT NULL,                 -- jamais le mot de passe en clair
-    role              TEXT NOT NULL CHECK (role IN ('pharmacien', 'vendeur')),
+    role              TEXT NOT NULL CHECK (role IN ('pharmacien', 'vendeur', 'caissier')),
     cree_le           TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
@@ -276,6 +276,7 @@ Tous les échanges passent par **JSON** sur HTTP(S). Authentification par en-tê
 | PUT | `/api/medicaments/{id}` | pharmacien | Modifier (dont réapprovisionnement) |
 | DELETE | `/api/medicaments/{id}` | pharmacien | Supprimer |
 | GET | `/api/alertes` | connecté | Médicaments sous le seuil |
+| POST | `/api/inventaire` | pharmacien | Enregistrer un inventaire (stocks comptés → écarts journalisés) |
 | POST | `/api/ventes` | connecté | Enregistrer une vente (panier) |
 | GET | `/api/ventes` | pharmacien | Historique des ventes |
 | GET | `/api/stats` | pharmacien | Chiffres du tableau de bord |
@@ -406,7 +407,8 @@ phase suivante qu'après validation ensemble.
 2. ~~Monnaie locale~~ **Résolu le 2026-11-03** : **FCFA (XOF) en priorité** ; euro/dollar possibles plus tard via 3 valeurs de configuration (voir §5).
 3. Matériel serveur : le PC de la pharmacie, un petit ordinateur dédié, ou un Raspberry Pi ?
 4. Nombre approximatif d'utilisateurs simultanés ? (SQLite tient très bien jusqu'à ~10-20)
-5. Rôles suffisants pour démarrer : `pharmacien` et `vendeur` ?
+5. ~~Rôles suffisants pour démarrer : `pharmacien` et `vendeur` ?~~ **Résolu le 2026-11-04** : trois rôles —
+   `pharmacien` (tout), `vendeur` (ventes + lecture), `caissier` (encaissement uniquement, menu minimal).
 
 ---
 
@@ -418,6 +420,9 @@ actions se font sur les appareils réels (Tailscale, cron, systemd, comptes, té
 
 ## 14. Évolutions du plan (consignées au fil de l'eau)
 
+- **2026-11-04** — Demandes utilisateur : profil **caissier** (encaissement dédié, menu minimal),
+  module **entrées de stock** (web + terminal), module **inventaire** (comptage → écarts journalisés),
+  thème **aion.bio** (monospace, noir sur blanc) appliqué au web, au terminal et au tableau de bord.
 - **2026-11-03** — Dossier du client terminal renommé `client-terminal/` → `client_terminal/`
   (un tiret rend le paquet non importable en Python).
 - **2026-11-03** — Textual 8 exécute les workers asynchrones sur la boucle d'événements :

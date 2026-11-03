@@ -103,4 +103,13 @@
 
 - Total : **45 tâches** (T0.1 → T6.6)
 - Terminées : **38/45**
-- Tests vérifiés : **0/76** (voir `plan-tests.md`)
+- Tests vérifiés : **72/76** (voir `plan-tests.md`)
+
+---
+
+## Évolutions demandées par l'utilisateur (hors plan initial)
+
+- [x] **E1** Profil **caissier** : encaissement depuis n'importe quel poste, menu minimal (web + terminal) — *vérif : 4 tests bonus, rôle testé en navigateur*
+- [x] **E2** Module **entrées en stock** (réception de marchandise) sur le web et le terminal — *vérif : API reapprovisionner + écran stock*
+- [x] **E3** Module **inventaire** : comptage → écarts journalisés (`POST /api/inventaire`) — *vérif : 3 tests bonus*
+- [x] **E4** Thème **aion.bio** (monospace, noir sur blanc) sur le web, le terminal et le tableau de bord — *vérif : web 8/8 en navigateur réel après restylage*

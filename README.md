@@ -59,6 +59,23 @@ Pour un modèle **local** (gratuit, données privées) :
 2. `ollama pull llama3.2`
 3. Dans `.env` : `PHARMACIE_IA_FOURNISSEUR=ollama` puis redémarrer le serveur.
 
+## Les trois profils
+
+| Profil | Peut faire | Menu |
+|---|---|---|
+| **pharmacien** | tout : stock, entrées, inventaire, ventes, comptes, chiffres | complet |
+| **vendeur** | ventes + lecture du stock, alertes, assistant | réduit |
+| **caissier** | encaissement uniquement (depuis n'importe quel poste) | minimal (stock + caisse) |
+
+Créer un profil : `python -m scripts.creer_compte <nom> <mot_de_passe> <pharmacien|vendeur|caissier>`
+
+## Modules
+
+- **📥 Entrées en stock** : réception de marchandise (web + terminal) — pharmacien
+- **📋 Inventaire** : compter le stock réel, les écarts sont journalisés — pharmacien
+- **🛒 Caisse** : panier + encaissement — tous les profils
+- Thème : monospace noir sur blanc, inspiré d'aion.bio
+
 ## Tests et démonstrations
 
 ```bash

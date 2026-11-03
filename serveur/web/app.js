@@ -61,7 +61,23 @@ async function api(chemin, options = {}) {
 }
 
 // --- Navigation entre les écrans ---------------------------------------
+// Chaque rôle voit sa propre barre de navigation (léger : pas de menu inutile).
+const VUES_PAR_ROLE = {
+  pharmacien: ["tableau", "stock", "entrees", "inventaire", "caisse", "chat"],
+  vendeur: ["tableau", "stock", "caisse", "chat"],
+  caissier: ["stock", "caisse"],   // profil dédié à l'encaissement
+};
+
 let vueActive = "tableau";
+
+function appliquerNavigation() {
+  const vues = VUES_PAR_ROLE[etat.role] || VUES_PAR_ROLE.vendeur;
+  for (const bouton of document.querySelectorAll(".barre-navigation button[data-vue]")) {
+    bouton.classList.toggle("cache", !vues.includes(bouton.dataset.vue));
+  }
+  // Le caissier arrive directement sur la caisse, quel que soit le poste.
+  changerVue(etat.role === "caissier" ? "caisse" : "tableau");
+}
 
 function changerVue(nom) {
   vueActive = nom;
@@ -81,6 +97,8 @@ function rafraichirVueActive() {
   const actions = {
     tableau: chargerTableau,
     stock: chargerStock,
+    entrees: chargerEntrees,
+    inventaire: chargerInventaire,
     caisse: rafraichirPanier,
     chat: () => {},
   };
@@ -119,7 +137,7 @@ async function seConnecter(evenement) {
     $("vue-connexion").classList.add("cache");
     $("vue-app").classList.remove("cache");
     $("champ-mot-de-passe").value = "";
-    changerVue("tableau");
+    appliquerNavigation();
     afficherToast("Connecté : " + donnees.nom_utilisateur + " (" + donnees.role + ")");
   } catch (erreur) {
     $("erreur-connexion").textContent = erreur.message;
@@ -188,6 +206,94 @@ async function chargerStock() {
     if (medicaments.length === 0) {
       $("liste-stock").innerHTML = "<li class='sous-titre'>Aucun médicament trouvé.</li>";
     }
+  } catch (erreur) {
+    afficherToast(erreur.message, true);
+  }
+}
+
+// --- Entrées en stock (réception de marchandise, pharmacien) ----------------
+async function chargerEntrees() {
+  const recherche = $("recherche-entrees").value.trim();
+  try {
+    const medicaments = await api("/medicaments?recherche=" + encodeURIComponent(recherche));
+    $("liste-entrees").innerHTML = medicaments.map((m) => (
+      "<li>" +
+      "<div class='infos'><div class='nom'>" + m.nom + "</div>" +
+      "<div class='detail'>" + m.code + " · stock actuel : " + m.stock + "</div></div>" +
+      "<input class='saisie-quantite' type='number' min='1' value='1' data-quantite-entree='" + m.id + "'>" +
+      "<button class='bouton-ajouter' data-entrer='" + m.id + "' title='Valider l'entrée'>➕</button>" +
+      "</li>"
+    )).join("");
+    if (medicaments.length === 0) {
+      $("liste-entrees").innerHTML = "<li class='sous-titre'>Aucun article trouvé.</li>";
+    }
+  } catch (erreur) {
+    afficherToast(erreur.message, true);
+  }
+}
+
+async function entrerStock(identifiant) {
+  const champ = document.querySelector('[data-quantite-entree="' + identifiant + '"]');
+  const quantite = parseInt(champ ? champ.value : "0", 10);
+  if (!quantite || quantite <= 0) {
+    afficherToast("Quantité invalide.", true);
+    return;
+  }
+  try {
+    await api("/medicaments/" + identifiant + "/reapprovisionner", {
+      method: "POST",
+      body: JSON.stringify({ quantite }),
+    });
+    afficherToast("Entrée de stock : +" + quantite + " ✓");
+    chargerEntrees();
+  } catch (erreur) {
+    afficherToast(erreur.message, true);
+  }
+}
+
+// --- Inventaire (comptage + écarts, pharmacien) ------------------------------
+async function chargerInventaire() {
+  $("resultat-inventaire").textContent = "";
+  try {
+    const medicaments = await api("/medicaments");
+    $("liste-inventaire").innerHTML = medicaments.map((m) => (
+      "<li>" +
+      "<div class='infos'><div class='nom'>" + m.nom + "</div>" +
+      "<div class='detail'>" + m.code + " · théorique : " + m.stock + "</div></div>" +
+      "<input class='saisie-quantite' type='number' min='0' value='" + m.stock + "' data-compte='" + m.id + "'>" +
+      "</li>"
+    )).join("");
+    if (medicaments.length === 0) {
+      $("liste-inventaire").innerHTML = "<li class='sous-titre'>Aucun article à compter.</li>";
+    }
+  } catch (erreur) {
+    afficherToast(erreur.message, true);
+  }
+}
+
+async function enregistrerInventaire() {
+  const ajustements = [];
+  for (const champ of document.querySelectorAll("[data-compte]")) {
+    const valeur = parseInt(champ.value, 10);
+    if (Number.isNaN(valeur) || valeur < 0) {
+      afficherToast("Stock compté invalide.", true);
+      return;
+    }
+    ajustements.push({ medicament_id: parseInt(champ.dataset.compte, 10), stock_reel: valeur });
+  }
+  if (ajustements.length === 0) {
+    afficherToast("Rien à enregistrer.", true);
+    return;
+  }
+  try {
+    const ecarts = await api("/inventaire", {
+      method: "POST",
+      body: JSON.stringify({ ajustements }),
+    });
+    const lignes = ecarts.map((e) => e.nom + " : écart " + (e.ecart >= 0 ? "+" : "") + e.ecart).join(" · ");
+    afficherToast("Inventaire enregistré ✓");
+    $("resultat-inventaire").textContent = "Écarts journalisés : " + lignes;
+    chargerInventaire();
   } catch (erreur) {
     afficherToast(erreur.message, true);
   }
@@ -298,6 +404,8 @@ function ajouterMessage(type, texte) {
 $("formulaire-connexion").addEventListener("submit", seConnecter);
 $("bouton-deconnexion").addEventListener("click", deconnecter);
 $("recherche-stock").addEventListener("input", chargerStock);
+$("recherche-entrees").addEventListener("input", chargerEntrees);
+$("bouton-inventaire").addEventListener("click", enregistrerInventaire);
 $("bouton-encaisser").addEventListener("click", encaisser);
 $("formulaire-chat").addEventListener("submit", envoyerQuestion);
 
@@ -310,6 +418,7 @@ document.addEventListener("click", (evenement) => {
   const cible = evenement.target.closest("button");
   if (!cible) return;
   if (cible.dataset.ajouter) ajouterAuPanier(cible.dataset.ajouter);
+  if (cible.dataset.entrer) entrerStock(cible.dataset.entrer);
   if (cible.dataset.plus) modifierQuantite(cible.dataset.plus, +1);
   if (cible.dataset.moins) modifierQuantite(cible.dataset.moins, -1);
 });
@@ -320,6 +429,6 @@ document.addEventListener("click", (evenement) => {
   if (etat.jeton) {
     $("vue-connexion").classList.add("cache");
     $("vue-app").classList.remove("cache");
-    changerVue("tableau");
+    appliquerNavigation();
   }
 })();

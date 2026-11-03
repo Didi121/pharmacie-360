@@ -28,6 +28,11 @@ class EcranStock(Screen):
             with Horizontal():
                 yield Input(placeholder="Rechercher (nom, code…)", id="recherche")
                 yield Button("↻ Rafraîchir", id="rafraichir")
+            if self.app.api.role == "pharmacien":
+                # Entrée de stock (réception) : sélectionner une ligne, saisir la quantité.
+                with Horizontal():
+                    yield Input(value="1", placeholder="Quantité reçue", id="quantite", restrict="[0-9]*")
+                    yield Button("➕ Entrée", id="entree")
             yield DataTable(id="tableau")
             yield Static("", id="etat")
             yield Button("Retour", id="retour")
@@ -36,7 +41,11 @@ class EcranStock(Screen):
         tableau = self.query_one("#tableau", DataTable)
         tableau.add_columns("Code", "Nom", "Forme", "Stock", "Prix", "Seuil")
         tableau.cursor_type = "row"
+        self.selection: str | None = None
         self.charger("")
+
+    def on_data_table_row_selected(self, event: DataTable.RowSelected) -> None:
+        self.selection = str(event.row_key) if event.row_key else None
 
     def on_input_changed(self, event: Input.Changed) -> None:
         if event.input.id == "recherche":
@@ -45,8 +54,37 @@ class EcranStock(Screen):
     def on_button_pressed(self, event: Button.Pressed) -> None:
         if event.button.id == "rafraichir":
             self.charger(self.query_one("#recherche", Input).value)
+        elif event.button.id == "entree":
+            self._entrer_stock()
         elif event.button.id == "retour":
             self.app.pop_screen()
+
+    def _entrer_stock(self) -> None:
+        """Entrée de stock : ajoute la quantité reçue à l'article sélectionné."""
+        if self.selection is None:
+            self.app.notify("Sélectionnez d'abord une ligne du tableau.", severity="warning")
+            return
+        try:
+            quantite = int(self.query_one("#quantite", Input).value.strip())
+        except (ValueError, NoMatches):
+            self.app.notify("Quantité invalide.", severity="error")
+            return
+        if quantite <= 0:
+            self.app.notify("Quantité invalide.", severity="error")
+            return
+        self._envoyer_entree(int(self.selection), quantite, self.query_one("#recherche", Input).value)
+
+    @work
+    async def _envoyer_entree(self, medicament_id: int, quantite: int, recherche: str) -> None:
+        try:
+            medicament = await self.app.api.reapprovisionner(medicament_id, quantite)
+        except ErreurApi as exc:
+            self.app.notify(f"❌ {exc}", severity="error")
+            return
+        self.app.notify(
+            f"Entrée : +{quantite} pour « {medicament['nom']} » ✓", severity="information"
+        )
+        self.charger(recherche)
 
     @work(exclusive=True)
     async def charger(self, recherche: str) -> None:

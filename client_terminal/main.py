@@ -15,46 +15,50 @@ from .api_client import ClientApi
 from .ecrans.connexion import EcranConnexion
 
 CSS = """
+/* Thème monochrome, inspiré de aion.bio : noir sur blanc, angles droits. */
 Screen {
     align: center middle;
+    background: #ffffff;
+    color: #000000;
 }
 #conteneur {
     width: 92%;
     max-width: 96;
     height: auto;
     padding: 1 2;
-    border: round $primary;
+    border: solid #000000;
 }
 #titre {
     text-align: center;
     text-style: bold;
-    color: $primary;
+    color: #000000;
     margin-bottom: 1;
 }
 #sous-titre {
     text-align: center;
-    color: $text-muted;
+    color: #666666;
     margin-bottom: 1;
 }
 #erreur {
-    color: $error;
+    color: #000000;
+    text-style: bold;
     height: 1;
     margin-top: 1;
 }
 #etat {
-    color: $text-muted;
+    color: #666666;
     margin-top: 1;
 }
 #panier {
     height: auto;
     min-height: 1;
     margin-top: 1;
-    border-top: solid $primary-darken-3;
+    border-top: solid #000000;
     padding-top: 1;
 }
 #total {
     text-style: bold;
-    color: $success;
+    color: #000000;
     margin-top: 1;
 }
 #reponse {
@@ -62,7 +66,7 @@ Screen {
     min-height: 3;
     margin-top: 1;
     padding: 1;
-    border: round $primary-darken-3;
+    border: solid #000000;
 }
 Button {
     margin-top: 1;

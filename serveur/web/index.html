@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Pharmacie 360</title>
+  <title>PHARMACIE 360</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -24,6 +24,7 @@
         <p id="erreur-connexion" class="erreur"></p>
       </form>
     </div>
+    <p class="mention">PHARMACIE 360 · gestion simple, légère, robuste</p>
   </section>
 
   <!-- ===== Application ===== -->
@@ -31,6 +32,8 @@
     <nav class="barre-navigation">
       <button data-vue="tableau" class="actif" title="Tableau de bord">📊</button>
       <button data-vue="stock" title="Stock">📦</button>
+      <button data-vue="entrees" title="Entrées en stock">📥</button>
+      <button data-vue="inventaire" title="Inventaire">📋</button>
       <button data-vue="caisse" title="Caisse">🛒 <span id="badge-panier">0</span></button>
       <button data-vue="chat" title="Assistant IA">🤖</button>
       <button id="bouton-deconnexion" title="Déconnexion">🚪</button>
@@ -54,6 +57,21 @@
         <h2>📦 Stock</h2>
         <input id="recherche-stock" type="search" placeholder="Rechercher (nom, code…)">
         <ul id="liste-stock" class="liste"></ul>
+      </div>
+
+      <div id="vue-entrees" class="vue-interne cache">
+        <h2>📥 Entrées en stock</h2>
+        <p class="sous-titre">Réception de marchandise : saisir la quantité reçue par article.</p>
+        <input id="recherche-entrees" type="search" placeholder="Rechercher un article…">
+        <ul id="liste-entrees" class="liste"></ul>
+      </div>
+
+      <div id="vue-inventaire" class="vue-interne cache">
+        <h2>📋 Inventaire</h2>
+        <p class="sous-titre">Compter le stock réel, puis enregistrer : les écarts seront journalisés.</p>
+        <ul id="liste-inventaire" class="liste"></ul>
+        <button id="bouton-inventaire" class="principal">Enregistrer l'inventaire</button>
+        <p id="resultat-inventaire" class="sous-titre"></p>
       </div>
 
       <div id="vue-caisse" class="vue-interne cache">

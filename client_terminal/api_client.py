@@ -23,6 +23,7 @@ class ClientApi:
     def __init__(self) -> None:
         self._client = httpx.AsyncClient(base_url=ADRESSE_SERVEUR, timeout=10.0)
         self.jeton: str | None = None
+        self.role: str = ""
         # Profil monnaie reçu du serveur via /api/sante (mis à jour à la connexion).
         self.monnaie: dict = {"code": "XOF", "symbole": "FCFA", "divisions": 1}
 
@@ -67,6 +68,7 @@ class ClientApi:
             json={"nom_utilisateur": nom_utilisateur, "mot_de_passe": mot_de_passe},
         )
         self.jeton = donnees["jeton"]
+        self.role = donnees.get("role", "")
         return donnees
 
     # --- Stock -------------------------------------------------------------
@@ -80,6 +82,13 @@ class ClientApi:
 
     async def alertes(self) -> list[dict]:
         return await self._requete("GET", "/api/alertes", headers=self._entetes())
+
+    async def reapprovisionner(self, medicament_id: int, quantite: int) -> dict:
+        """Entrée de stock : ajoute la quantité reçue (réservé aux pharmaciens)."""
+        return await self._requete(
+            "POST", f"/api/medicaments/{medicament_id}/reapprovisionner",
+            json={"quantite": quantite}, headers=self._entetes(),
+        )
 
     # --- Ventes ------------------------------------------------------------
 

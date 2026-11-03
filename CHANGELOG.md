@@ -18,6 +18,15 @@
   `scripts/pharmacie.service`, `.env` avec secret fort.
 - **Ajouté** : route `GET /health` (alias de `/api/sante` pour les outils de surveillance).
 
+### 0.7.0 — Modules demandés (2026-11-04)
+- **Ajouté** : profil **caissier** — encaissement depuis n'importe quel poste, menu minimal,
+  aucun droit sur le stock, les comptes ni les chiffres (7 tests bonus)
+- **Ajouté** : module **entrées en stock** (réception de marchandise) sur le web et le terminal
+- **Ajouté** : module **inventaire** (comptage → écarts journalisés dans l'audit), `POST /api/inventaire`
+- **Ajouté** : thème **aion.bio** (monospace, noir sur blanc, angles droits) sur le web,
+  le terminal et le tableau de bord
+- **Vérifié** : 68 tests verts, web 8/8 en navigateur réel
+
 ---
 
 ## Historique

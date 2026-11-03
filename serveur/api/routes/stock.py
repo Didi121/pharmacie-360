@@ -101,6 +101,24 @@ def reapprovisionner(
         ) from exc
 
 
+@routeur.post("/inventaire", status_code=status.HTTP_201_CREATED)
+def inventaire(
+    demande: schemas.DemandeInventaire,
+    pharmacien_courant: dict = Depends(dependances.pharmacien),
+    conn: sqlite3.Connection = Depends(dependances.obtenir_connexion),
+):
+    """Enregistre un inventaire : stocks comptés + écarts (réservé aux pharmaciens)."""
+    ajustements = [ligne.model_dump() for ligne in demande.ajustements]
+    try:
+        return stock.enregistrer_inventaire(
+            conn, ajustements, utilisateur_id=pharmacien_courant["id"]
+        )
+    except stock.ErreurStock as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)
+        ) from exc
+
+
 @routeur.delete("/medicaments/{medicament_id}", status_code=status.HTTP_204_NO_CONTENT)
 def supprimer(
     medicament_id: int,
