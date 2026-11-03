@@ -299,3 +299,68 @@ def test_export_csv(client):
     lignes = list(csv.DictReader(io.StringIO(r.text)))
     assert len(lignes) == 1
     assert lignes[0]["facture_numero"].startswith("F-")
+
+
+# --- Permissions par opération (2026-11-04) ------------------------------------
+
+def test_permissions_par_operation(client):
+    """Chaque opération sensible est une permission cochable, indépendante des menus."""
+    _creer("ph")
+    _creer("ven", "vendeur")
+    jeton_ph = _jeton(client, "ph")
+    jeton_ven = _jeton(client, "ven")
+    identifiant = _ajouter_med(client, jeton_ph)
+    # sans permission : l'entrée en stock est refusée
+    assert client.post(f"/api/medicaments/{identifiant}/reapprovisionner",
+                       headers=_entetes(jeton_ven), json={"quantite": 5}).status_code == 403
+    # l'admin accorde UNIQUEMENT « entree_stock »
+    comptes = client.get("/api/auth/comptes", headers=_entetes(jeton_ph)).json()
+    vendeur_id = next(c["id"] for c in comptes if c["nom_utilisateur"] == "ven")
+    r = client.post(f"/api/auth/comptes/{vendeur_id}/permissions",
+                    headers=_entetes(jeton_ph), json={"permissions": ["entree_stock"]})
+    assert r.status_code == 200
+    assert r.json()["permissions"] == ["entree_stock"]
+    # l'entrée passe…
+    assert client.post(f"/api/medicaments/{identifiant}/reapprovisionner",
+                       headers=_entetes(jeton_ven), json={"quantite": 5}).status_code == 200
+    # …mais pas la modification ni la suppression (opérations distinctes)
+    assert client.put(f"/api/medicaments/{identifiant}", headers=_entetes(jeton_ven),
+                      json={"stock": 99}).status_code == 403
+    assert client.delete(f"/api/medicaments/{identifiant}",
+                         headers=_entetes(jeton_ven)).status_code == 403
+
+
+def test_permissions_inconnues_et_reservees(client):
+    _creer("ph")
+    _creer("ven", "vendeur")
+    jeton_ph = _jeton(client, "ph")
+    jeton_ven = _jeton(client, "ven")
+    # un vendeur ne gère pas les accès
+    assert client.post("/api/auth/comptes/1/permissions", headers=_entetes(jeton_ven),
+                       json={"permissions": []}).status_code == 403
+    # permission inconnue refusée
+    assert client.post("/api/auth/comptes/1/permissions", headers=_entetes(jeton_ph),
+                       json={"permissions": ["exploser"]}).status_code == 400
+
+
+def test_lecture_gatee_par_module(client):
+    """Les lectures (historique, journal…) suivent le module accordé."""
+    _creer("ph")
+    _creer("ven", "vendeur")
+    jeton_ph = _jeton(client, "ph")
+    jeton_ven = _jeton(client, "ven")
+    identifiant = _ajouter_med(client, jeton_ph)
+    client.post("/api/ventes", headers=_entetes(jeton_ven),
+                json={"lignes": [{"medicament_id": identifiant, "quantite": 1}]})
+    # préréglage vendeur : pas le module « ventes » → historique refusé
+    assert client.get("/api/ventes", headers=_entetes(jeton_ven)).status_code == 403
+    # l'admin accorde le module « ventes » (lecture)
+    comptes = client.get("/api/auth/comptes", headers=_entetes(jeton_ph)).json()
+    vendeur_id = next(c["id"] for c in comptes if c["nom_utilisateur"] == "ven")
+    client.post(f"/api/auth/comptes/{vendeur_id}/modules",
+                headers=_entetes(jeton_ph), json={"modules": ["stock", "caisse", "ventes"]})
+    assert client.get("/api/ventes", headers=_entetes(jeton_ven)).status_code == 200
+    # mais l'annulation reste refusée (permission « annuler_vente » manquante)
+    vente = client.get("/api/ventes", headers=_entetes(jeton_ph)).json()[0]
+    assert client.post(f"/api/ventes/{vente['id']}/annuler",
+                       headers=_entetes(jeton_ven)).status_code == 403

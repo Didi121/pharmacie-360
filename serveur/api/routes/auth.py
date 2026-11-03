@@ -54,17 +54,17 @@ def connexion(
 
 @routeur.get("/comptes")
 def lister_comptes(
-    _pharmacien_courant: dict = Depends(dependances.pharmacien),
+    _autorise: dict = Depends(dependances.exiger_permission("gerer_acces")),
     conn: sqlite3.Connection = Depends(dependances.obtenir_connexion),
 ):
-    """La liste des comptes (sans jamais exposer les mots de passe)."""
+    """La liste des comptes (sans jamais exposer les mots de passe) — gestion des accès."""
     return securite.lister_utilisateurs(conn)
 
 
 @routeur.post("/comptes", status_code=status.HTTP_201_CREATED)
 def creer_compte(
     demande: schemas.DemandeCompte,
-    pharmacien_courant: dict = Depends(dependances.pharmacien),
+    autorise: dict = Depends(dependances.exiger_permission("creer_compte")),
     conn: sqlite3.Connection = Depends(dependances.obtenir_connexion),
 ):
     """Crée un compte utilisateur (réservé aux pharmaciens)."""
@@ -81,7 +81,7 @@ def creer_compte(
             status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)
         ) from exc
     securite.journaliser(
-        conn, pharmacien_courant["id"], "creation_compte",
+        conn, autorise["id"], "creation_compte",
         f"Création du compte {demande.nom_utilisateur.strip().lower()} (rôle {demande.role})",
     )
     return {
@@ -96,7 +96,7 @@ def creer_compte(
 def definir_modules(
     utilisateur_id: int,
     demande: schemas.DemandeModules,
-    pharmacien_courant: dict = Depends(dependances.pharmacien),
+    autorise: dict = Depends(dependances.exiger_permission("reinitialiser_mot_de_passe")),
     conn: sqlite3.Connection = Depends(dependances.obtenir_connexion),
 ):
     """Définit la liste des modules d'un compte (réservé aux pharmaciens).
@@ -107,7 +107,29 @@ def definir_modules(
     try:
         return securite.definir_modules(
             conn, utilisateur_id, demande.modules,
-            par_utilisateur_id=pharmacien_courant["id"],
+            par_utilisateur_id=autorise["id"],
+        )
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)
+        ) from exc
+
+
+@routeur.post("/comptes/{utilisateur_id}/permissions")
+def definir_permissions(
+    utilisateur_id: int,
+    demande: schemas.DemandePermissions,
+    autorise: dict = Depends(dependances.exiger_permission("gerer_acces")),
+    conn: sqlite3.Connection = Depends(dependances.obtenir_connexion),
+):
+    """Définit la liste des opérations autorisées à un compte (gestion des accès).
+
+    Liste vide = préréglage du rôle (pharmacien : tout, les autres : aucune).
+    """
+    try:
+        return securite.definir_permissions(
+            conn, utilisateur_id, demande.permissions,
+            par_utilisateur_id=autorise["id"],
         )
     except ValueError as exc:
         raise HTTPException(
@@ -142,14 +164,14 @@ def changer_mon_mot_de_passe(
 def reinitialiser_mot_de_passe(
     utilisateur_id: int,
     demande: schemas.DemandeReinitialisation,
-    pharmacien_courant: dict = Depends(dependances.pharmacien),
+    autorise: dict = Depends(dependances.exiger_permission("gerer_acces")),
     conn: sqlite3.Connection = Depends(dependances.obtenir_connexion),
 ):
     """Réinitialise le mot de passe d'un compte (réservé aux pharmaciens)."""
     try:
         securite.reinitialiser_mot_de_passe(
             conn, utilisateur_id, demande.nouveau_mot_de_passe,
-            par_utilisateur_id=pharmacien_courant["id"],
+            par_utilisateur_id=autorise["id"],
         )
     except ValueError as exc:
         raise HTTPException(

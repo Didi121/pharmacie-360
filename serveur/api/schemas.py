@@ -29,6 +29,11 @@ class DemandeModules(BaseModel):
     modules: list[str]
 
 
+class DemandePermissions(BaseModel):
+    """La liste des opérations autorisées à un compte (définie par l'administrateur)."""
+    permissions: list[str]
+
+
 class DemandeMotDePasse(BaseModel):
     """Changement de mot de passe par l'utilisateur lui-même."""
     mot_de_passe_actuel: str = Field(min_length=1, max_length=128)

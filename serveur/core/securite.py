@@ -43,6 +43,32 @@ MODULES_PAR_ROLE: dict[str, tuple[str, ...]] = {
     "caissier": ("stock", "caisse", "comptes"),
 }
 
+# --- Opérations (permissions par logique métier) -------------------------------
+# Les modules contrôlent les MENUS ; les permissions contrôlent les OPÉRATIONS
+# sensibles (écritures). Un compte non-pharmacien ne peut exécuter une opération
+# que si elle figure dans sa liste (ou dans le préréglage de son rôle).
+PERMISSIONS_DISPONIBLES: tuple[str, ...] = (
+    "ajouter_produit", "modifier_produit", "supprimer_produit",
+    "entree_stock", "inventaire",
+    "annuler_vente",
+    "creer_compte", "reinitialiser_mot_de_passe", "gerer_acces",
+    "ajouter_fournisseur", "modifier_fournisseur", "supprimer_fournisseur",
+    "creer_commande", "envoyer_commande", "recevoir_commande",
+)
+PERMISSIONS_PAR_ROLE: dict[str, tuple[str, ...]] = {
+    "pharmacien": PERMISSIONS_DISPONIBLES,
+    "vendeur": (),
+    "caissier": (),
+}
+
+
+def _valider_permissions(permissions: list[str]) -> list[str]:
+    """Vérifie une liste de permissions et la renvoie normalisée (sans doublons)."""
+    inconnues = [p for p in permissions if p not in PERMISSIONS_DISPONIBLES]
+    if inconnues:
+        raise ValueError(f"Permission(s) inconnue(s) : {', '.join(sorted(set(inconnues)))}.")
+    return list(dict.fromkeys(permissions))
+
 
 def _valider_modules(modules: list[str]) -> list[str]:
     """Vérifie une liste de modules et la renvoie normalisée (sans doublons)."""
@@ -220,15 +246,16 @@ def compte_existe(conn: sqlite3.Connection, utilisateur_id: int) -> bool:
 
 
 def droits_utilisateur(conn: sqlite3.Connection, utilisateur_id: int) -> dict | None:
-    """Les droits courants du compte (rôle + modules), ou None si supprimé."""
+    """Les droits courants du compte (rôle + modules + permissions), ou None si supprimé."""
     ligne = conn.execute(
-        "SELECT role, modules FROM utilisateurs WHERE id = ?", (utilisateur_id,)
+        "SELECT role, modules, permissions FROM utilisateurs WHERE id = ?", (utilisateur_id,)
     ).fetchone()
     if ligne is None:
         return None
     return {
         "role": ligne["role"],
         "modules": modules_utilisateur_depuis_ligne(ligne),
+        "permissions": permissions_utilisateur_depuis_ligne(ligne),
     }
 
 
@@ -244,6 +271,18 @@ def modules_utilisateur_depuis_ligne(ligne: sqlite3.Row) -> list[str]:
     return list(MODULES_PAR_ROLE.get(ligne["role"], ()))
 
 
+def permissions_utilisateur_depuis_ligne(ligne: sqlite3.Row) -> list[str]:
+    """Les permissions résolues d'une ligne utilisateur (explicite ou préréglage du rôle)."""
+    if ligne["permissions"]:
+        explicites = [
+            p.strip() for p in ligne["permissions"].split(",")
+            if p.strip() in PERMISSIONS_DISPONIBLES
+        ]
+        if explicites:
+            return explicites
+    return list(PERMISSIONS_PAR_ROLE.get(ligne["role"], ()))
+
+
 def modules_utilisateur(conn: sqlite3.Connection, utilisateur_id: int) -> list[str]:
     ligne = conn.execute(
         "SELECT role, modules FROM utilisateurs WHERE id = ?", (utilisateur_id,)
@@ -251,6 +290,15 @@ def modules_utilisateur(conn: sqlite3.Connection, utilisateur_id: int) -> list[s
     if ligne is None:
         return []
     return modules_utilisateur_depuis_ligne(ligne)
+
+
+def permissions_utilisateur(conn: sqlite3.Connection, utilisateur_id: int) -> list[str]:
+    ligne = conn.execute(
+        "SELECT role, permissions FROM utilisateurs WHERE id = ?", (utilisateur_id,)
+    ).fetchone()
+    if ligne is None:
+        return []
+    return permissions_utilisateur_depuis_ligne(ligne)
 
 
 def definir_modules(
@@ -285,10 +333,42 @@ def definir_modules(
     }
 
 
+def definir_permissions(
+    conn: sqlite3.Connection,
+    utilisateur_id: int,
+    permissions: list[str],
+    *,
+    par_utilisateur_id: int | None = None,
+) -> dict:
+    """Définit la liste explicite des opérations autorisées à un compte (admin)."""
+    ligne = conn.execute(
+        "SELECT * FROM utilisateurs WHERE id = ?", (utilisateur_id,)
+    ).fetchone()
+    if ligne is None:
+        raise ValueError(f"Aucun compte avec l'identifiant {utilisateur_id}.")
+    permissions = _valider_permissions(permissions)
+    valeur = ",".join(permissions)
+    with transaction(conn):
+        conn.execute(
+            "UPDATE utilisateurs SET permissions = ? WHERE id = ?",
+            (valeur, utilisateur_id),
+        )
+        journaliser_sans_commit(
+            conn, par_utilisateur_id, "definition_permissions",
+            f"Opérations de « {ligne['nom_utilisateur']} » : "
+            f"{valeur if valeur else '(préréglage du rôle ' + ligne['role'] + ')'}",
+        )
+    return {
+        "id": utilisateur_id,
+        "nom_utilisateur": ligne["nom_utilisateur"],
+        "permissions": permissions_utilisateur(conn, utilisateur_id),
+    }
+
+
 def lister_utilisateurs(conn: sqlite3.Connection) -> list[dict]:
     """Les comptes SANS le hachage des mots de passe (jamais exposé)."""
     lignes = conn.execute(
-        "SELECT id, nom_utilisateur, role, peut_encaisser, modules, cree_le"
+        "SELECT id, nom_utilisateur, role, peut_encaisser, modules, permissions, cree_le"
         " FROM utilisateurs ORDER BY nom_utilisateur"
     ).fetchall()
     return [
@@ -297,6 +377,7 @@ def lister_utilisateurs(conn: sqlite3.Connection) -> list[dict]:
             "nom_utilisateur": ligne["nom_utilisateur"],
             "role": ligne["role"],
             "modules": modules_utilisateur_depuis_ligne(ligne),
+            "permissions": permissions_utilisateur_depuis_ligne(ligne),
             "cree_le": ligne["cree_le"],
         }
         for ligne in lignes

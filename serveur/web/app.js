@@ -19,6 +19,14 @@ const etat = {
 const MODULES = ["tableau", "stock", "entrees", "inventaire", "produits",
                  "fournisseurs", "ventes", "comptes", "journal", "caisse", "chat", "commandes"];
 
+// Les opérations sensibles (miroir de serveur/core/securite.py) : chacune peut
+// être accordée ou retirée à un compte, indépendamment des menus.
+const PERMISSIONS = ["ajouter_produit", "modifier_produit", "supprimer_produit",
+                     "entree_stock", "inventaire", "annuler_vente",
+                     "creer_compte", "reinitialiser_mot_de_passe", "gerer_acces",
+                     "ajouter_fournisseur", "modifier_fournisseur", "supprimer_fournisseur",
+                     "creer_commande", "envoyer_commande", "recevoir_commande"];
+
 // --- Petites aides ----------------------------------------------------
 function $(id) { return document.getElementById(id); }
 
@@ -749,17 +757,40 @@ async function chargerComptes() {
     const comptes = await api("/auth/comptes");
     $("liste-comptes").innerHTML = comptes.map((c) => (
       "<li><div class='infos'><div class='nom'>" + echapper(c.nom_utilisateur) + "</div>" +
-      "<div class='detail'>" + c.role + " · " + c.modules.length + " module(s) · créé le " +
-      c.cree_le.slice(0, 10) + "</div>" +
-      "<details class='modules-coches'><summary>🔧 Cocher les modules</summary><div class='grille-modules'>" +
+      "<div class='detail'>" + c.role + " · " + c.modules.length + " module(s) · " +
+      c.permissions.length + " opération(s) · créé le " + c.cree_le.slice(0, 10) + "</div>" +
+      "<details class='modules-coches'><summary>🔧 Modules (menus)</summary><div class='grille-modules'>" +
       MODULES.map((m) => (
         "<label><input type='checkbox' data-module='" + m + "' data-compte-module='" + c.id + "'" +
         (c.modules.includes(m) ? " checked" : "") + "> " + m + "</label>"
       )).join("") +
-      "</div><p class='sous-titre'>Vide = préréglage du rôle (« " + c.role + " »). Cochez pour personnaliser.</p></details></div>" +
+      "</div><p class='sous-titre'>Vide = préréglage du rôle (« " + c.role + " »).</p></details>" +
+      "<details class='modules-coches'><summary>🔒 Opérations autorisées (écritures)</summary><div class='grille-modules'>" +
+      PERMISSIONS.map((p) => (
+        "<label><input type='checkbox' data-permission='" + p + "' data-compte-permission='" + c.id + "'" +
+        (c.permissions.includes(p) ? " checked" : "") + "> " + p + "</label>"
+      )).join("") +
+      "</div><p class='sous-titre'>Vide = préréglage du rôle. Chaque opération est refusée (403) si non cochée.</p></details></div>" +
       "<input class='saisie-mdp' type='password' placeholder='Nouveau mdp' data-mdp-compte='" + c.id + "'>" +
       "<button data-reinit-mdp='" + c.id + "' title='Réinitialiser le mot de passe'>🔑</button></li>"
     )).join("");
+  } catch (erreur) {
+    afficherToast(erreur.message, true);
+  }
+}
+
+async function enregistrerPermissions(compteId) {
+  const coches = document.querySelectorAll('[data-compte-permission="' + compteId + '"]');
+  const permissions = [];
+  for (const coche of coches) {
+    if (coche.checked) permissions.push(coche.dataset.permission);
+  }
+  try {
+    await api("/auth/comptes/" + compteId + "/permissions", {
+      method: "POST",
+      body: JSON.stringify({ permissions }),
+    });
+    afficherToast("Opérations enregistrées ✓");
   } catch (erreur) {
     afficherToast(erreur.message, true);
   }
@@ -1011,10 +1042,11 @@ document.addEventListener("click", (evenement) => {
   if (cible.dataset.moins) modifierQuantite(cible.dataset.moins, -1);
 });
 
-// Cocher/décocher un module sauvegarde immédiatement pour ce compte.
+// Cocher/décocher un module ou une opération sauvegarde immédiatement pour ce compte.
 document.addEventListener("change", (evenement) => {
   const cible = evenement.target;
   if (cible.dataset.compteModule) enregistrerModules(cible.dataset.compteModule);
+  if (cible.dataset.comptePermission) enregistrerPermissions(cible.dataset.comptePermission);
 });
 
 // --- Démarrage ---------------------------------------------------------------

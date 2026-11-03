@@ -42,7 +42,7 @@ def enregistrer(
 
 @routeur.get("/ventes")
 def historique(
-    _pharmacien_courant: dict = Depends(dependances.pharmacien),
+    _autorise: dict = Depends(dependances.exiger_module("ventes")),
     conn: sqlite3.Connection = Depends(dependances.obtenir_connexion),
 ):
     """L'historique des ventes (réservé aux pharmaciens)."""
@@ -52,7 +52,7 @@ def historique(
 @routeur.get("/ventes/{vente_id}")
 def detail(
     vente_id: int,
-    _pharmacien_courant: dict = Depends(dependances.pharmacien),
+    _autorise: dict = Depends(dependances.exiger_module("ventes")),
     conn: sqlite3.Connection = Depends(dependances.obtenir_connexion),
 ):
     """Le détail complet d'une vente, avec facture et client."""
@@ -67,13 +67,13 @@ def detail(
 @routeur.post("/ventes/{vente_id}/annuler")
 def annuler(
     vente_id: int,
-    pharmacien_courant: dict = Depends(dependances.pharmacien),
+    autorise: dict = Depends(dependances.exiger_permission("annuler_vente")),
     conn: sqlite3.Connection = Depends(dependances.obtenir_connexion),
 ):
     """Annule une vente (retour) : le stock est restauré, l'historique reste tracé."""
     try:
         return ventes.annuler_vente(
-            conn, vente_id, utilisateur_id=pharmacien_courant["id"]
+            conn, vente_id, utilisateur_id=autorise["id"]
         )
     except ventes.ErreurVente as exc:
         raise HTTPException(
@@ -83,7 +83,7 @@ def annuler(
 
 @routeur.get("/export/ventes")
 def export_csv(
-    _pharmacien_courant: dict = Depends(dependances.pharmacien),
+    _autorise: dict = Depends(dependances.exiger_module("ventes")),
     conn: sqlite3.Connection = Depends(dependances.obtenir_connexion),
 ):
     """Export CSV de l'historique des ventes."""
@@ -106,7 +106,7 @@ def export_csv(
 
 @routeur.get("/stats")
 def stats(
-    _pharmacien_courant: dict = Depends(dependances.pharmacien),
+    _autorise: dict = Depends(dependances.exiger_module("tableau")),
     conn: sqlite3.Connection = Depends(dependances.obtenir_connexion),
 ):
     """Les chiffres du tableau de bord (réservé aux pharmaciens)."""

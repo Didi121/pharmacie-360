@@ -13,7 +13,7 @@ routeur = APIRouter(prefix="/api", tags=["journal"])
 
 @routeur.get("/journal")
 def journal(
-    _pharmacien_courant: dict = Depends(dependances.pharmacien),
+    _autorise: dict = Depends(dependances.exiger_module("journal")),
     conn: sqlite3.Connection = Depends(dependances.obtenir_connexion),
 ):
     """Les dernières entrées d'audit (réservé aux pharmaciens)."""

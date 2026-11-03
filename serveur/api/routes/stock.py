@@ -43,13 +43,13 @@ def peremptions(
 @routeur.post("/medicaments", status_code=status.HTTP_201_CREATED)
 def ajouter(
     demande: schemas.DemandeMedicament,
-    pharmacien_courant: dict = Depends(dependances.pharmacien),
+    autorise: dict = Depends(dependances.exiger_permission("ajouter_produit")),
     conn: sqlite3.Connection = Depends(dependances.obtenir_connexion),
 ):
     """Ajoute un médicament (réservé aux pharmaciens)."""
     try:
         identifiant = stock.ajouter_medicament(
-            conn, utilisateur_id=pharmacien_courant["id"], **demande.model_dump()
+            conn, utilisateur_id=autorise["id"], **demande.model_dump()
         )
     except stock.ErreurStock as exc:
         raise HTTPException(
@@ -62,7 +62,7 @@ def ajouter(
 def modifier(
     medicament_id: int,
     demande: schemas.DemandeModificationMedicament,
-    pharmacien_courant: dict = Depends(dependances.pharmacien),
+    autorise: dict = Depends(dependances.exiger_permission("modifier_produit")),
     conn: sqlite3.Connection = Depends(dependances.obtenir_connexion),
 ):
     """Modifie un médicament (réservé aux pharmaciens)."""
@@ -75,7 +75,7 @@ def modifier(
     }
     try:
         return stock.modifier_medicament(
-            conn, medicament_id, utilisateur_id=pharmacien_courant["id"], **champs
+            conn, medicament_id, utilisateur_id=autorise["id"], **champs
         )
     except stock.MedicamentIntrouvable as exc:
         raise HTTPException(
@@ -91,14 +91,14 @@ def modifier(
 def reapprovisionner(
     medicament_id: int,
     demande: schemas.DemandeReapprovisionnement,
-    pharmacien_courant: dict = Depends(dependances.pharmacien),
+    autorise: dict = Depends(dependances.exiger_permission("entree_stock")),
     conn: sqlite3.Connection = Depends(dependances.obtenir_connexion),
 ):
     """Ajoute du stock à un médicament (réservé aux pharmaciens)."""
     try:
         return stock.reapprovisionner(
             conn, medicament_id, demande.quantite,
-            utilisateur_id=pharmacien_courant["id"],
+            utilisateur_id=autorise["id"],
         )
     except stock.MedicamentIntrouvable as exc:
         raise HTTPException(
@@ -113,14 +113,14 @@ def reapprovisionner(
 @routeur.post("/inventaire", status_code=status.HTTP_201_CREATED)
 def inventaire(
     demande: schemas.DemandeInventaire,
-    pharmacien_courant: dict = Depends(dependances.pharmacien),
+    autorise: dict = Depends(dependances.exiger_permission("inventaire")),
     conn: sqlite3.Connection = Depends(dependances.obtenir_connexion),
 ):
     """Enregistre un inventaire : stocks comptés + écarts (réservé aux pharmaciens)."""
     ajustements = [ligne.model_dump() for ligne in demande.ajustements]
     try:
         return stock.enregistrer_inventaire(
-            conn, ajustements, utilisateur_id=pharmacien_courant["id"]
+            conn, ajustements, utilisateur_id=autorise["id"]
         )
     except stock.ErreurStock as exc:
         raise HTTPException(
@@ -131,13 +131,13 @@ def inventaire(
 @routeur.delete("/medicaments/{medicament_id}", status_code=status.HTTP_204_NO_CONTENT)
 def supprimer(
     medicament_id: int,
-    pharmacien_courant: dict = Depends(dependances.pharmacien),
+    autorise: dict = Depends(dependances.exiger_permission("supprimer_produit")),
     conn: sqlite3.Connection = Depends(dependances.obtenir_connexion),
 ):
     """Supprime un médicament (réservé aux pharmaciens)."""
     try:
         stock.supprimer_medicament(
-            conn, medicament_id, utilisateur_id=pharmacien_courant["id"]
+            conn, medicament_id, utilisateur_id=autorise["id"]
         )
     except stock.MedicamentIntrouvable as exc:
         raise HTTPException(

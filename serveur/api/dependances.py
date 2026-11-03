@@ -69,5 +69,37 @@ def exiger_role(role_requis: str):
     return _verifier
 
 
+def exiger_permission(permission: str):
+    """Fabrique une dépendance : l'opération exige la permission (ou le rôle pharmacien)."""
+
+    def _verifier(utilisateur: dict = Depends(utilisateur_courant)) -> dict:
+        if utilisateur["role"] == "pharmacien":
+            return utilisateur
+        if permission in utilisateur.get("permissions", []):
+            return utilisateur
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=f"Opération non autorisée pour ce compte (permission « {permission} » manquante).",
+        )
+
+    return _verifier
+
+
+def exiger_module(module: str):
+    """Fabrique une dépendance : la lecture exige le module (ou le rôle pharmacien)."""
+
+    def _verifier(utilisateur: dict = Depends(utilisateur_courant)) -> dict:
+        if utilisateur["role"] == "pharmacien":
+            return utilisateur
+        if module in utilisateur.get("modules", []):
+            return utilisateur
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=f"Module « {module} » non accordé à ce compte.",
+        )
+
+    return _verifier
+
+
 # Raccourcis utilisés par les routes.
 pharmacien = exiger_role("pharmacien")

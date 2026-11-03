@@ -12,6 +12,7 @@ CREATE TABLE IF NOT EXISTS utilisateurs (
     role              TEXT NOT NULL CHECK (role IN ('pharmacien', 'vendeur', 'caissier')),
     peut_encaisser    INTEGER NOT NULL DEFAULT 1 CHECK (peut_encaisser IN (0, 1)),
     modules           TEXT NOT NULL DEFAULT '',      -- liste explicite de modules (vide = préréglage du rôle)
+    permissions       TEXT NOT NULL DEFAULT '',      -- liste explicite d'opérations autorisées (vide = préréglage du rôle)
     cree_le           TEXT NOT NULL DEFAULT (datetime('now'))
 );
 

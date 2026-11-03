@@ -22,13 +22,13 @@ def lister_fournisseurs(
 @routeur.post("/fournisseurs", status_code=status.HTTP_201_CREATED)
 def ajouter_fournisseur(
     demande: schemas.DemandeFournisseur,
-    pharmacien_courant: dict = Depends(dependances.pharmacien),
+    autorise: dict = Depends(dependances.exiger_permission("ajouter_fournisseur")),
     conn: sqlite3.Connection = Depends(dependances.obtenir_connexion),
 ):
     try:
         identifiant = partenaires.ajouter_fournisseur(
             conn, demande.nom, demande.telephone, demande.email,
-            utilisateur_id=pharmacien_courant["id"],
+            utilisateur_id=autorise["id"],
         )
     except partenaires.ErreurPartenaire as exc:
         raise HTTPException(
@@ -41,7 +41,7 @@ def ajouter_fournisseur(
 def modifier_fournisseur(
     fournisseur_id: int,
     demande: schemas.DemandeModificationFournisseur,
-    pharmacien_courant: dict = Depends(dependances.pharmacien),
+    autorise: dict = Depends(dependances.exiger_permission("modifier_fournisseur")),
     conn: sqlite3.Connection = Depends(dependances.obtenir_connexion),
 ):
     champs = {
@@ -51,7 +51,7 @@ def modifier_fournisseur(
     }
     try:
         return partenaires.modifier_fournisseur(
-            conn, fournisseur_id, utilisateur_id=pharmacien_courant["id"], **champs
+            conn, fournisseur_id, utilisateur_id=autorise["id"], **champs
         )
     except partenaires.ErreurPartenaire as exc:
         raise HTTPException(
@@ -62,12 +62,12 @@ def modifier_fournisseur(
 @routeur.delete("/fournisseurs/{fournisseur_id}", status_code=status.HTTP_204_NO_CONTENT)
 def supprimer_fournisseur(
     fournisseur_id: int,
-    pharmacien_courant: dict = Depends(dependances.pharmacien),
+    autorise: dict = Depends(dependances.exiger_permission("supprimer_fournisseur")),
     conn: sqlite3.Connection = Depends(dependances.obtenir_connexion),
 ):
     try:
         partenaires.supprimer_fournisseur(
-            conn, fournisseur_id, utilisateur_id=pharmacien_courant["id"]
+            conn, fournisseur_id, utilisateur_id=autorise["id"]
         )
     except partenaires.ErreurPartenaire as exc:
         raise HTTPException(
@@ -77,7 +77,7 @@ def supprimer_fournisseur(
 
 @routeur.get("/clients")
 def lister_clients(
-    _pharmacien_courant: dict = Depends(dependances.pharmacien),
+    _autorise: dict = Depends(dependances.exiger_module("ventes")),
     conn: sqlite3.Connection = Depends(dependances.obtenir_connexion),
 ):
     return partenaires.lister_clients(conn)
@@ -86,12 +86,12 @@ def lister_clients(
 @routeur.delete("/clients/{client_id}", status_code=status.HTTP_204_NO_CONTENT)
 def supprimer_client(
     client_id: int,
-    pharmacien_courant: dict = Depends(dependances.pharmacien),
+    autorise: dict = Depends(dependances.pharmacien),
     conn: sqlite3.Connection = Depends(dependances.obtenir_connexion),
 ):
     try:
         partenaires.supprimer_client(
-            conn, client_id, utilisateur_id=pharmacien_courant["id"]
+            conn, client_id, utilisateur_id=autorise["id"]
         )
     except partenaires.ErreurPartenaire as exc:
         raise HTTPException(

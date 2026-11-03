@@ -13,7 +13,7 @@ routeur = APIRouter(prefix="/api", tags=["commandes"])
 
 @routeur.get("/suggestions")
 def suggestions(
-    _pharmacien_courant: dict = Depends(dependances.pharmacien),
+    _autorise: dict = Depends(dependances.exiger_module("commandes")),
     conn: sqlite3.Connection = Depends(dependances.obtenir_connexion),
 ):
     """La suggestion de commande (fin de journée) : produits à réapprovisionner."""
@@ -22,7 +22,7 @@ def suggestions(
 
 @routeur.get("/commandes")
 def lister(
-    _pharmacien_courant: dict = Depends(dependances.pharmacien),
+    _autorise: dict = Depends(dependances.exiger_module("commandes")),
     conn: sqlite3.Connection = Depends(dependances.obtenir_connexion),
 ):
     return commandes.lister_commandes(conn)
@@ -31,7 +31,7 @@ def lister(
 @routeur.get("/commandes/{commande_id}")
 def detail(
     commande_id: int,
-    _pharmacien_courant: dict = Depends(dependances.pharmacien),
+    _autorise: dict = Depends(dependances.exiger_module("commandes")),
     conn: sqlite3.Connection = Depends(dependances.obtenir_connexion),
 ):
     try:
@@ -45,14 +45,14 @@ def detail(
 @routeur.post("/commandes", status_code=status.HTTP_201_CREATED)
 def creer(
     demande: schemas.DemandeCommande,
-    pharmacien_courant: dict = Depends(dependances.pharmacien),
+    autorise: dict = Depends(dependances.exiger_permission("creer_commande")),
     conn: sqlite3.Connection = Depends(dependances.obtenir_connexion),
 ):
     try:
         return commandes.creer_commande(
             conn, demande.fournisseur_id,
             [ligne.model_dump() for ligne in demande.lignes],
-            utilisateur_id=pharmacien_courant["id"],
+            utilisateur_id=autorise["id"],
         )
     except commandes.ErreurCommande as exc:
         raise HTTPException(
@@ -64,13 +64,20 @@ def creer(
 def changer_statut(
     commande_id: int,
     demande: schemas.DemandeStatutCommande,
-    pharmacien_courant: dict = Depends(dependances.pharmacien),
+    utilisateur: dict = Depends(dependances.utilisateur_courant),
     conn: sqlite3.Connection = Depends(dependances.obtenir_connexion),
 ):
+    """Fait avancer une commande : l'envoi et la réception sont deux permissions distinctes."""
+    permission = "envoyer_commande" if demande.statut == "envoyee" else "recevoir_commande"
+    if utilisateur["role"] != "pharmacien" and permission not in utilisateur.get("permissions", []):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=f"Opération non autorisée pour ce compte (permission « {permission} » manquante).",
+        )
     try:
         return commandes.changer_statut(
             conn, commande_id, demande.statut,
-            utilisateur_id=pharmacien_courant["id"],
+            utilisateur_id=utilisateur["id"],
         )
     except commandes.ErreurCommande as exc:
         raise HTTPException(
@@ -81,12 +88,12 @@ def changer_statut(
 @routeur.delete("/commandes/{commande_id}", status_code=status.HTTP_204_NO_CONTENT)
 def supprimer(
     commande_id: int,
-    pharmacien_courant: dict = Depends(dependances.pharmacien),
+    autorise: dict = Depends(dependances.exiger_permission("creer_commande")),
     conn: sqlite3.Connection = Depends(dependances.obtenir_connexion),
 ):
     try:
         commandes.supprimer_commande(
-            conn, commande_id, utilisateur_id=pharmacien_courant["id"]
+            conn, commande_id, utilisateur_id=autorise["id"]
         )
     except commandes.ErreurCommande as exc:
         raise HTTPException(
