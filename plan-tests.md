@@ -139,7 +139,7 @@ Colonne "Vérifié" à cocher quand le test est écrit ET passe.
 | ID | Scénario | Comment vérifier | Vérifié |
 |---|---|---|---|
 | IA-01 | L'interface `Assistant` est branchée sans toucher à `core/` ni aux écrans | revue du code : seul `services/` est concerné | ✅ |
-| IA-02 | Ollama répond | test avec un modèle factice (mock) puis un vrai modèle local | ⬜ |
+| IA-02 | Ollama répond | test avec un modèle factice (mock) puis un vrai modèle local | ⬜ 📌 installation Ollama reportée (décision utilisateur 2026-11-04) — mock déjà testé |
 | IA-03 | Aucune donnée sensible n'est envoyée | vérifier ce que reçoit le modèle : ni prix, ni données personnelles | ✅ |
 | IA-04 | Le chat fonctionne dans le terminal | poser une question depuis l'écran assistant | ✅ |
 | IA-05 | Le chat fonctionne sur le web | poser une question depuis le téléphone | ⬜ |

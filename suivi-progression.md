@@ -74,7 +74,7 @@
 ## Phase 5 — Assistant IA (`serveur/services/`)
 
 - [x] **T5.1** `assistant.py` : interface abstraite + liste blanche de contexte (règles de confidentialité) — *vérif : IA-01, IA-03*
-- [ ] **T5.2** Implémentation **Ollama** (modèle local) — *vérif : IA-02* — ⚠ code livré, testé avec un modèle factice ; nécessite l'installation d'Ollama sur la machine
+- [ ] **T5.2** Implémentation **Ollama** (modèle local) — *vérif : IA-02* — ⚠ code livré, testé avec un modèle factice ; 📌 **reporté par décision de l'utilisateur (2026-11-04)** — procédure prête dans GUIDE-MAINTENANCE et SECURITE
 - [x] **T5.3** Chat dans le terminal — *vérif : IA-04*
 - [ ] **T5.4** Chat sur le web — *vérif : IA-05* — ⚠ à tester dans TON navigateur : écran 🤖 du web (le modèle par défaut répond « non configuré »)
 - [x] **T5.5** Vérification de la remplaçabilité (Ollama → cloud en un fichier) — *vérif : IA-06*

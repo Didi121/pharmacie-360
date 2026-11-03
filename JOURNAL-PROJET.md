@@ -56,6 +56,8 @@
 - [ ] Créer les comptes réels : `python -m scripts.creer_compte …`
 - [ ] Tester sur un vrai téléphone (WEB-02 à 07, IA-05) et depuis la 4G (SYS-01)
 - [ ] Installer Ollama si l'assistant IA est souhaité (T5.2), puis `PHARMACIE_IA_FOURNISSEUR=ollama`
+  — 📌 **reporté par l'utilisateur (2026-11-04)** : en attendant, l'assistant répond clairement
+  « non configuré » et tout le reste fonctionne.
 
 **Prochaine étape** : exécuter les actions ci-dessus, puis cocher les dernières cases ensemble.
 
