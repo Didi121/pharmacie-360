@@ -79,3 +79,46 @@ def test_jeton_modifie(pharmacien):
     jeton = securite.creer_jeton(pharmacien, "pharmacien")
     with pytest.raises(securite.ErreurAuthentification):
         securite.decoder_jeton(jeton + "x")
+
+
+# --- Journal d'audit : pagination (2026-11-04, issue #7) ----------------------
+
+def _remplir_journal(conn, nombre: int = 5) -> None:
+    """Écrit n entrées d'audit de test, la plus récente en dernier."""
+    for i in range(nombre):
+        securite.journaliser(conn, None, "test", f"entrée {i}")
+
+
+def test_journal_pagination_limite_et_decalage(conn):
+    _remplir_journal(conn, 5)
+    page1 = securite.lister_journal(conn, limite=2, decalage=0)
+    page2 = securite.lister_journal(conn, limite=2, decalage=2)
+    page3 = securite.lister_journal(conn, limite=2, decalage=4)
+    assert [e["details"] for e in page1] == ["entrée 4", "entrée 3"]
+    assert [e["details"] for e in page2] == ["entrée 2", "entrée 1"]
+    assert [e["details"] for e in page3] == ["entrée 0"]
+    # la pagination ne crée ni trou ni doublon
+    identifiants = [e["id"] for e in page1 + page2 + page3]
+    assert len(identifiants) == len(set(identifiants)) == 5
+
+
+def test_journal_pagination_avec_filtres(conn, pharmacien):
+    securite.journaliser(conn, pharmacien, "vente", "vente de test")
+    _remplir_journal(conn, 5)
+    resultats = securite.lister_journal(
+        conn, limite=10, decalage=0, action="vente", auteur="dr.test"
+    )
+    assert len(resultats) == 1
+    assert resultats[0]["details"] == "vente de test"
+    # le filtre s'applique aussi aux pages suivantes (aucune entrée hors filtre)
+    page_suivante = securite.lister_journal(
+        conn, limite=10, decalage=10, action="vente", auteur="dr.test"
+    )
+    assert page_suivante == []
+
+
+def test_journal_pagination_parametres_invalides(conn):
+    with pytest.raises(ValueError, match="limite"):
+        securite.lister_journal(conn, limite=0)
+    with pytest.raises(ValueError, match="décalage"):
+        securite.lister_journal(conn, decalage=-1)

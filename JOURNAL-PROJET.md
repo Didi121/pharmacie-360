@@ -7,6 +7,47 @@
 
 ---
 
+## Séance du 2026-11-04 (issue #7) — Journal d'audit : complet, paginé, au terminal ✅
+
+**Ce qui a été fait** :
+- Demande de l'utilisateur : l'admin doit revoir **toutes** les opérations (entrées,
+  inventaires, ventes, annulations, modifications, connexions…), sur le web **et** au
+  terminal ; le web était limité aux 200 dernières entrées ; le terminal n'avait aucun
+  écran de journal.
+- **Vérification de la journalisation** : relue en entier — toutes les opérations étaient
+  déjà tracées (`journaliser_sans_commit` dans stock, ventes, commandes, partenaires,
+  securite ; connexion et création de compte dans les routes ; scripts d'import,
+  de suggestion et de réinitialisation inclus). Aucune opération manquante : rien à
+  corriger, la vérification demandée est documentée ici et dans le PR.
+- **Pagination web** : `securite.lister_journal()` accepte `limite` + `decalage`
+  (OFFSET, validés) ; `GET /api/journal` expose `limite` (1-1000, défaut 200) et
+  `decalage` (défaut 0) — le comportement d'avant reste le défaut. L'écran web
+  « 🕵️ Audit » charge 100 entrées à la fois et propose « ⬇ Voir plus » jusqu'à la fin
+  du journal, avec un compteur ; les filtres remettent la pagination à zéro ; le
+  rafraîchissement périodique (10 s) recharge ce qui est affiché sans remonter l'écran.
+- **Écran terminal « 🕵️ Journal »** (`client_terminal/ecrans/journal.py`) : tableau
+  Date / Personne / Action / Détails, filtre personne (saisie) et action (liste
+  déroulante Textual), « ⬇ Voir plus » paginé, bouton dans l'accueil selon le module
+  « journal » comme sur le web. `ClientApi.journal()` ajouté.
+- Filtres action complétés (web et terminal) : ajout/suppression de client, suppression
+  de commande, import catalogue — mêmes libellés des deux côtés.
+- Tests : 7 nouveaux (pagination cœur + API + paramètres invalides + client terminal)
+  → **131 tests verts** ; `scripts/verifier_tui.py` étendu (écran journal + filtre) et
+  passé de bout en bout sur serveur temporaire ; web vérifié en navigateur réel (200
+  entrées avant / « Voir plus » → 273 entrées, « fin du journal »).
+- Règles d'`agent.md` respectées : une seule évolution, français, montants en entiers,
+  aucune dépendance ajoutée (cairosvg utilisé seulement pour les captures, hors
+  `requirements.txt`), aucune modification d'architecture, aucune donnée réelle touchée
+  (base temporaire, ports 8014/8015).
+- Documents mis à jour : `suivi-progression.md` (E28 cochée), `plan-pharmacie.md` (§6
+  route journal, §14), ce journal.
+
+**Prochaine étape** : au choix de l'utilisateur — les 3 évolutions proposées en attente
+(relance fournisseurs, produits dormants, ordonnances), ou les actions de mise en
+service (Tailscale, systemd, comptes réels — `GUIDE-MAINTENANCE.md`).
+
+---
+
 ## Séance du 2026-11-04 (issue #5) — Valeur du stock au prix d'achat ✅
 
 **Ce qui a été fait** :

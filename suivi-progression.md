@@ -182,3 +182,13 @@ de l'utilisateur.
   pour les écouler avant péremption — *en attente du choix de l'utilisateur*
 - [ ] **Proposée — Ordonnances** : saisie d'une ordonnance (médecin, date, articles
   prescrits) — *à cadrer ensemble : règles et périmètre à décider*
+
+## Évolution issue #7 — Journal d'audit complet (2026-11-04)
+
+- [x] **E28** **Journal d'audit complet** : journalisation de toutes les opérations
+  vérifiée (entrées en stock, inventaires, ventes, annulations, réceptions de commande,
+  comptes, changements de prix… — tout était déjà tracé) ; **pagination** de l'écran web
+  « 🕵️ Audit » (« Voir plus » au-delà des 200 entrées, filtres conservés) ; **écran
+  terminal « 🕵️ Journal »** (Textual) avec filtres personne/action et « Voir plus »,
+  accessible selon le module « journal » comme sur le web — *vérif : 7 tests bonus,
+  131 tests verts, terminal vérifié de bout en bout*
