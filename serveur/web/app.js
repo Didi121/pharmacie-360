@@ -11,6 +11,7 @@ const etat = {
   nom: localStorage.getItem("pharmacie_nom") || "",
   role: localStorage.getItem("pharmacie_role") || "",
   modules: JSON.parse(localStorage.getItem("pharmacie_modules") || "[]"),
+  permissions: JSON.parse(localStorage.getItem("pharmacie_permissions") || "[]"),
   monnaie: { code: "XOF", symbole: "FCFA", divisions: 1 },
   panier: [], // [{ medicament_id, nom, prix_vente_min, stock, quantite }]
 };
@@ -21,10 +22,11 @@ const MODULES = ["tableau", "stock", "entrees", "inventaire", "produits",
                  "caisse", "chat", "commandes"];
 
 // Les opérations sensibles (miroir de serveur/core/securite.py) : chacune peut
-// être accordée ou retirée à un compte, indépendamment des menus.
+// être accordée ou retirée à un compte, indépendamment des menus. La gestion
+// des comptes est regroupée sous la seule permission « gerer_acces ».
 const PERMISSIONS = ["ajouter_produit", "modifier_produit", "supprimer_produit",
                      "entree_stock", "inventaire", "annuler_vente",
-                     "creer_compte", "reinitialiser_mot_de_passe", "gerer_acces",
+                     "gerer_acces",
                      "ajouter_fournisseur", "modifier_fournisseur", "supprimer_fournisseur",
                      "creer_commande", "envoyer_commande", "recevoir_commande",
                      "gerer_produits_controles"];
@@ -95,26 +97,22 @@ setInterval(() => {
 }, 30000);
 
 // --- Navigation entre les écrans ---------------------------------------
-// Chaque rôle voit sa propre barre de navigation (léger : pas de menu inutile).
-const VUES_PAR_ROLE = {
-  pharmacien: ["tableau", "stock", "entrees", "inventaire", "produits", "fournisseurs",
-               "ventes", "comptes", "journal", "caisse", "chat"],
-  vendeur: ["tableau", "stock", "caisse", "chat", "comptes"],
-  caissier: ["stock", "caisse", "comptes"],   // profil dédié à l'encaissement
-  assistant: ["tableau", "stock", "caisse", "chat", "comptes"],  // assistant pharmacien
-};
+// Les modules renvoyés par le serveur (déjà résolus : liste explicite OU
+// préréglage du rôle) décident des menus, pour TOUS les rôles.
 
 let vueActive = "tableau";
 
 function appliquerNavigation() {
-  // Les modules du compte décident du menu (préréglages du rôle sinon).
-  const vues = etat.modules.length > 0 ? etat.modules : (VUES_PAR_ROLE[etat.role] || VUES_PAR_ROLE.vendeur);
+  const vues = etat.modules;
   for (const bouton of document.querySelectorAll(".barre-navigation button[data-vue], #barre-admin button[data-vue]")) {
     bouton.classList.toggle("cache", !vues.includes(bouton.dataset.vue));
   }
-  // La barre ADMIN n'existe que pour le pharmacien.
-  $("barre-admin").classList.toggle("cache", etat.role !== "pharmacien");
-  $("gestion-comptes").classList.toggle("cache", etat.role !== "pharmacien");
+  // La barre ADMIN apparaît dès qu'au moins un de ses boutons est visible.
+  const boutonsAdmin = document.querySelectorAll("#barre-admin button[data-vue]");
+  const adminVisible = [...boutonsAdmin].some((bouton) => !bouton.classList.contains("cache"));
+  $("barre-admin").classList.toggle("cache", !adminVisible);
+  // La gestion des comptes suit la permission « gerer_acces » (tous les rôles).
+  $("gestion-comptes").classList.toggle("cache", !etat.permissions.includes("gerer_acces"));
   // Le caissier arrive directement sur la caisse, quel que soit le poste.
   changerVue(etat.role === "caissier" && vues.includes("caisse") ? "caisse" : "tableau");
 }
@@ -178,10 +176,12 @@ async function seConnecter(evenement) {
     etat.nom = donnees.nom_utilisateur;
     etat.role = donnees.role;
     etat.modules = donnees.modules || [];
+    etat.permissions = donnees.permissions || [];
     localStorage.setItem("pharmacie_jeton", donnees.jeton);
     localStorage.setItem("pharmacie_nom", donnees.nom_utilisateur);
     localStorage.setItem("pharmacie_role", donnees.role);
     localStorage.setItem("pharmacie_modules", JSON.stringify(etat.modules));
+    localStorage.setItem("pharmacie_permissions", JSON.stringify(etat.permissions));
     $("vue-connexion").classList.add("cache");
     $("vue-app").classList.remove("cache");
     $("champ-mot-de-passe").value = "";
@@ -201,7 +201,7 @@ function deconnecter() {
 
 // --- Tableau de bord -----------------------------------------------------
 async function chargerTableau() {
-  const pharmacien = etat.role === "pharmacien";
+  const peutVoirStats = etat.modules.includes("tableau");
   $("stat-medicaments").textContent = "—";
   $("stat-alertes").textContent = "—";
   $("stat-ventes").textContent = "—";
@@ -234,7 +234,7 @@ async function chargerTableau() {
       $("liste-peremptions").innerHTML = "<li class='sous-titre'>Aucune péremption proche.</li>";
     }
 
-    if (pharmacien) {
+    if (peutVoirStats) {
       const stats = await api("/stats");
       $("stat-medicaments").textContent = stats.nb_medicaments;
       $("stat-ventes").textContent = stats.nb_ventes_jour;
@@ -243,7 +243,7 @@ async function chargerTableau() {
       $("stat-tva").textContent = formaterPrix(stats.tva_jour_min);
       $("stat-valeur-stock").textContent = formaterPrix(stats.valeur_stock_achat_min);
     } else {
-      $("message-tableau").textContent = "Tableau de bord détaillé réservé au pharmacien.";
+      $("message-tableau").textContent = "Tableau de bord détaillé : module « tableau » non accordé à ce compte.";
     }
   } catch (erreur) {
     $("message-tableau").textContent = "❌ " + erreur.message;
@@ -280,7 +280,7 @@ async function chargerStock() {
   }
 }
 
-// --- Entrées en stock (réception de marchandise, pharmacien) ----------------
+// --- Entrées en stock (réception de marchandise, module « entrees ») -------
 async function chargerEntrees() {
   const recherche = $("recherche-entrees").value.trim();
   try {
@@ -343,7 +343,7 @@ async function entrerStock(identifiant) {
   }
 }
 
-// --- Inventaire (comptage + écarts, pharmacien) ------------------------------
+// --- Inventaire (comptage + écarts, permission « inventaire ») ---------------
 async function chargerInventaire() {
   $("resultat-inventaire").textContent = "";
   try {
@@ -391,7 +391,7 @@ async function enregistrerInventaire() {
   }
 }
 
-// --- Produits (catalogue : ajouter / modifier / supprimer, pharmacien) -------
+// --- Produits (catalogue : ajouter / modifier / supprimer, permissions) ------
 let produitEnEdition = null;
 let produitsCache = [];
 
@@ -532,7 +532,7 @@ async function supprimerProduit(identifiant, bouton) {
   setTimeout(() => { bouton.dataset.confirme = "0"; bouton.textContent = "🗑"; }, 4000);
 }
 
-// --- Fournisseurs (pharmacien) ----------------------------------------------
+// --- Fournisseurs (module « fournisseurs ») ---------------------------------
 let fournisseurEnEdition = null;
 
 async function chargerFournisseurs() {
@@ -874,7 +874,7 @@ async function importerReceptionCsv(evenement) {
   afficherToast(remplis > 0 ? "CSV appliqué : " + remplis + " ligne(s) ✓" : "Aucune ligne reconnue.", !remplis);
 }
 
-// --- Ventes, factures, annulation, analyse, export (pharmacien) -----------------
+// --- Ventes, factures, annulation, analyse, export (module « ventes ») --------
 // La requête d'analyse reprend les filtres remplis ; vide = tout l'historique.
 function parametresFiltresVentes() {
   const correspondances = [
@@ -1031,7 +1031,7 @@ async function exporterVentes() {
 
 // --- Comptes (gestion + mon mot de passe) -------------------------------------
 async function chargerComptes() {
-  if (etat.role !== "pharmacien") return;
+  if (!etat.permissions.includes("gerer_acces")) return;
   try {
     const comptes = await api("/auth/comptes");
     $("liste-comptes").innerHTML = comptes.map((c) => (
@@ -1045,13 +1045,21 @@ async function chargerComptes() {
         "<label><input type='checkbox' data-module='" + m + "' data-compte-module='" + c.id + "'" +
         (c.modules.includes(m) ? " checked" : "") + "> " + m + "</label>"
       )).join("") +
-      "</div><p class='sous-titre'>Vide = préréglage du rôle (« " + c.role + " »).</p></details>" +
+      "</div><p class='sous-titre'>" +
+      (c.modules_explicites
+        ? "Liste explicite — enregistrer une liste vide = aucun menu."
+        : "Préréglage du rôle « " + c.role + " » — cocher une case le remplace par une liste explicite.") +
+      "</p></details>" +
       "<details class='modules-coches'><summary>🔒 Opérations autorisées (écritures)</summary><div class='grille-modules'>" +
       PERMISSIONS.map((p) => (
         "<label><input type='checkbox' data-permission='" + p + "' data-compte-permission='" + c.id + "'" +
         (c.permissions.includes(p) ? " checked" : "") + "> " + p + "</label>"
       )).join("") +
-      "</div><p class='sous-titre'>Vide = préréglage du rôle. Chaque opération est refusée (403) si non cochée.</p></details></div>" +
+      "</div><p class='sous-titre'>" +
+      (c.permissions_explicites
+        ? "Liste explicite — enregistrer une liste vide = aucune opération. "
+        : "Préréglage du rôle « " + c.role + " » — cocher une case le remplace par une liste explicite. ") +
+      "Chaque opération est refusée (403) si non cochée.</p></details></div>" +
       "<button data-basculer-activation='" + c.id + "' title='Activer/désactiver le compte'>" +
       (c.actif ? "⏸" : "▶") + "</button>" +
       "<button data-tracer-compte='" + echapper(c.nom_utilisateur) + "' title='Tracer ses actions'>🕵️</button>" +

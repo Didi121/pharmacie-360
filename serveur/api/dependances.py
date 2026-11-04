@@ -70,11 +70,14 @@ def exiger_role(role_requis: str):
 
 
 def exiger_permission(permission: str):
-    """Fabrique une dépendance : l'opération exige la permission (ou le rôle pharmacien)."""
+    """Fabrique une dépendance : l'opération exige la permission.
+
+    La liste s'applique à TOUS les rôles : un pharmacien n'a la permission que
+    si elle figure dans ses permissions résolues (préréglage du rôle par défaut,
+    ou liste explicite définie par l'administrateur).
+    """
 
     def _verifier(utilisateur: dict = Depends(utilisateur_courant)) -> dict:
-        if utilisateur["role"] == "pharmacien":
-            return utilisateur
         if permission in utilisateur.get("permissions", []):
             return utilisateur
         raise HTTPException(
@@ -86,11 +89,14 @@ def exiger_permission(permission: str):
 
 
 def exiger_module(module: str):
-    """Fabrique une dépendance : la lecture exige le module (ou le rôle pharmacien)."""
+    """Fabrique une dépendance : la lecture exige le module.
+
+    La liste s'applique à TOUS les rôles : un pharmacien n'a le module que s'il
+    figure dans ses modules résolus (préréglage du rôle par défaut, ou liste
+    explicite définie par l'administrateur).
+    """
 
     def _verifier(utilisateur: dict = Depends(utilisateur_courant)) -> dict:
-        if utilisateur["role"] == "pharmacien":
-            return utilisateur
         if module in utilisateur.get("modules", []):
             return utilisateur
         raise HTTPException(

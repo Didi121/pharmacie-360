@@ -207,3 +207,19 @@ de l'utilisateur.
   mixte), le CSV neutralise les débuts de formule (=, +, -, @), l'export refuse au-delà
   de 10 000 ventes avec un message clair (pas de coupure silencieuse) — *vérif :
   18 tests bonus, 149 tests verts, web vérifié en navigateur réel*
+
+## Évolution issue #11 — Chantier A : autorisations explicites (2026-11-04)
+
+- [x] **E30** **Autorisations explicites par rôle** (audit officine-erp ↔ P360) :
+  colonnes `modules_explicites` / `permissions_explicites` (0 = préréglage du rôle,
+  1 + liste vide = aucune opération — décocher la dernière case n'écrase plus rien) ;
+  le préréglage de l'assistant ne contient **plus** `gerer_produits_controles` (case à
+  cocher, pas un droit de naissance) ; les cases s'appliquent à **tous les rôles** (plus
+  de court-circuit pharmacien dans `exiger_permission`/`exiger_module`, la caisse, les
+  contrôlés et les statuts de commande) ; **protection du dernier pharmacien actif**
+  (refus de lui retirer `gerer_acces` et refus de le désactiver) ; **une seule permission
+  d'administration `gerer_acces`** (création, modules, permissions, activation,
+  réinitialisation de mot de passe — les permissions `creer_compte` et
+  `reinitialiser_mot_de_passe` sont supprimées) ; le web suit les modules pour tous les
+  rôles et la réponse de connexion renvoie les permissions — *vérif : 17 tests bonus,
+  166 tests verts*

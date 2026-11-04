@@ -16,6 +16,7 @@ class ReponseConnexion(BaseModel):
     nom_utilisateur: str
     role: str
     modules: list[str] = []
+    permissions: list[str] = []
 
 
 class DemandeCompte(BaseModel):

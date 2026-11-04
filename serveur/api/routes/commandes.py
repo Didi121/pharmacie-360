@@ -71,7 +71,7 @@ def changer_statut(
 ):
     """Fait avancer une commande : l'envoi et la réception sont deux permissions distinctes."""
     permission = "envoyer_commande" if demande.statut == "envoyee" else "recevoir_commande"
-    if utilisateur["role"] != "pharmacien" and permission not in utilisateur.get("permissions", []):
+    if permission not in utilisateur.get("permissions", []):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail=f"Opération non autorisée pour ce compte (permission « {permission} » manquante).",

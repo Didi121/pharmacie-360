@@ -40,6 +40,7 @@ def connexion(
     securite.reinitialiser_echecs_connexion(cle)
     jeton = securite.creer_jeton(utilisateur["id"], utilisateur["role"])
     modules = securite.modules_utilisateur(conn, utilisateur["id"])
+    permissions = securite.permissions_utilisateur(conn, utilisateur["id"])
     securite.journaliser(
         conn, utilisateur["id"], "connexion",
         f"Connexion de {utilisateur['nom_utilisateur']}",
@@ -49,6 +50,7 @@ def connexion(
         nom_utilisateur=utilisateur["nom_utilisateur"],
         role=utilisateur["role"],
         modules=modules,
+        permissions=permissions,
     )
 
 
@@ -64,10 +66,10 @@ def lister_comptes(
 @routeur.post("/comptes", status_code=status.HTTP_201_CREATED)
 def creer_compte(
     demande: schemas.DemandeCompte,
-    autorise: dict = Depends(dependances.exiger_permission("creer_compte")),
+    autorise: dict = Depends(dependances.exiger_permission("gerer_acces")),
     conn: sqlite3.Connection = Depends(dependances.obtenir_connexion),
 ):
-    """Crée un compte utilisateur (réservé aux pharmaciens)."""
+    """Crée un compte utilisateur (permission « gerer_acces »)."""
     try:
         identifiant = securite.creer_utilisateur(
             conn, demande.nom_utilisateur, demande.mot_de_passe, demande.role
@@ -115,13 +117,13 @@ def basculer_activation(
 def definir_modules(
     utilisateur_id: int,
     demande: schemas.DemandeModules,
-    autorise: dict = Depends(dependances.exiger_permission("reinitialiser_mot_de_passe")),
+    autorise: dict = Depends(dependances.exiger_permission("gerer_acces")),
     conn: sqlite3.Connection = Depends(dependances.obtenir_connexion),
 ):
-    """Définit la liste des modules d'un compte (réservé aux pharmaciens).
+    """Définit la liste des modules d'un compte (permission « gerer_acces »).
 
-    Liste vide = préréglage du rôle (pharmacien : tout, vendeur : stock+caisse…,
-    caissier : caisse). Une liste explicite remplace le préréglage.
+    La liste enregistrée est explicite et remplace le préréglage du rôle pour
+    TOUS les rôles : une liste vide signifie « aucun module ».
     """
     try:
         return securite.definir_modules(
@@ -141,9 +143,10 @@ def definir_permissions(
     autorise: dict = Depends(dependances.exiger_permission("gerer_acces")),
     conn: sqlite3.Connection = Depends(dependances.obtenir_connexion),
 ):
-    """Définit la liste des opérations autorisées à un compte (gestion des accès).
+    """Définit la liste des opérations autorisées à un compte (permission « gerer_acces »).
 
-    Liste vide = préréglage du rôle (pharmacien : tout, les autres : aucune).
+    La liste enregistrée est explicite et remplace le préréglage du rôle pour
+    TOUS les rôles : une liste vide signifie « aucune opération ».
     """
     try:
         return securite.definir_permissions(
@@ -186,7 +189,7 @@ def reinitialiser_mot_de_passe(
     autorise: dict = Depends(dependances.exiger_permission("gerer_acces")),
     conn: sqlite3.Connection = Depends(dependances.obtenir_connexion),
 ):
-    """Réinitialise le mot de passe d'un compte (réservé aux pharmaciens)."""
+    """Réinitialise le mot de passe d'un compte (permission « gerer_acces »)."""
     try:
         securite.reinitialiser_mot_de_passe(
             conn, utilisateur_id, demande.nouveau_mot_de_passe,

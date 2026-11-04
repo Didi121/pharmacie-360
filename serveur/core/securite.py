@@ -3,7 +3,11 @@
 Principes :
 - Les mots de passe ne sont JAMAIS stockés en clair (hachage bcrypt).
 - La connexion délivre un jeton signé (JWT), valable une durée limitée.
-- Deux rôles : « pharmacien » (tous les droits) et « vendeur » (ventes + lecture du stock).
+- Quatre rôles, chacun avec des préréglages de modules et de permissions ;
+  une liste explicite (modules_explicites / permissions_explicites = 1)
+  remplace le préréglage pour TOUS les rôles, pharmacien compris.
+- Une seule permission d'administration : « gerer_acces » (comptes, modules,
+  permissions, activation, réinitialisation des mots de passe).
 """
 from __future__ import annotations
 
@@ -21,8 +25,9 @@ ROLES: tuple[str, ...] = ("pharmacien", "vendeur", "caissier", "assistant")
 LONGUEUR_MIN_MOT_DE_PASSE = 8
 
 # --- Modules et niveaux d'accès ----------------------------------------------
-# Chaque compte a une liste de modules (écrans) : vide = préréglage du rôle,
-# sinon liste explicite définie par l'administrateur (écran 👥 Comptes).
+# Chaque compte a une liste de modules (écrans) : si modules_explicites = 0,
+# le préréglage du rôle s'applique ; si = 1, la liste explicite s'applique
+# (une liste explicite vide = aucun module, même pour un pharmacien).
 MODULES_DISPONIBLES: tuple[str, ...] = (
     "tableau",      # tableau de bord + alertes
     "stock",        # consultation du stock
@@ -46,13 +51,14 @@ MODULES_PAR_ROLE: dict[str, tuple[str, ...]] = {
 
 # --- Opérations (permissions par logique métier) -------------------------------
 # Les modules contrôlent les MENUS ; les permissions contrôlent les OPÉRATIONS
-# sensibles (écritures). Un compte non-pharmacien ne peut exécuter une opération
-# que si elle figure dans sa liste (ou dans le préréglage de son rôle).
+# sensibles (écritures). Comme pour les modules : permissions_explicites = 0
+# applique le préréglage du rôle, = 1 applique la liste (vide = aucune opération).
+# La gestion des comptes est regroupée sous UNE seule permission : « gerer_acces ».
 PERMISSIONS_DISPONIBLES: tuple[str, ...] = (
     "ajouter_produit", "modifier_produit", "supprimer_produit",
     "entree_stock", "inventaire",
     "annuler_vente",
-    "creer_compte", "reinitialiser_mot_de_passe", "gerer_acces",
+    "gerer_acces",
     "ajouter_fournisseur", "modifier_fournisseur", "supprimer_fournisseur",
     "creer_commande", "envoyer_commande", "recevoir_commande",
     "gerer_produits_controles",   # vente de stupéfiants/psychotropes
@@ -61,8 +67,9 @@ PERMISSIONS_PAR_ROLE: dict[str, tuple[str, ...]] = {
     "pharmacien": PERMISSIONS_DISPONIBLES,
     "vendeur": (),
     "caissier": (),
-    # L'assistant (assistant pharmacien) peut dispenser les produits contrôlés.
-    "assistant": ("gerer_produits_controles",),
+    # L'assistant (assistant pharmacien) part de zéro : dispenser les produits
+    # contrôlés est une case à cocher, pas un droit de naissance.
+    "assistant": (),
 }
 # Règle réglementaire (inspirée d'officine-erp) : un caissier ne reçoit JAMAIS
 # une permission liée aux produits contrôlés.
@@ -260,7 +267,8 @@ def droits_utilisateur(conn: sqlite3.Connection, utilisateur_id: int) -> dict | 
     """Les droits courants du compte (rôle + modules + permissions), ou None si
     supprimé OU désactivé (la session est alors révoquée)."""
     ligne = conn.execute(
-        "SELECT role, modules, permissions, actif FROM utilisateurs WHERE id = ?",
+        "SELECT role, modules, modules_explicites, permissions, permissions_explicites,"
+        " actif FROM utilisateurs WHERE id = ?",
         (utilisateur_id,),
     ).fetchone()
     if ligne is None or not ligne["actif"]:
@@ -273,32 +281,37 @@ def droits_utilisateur(conn: sqlite3.Connection, utilisateur_id: int) -> dict | 
 
 
 def modules_utilisateur_depuis_ligne(ligne: sqlite3.Row) -> list[str]:
-    """Les modules résolus d'une ligne utilisateur (explicite ou préréglage du rôle)."""
-    if ligne["modules"]:
-        explicites = [
+    """Les modules résolus d'une ligne utilisateur.
+
+    modules_explicites = 0 → préréglage du rôle ;
+    modules_explicites = 1 → la liste explicite (vide = aucun module).
+    """
+    if ligne["modules_explicites"]:
+        return [
             m.strip() for m in ligne["modules"].split(",")
             if m.strip() in MODULES_DISPONIBLES
         ]
-        if explicites:
-            return explicites
     return list(MODULES_PAR_ROLE.get(ligne["role"], ()))
 
 
 def permissions_utilisateur_depuis_ligne(ligne: sqlite3.Row) -> list[str]:
-    """Les permissions résolues d'une ligne utilisateur (explicite ou préréglage du rôle)."""
-    if ligne["permissions"]:
-        explicites = [
+    """Les permissions résolues d'une ligne utilisateur.
+
+    permissions_explicites = 0 → préréglage du rôle ;
+    permissions_explicites = 1 → la liste explicite (vide = aucune opération).
+    """
+    if ligne["permissions_explicites"]:
+        return [
             p.strip() for p in ligne["permissions"].split(",")
             if p.strip() in PERMISSIONS_DISPONIBLES
         ]
-        if explicites:
-            return explicites
     return list(PERMISSIONS_PAR_ROLE.get(ligne["role"], ()))
 
 
 def modules_utilisateur(conn: sqlite3.Connection, utilisateur_id: int) -> list[str]:
     ligne = conn.execute(
-        "SELECT role, modules FROM utilisateurs WHERE id = ?", (utilisateur_id,)
+        "SELECT role, modules, modules_explicites FROM utilisateurs WHERE id = ?",
+        (utilisateur_id,),
     ).fetchone()
     if ligne is None:
         return []
@@ -307,11 +320,47 @@ def modules_utilisateur(conn: sqlite3.Connection, utilisateur_id: int) -> list[s
 
 def permissions_utilisateur(conn: sqlite3.Connection, utilisateur_id: int) -> list[str]:
     ligne = conn.execute(
-        "SELECT role, permissions FROM utilisateurs WHERE id = ?", (utilisateur_id,)
+        "SELECT role, permissions, permissions_explicites FROM utilisateurs WHERE id = ?",
+        (utilisateur_id,),
     ).fetchone()
     if ligne is None:
         return []
     return permissions_utilisateur_depuis_ligne(ligne)
+
+
+def compter_autres_pharmaciens_actifs(
+    conn: sqlite3.Connection, utilisateur_id: int
+) -> int:
+    """Le nombre d'AUTRES pharmaciens actifs (hors le compte désigné).
+
+    Sert à protéger le dernier pharmacien actif : il reste toujours au moins
+    un compte capable de se connecter avec les droits du rôle.
+    """
+    lignes = conn.execute(
+        "SELECT 1 FROM utilisateurs WHERE id != ? AND role = 'pharmacien' AND actif = 1",
+        (utilisateur_id,),
+    ).fetchall()
+    return len(lignes)
+
+
+def compter_autres_gestionnaires_actifs(
+    conn: sqlite3.Connection, utilisateur_id: int
+) -> int:
+    """Le nombre d'AUTRES pharmaciens actifs dont les permissions résolues
+    contiennent « gerer_acces » (hors le compte désigné).
+
+    Sert à garantir qu'il reste toujours au moins un pharmacien actif capable
+    de gérer les accès (sinon plus personne ne pourrait administrer les comptes).
+    """
+    lignes = conn.execute(
+        "SELECT role, permissions, permissions_explicites FROM utilisateurs"
+        " WHERE id != ? AND role = 'pharmacien' AND actif = 1",
+        (utilisateur_id,),
+    ).fetchall()
+    return sum(
+        1 for ligne in lignes
+        if "gerer_acces" in permissions_utilisateur_depuis_ligne(ligne)
+    )
 
 
 def definir_modules(
@@ -321,7 +370,11 @@ def definir_modules(
     *,
     par_utilisateur_id: int | None = None,
 ) -> dict:
-    """Définit la liste explicite des modules d'un compte (réservé aux pharmaciens)."""
+    """Définit la liste explicite des modules d'un compte (permission « gerer_acces »).
+
+    Une liste vide signifie « aucun module » : elle remplace le préréglage du
+    rôle au lieu d'y revenir (modules_explicites = 1).
+    """
     ligne = conn.execute(
         "SELECT * FROM utilisateurs WHERE id = ?", (utilisateur_id,)
     ).fetchone()
@@ -331,13 +384,13 @@ def definir_modules(
     valeur = ",".join(modules)
     with transaction(conn):
         conn.execute(
-            "UPDATE utilisateurs SET modules = ? WHERE id = ?",
+            "UPDATE utilisateurs SET modules = ?, modules_explicites = 1 WHERE id = ?",
             (valeur, utilisateur_id),
         )
         journaliser_sans_commit(
             conn, par_utilisateur_id, "definition_modules",
             f"Modules de « {ligne['nom_utilisateur']} » : "
-            f"{valeur if valeur else '(préréglage du rôle ' + ligne['role'] + ')'}",
+            f"{valeur if valeur else '(aucun module)'}",
         )
     return {
         "id": utilisateur_id,
@@ -353,7 +406,12 @@ def definir_permissions(
     *,
     par_utilisateur_id: int | None = None,
 ) -> dict:
-    """Définit la liste explicite des opérations autorisées à un compte (admin)."""
+    """Définit la liste explicite des opérations autorisées à un compte.
+
+    Une liste vide signifie « aucune opération » : elle remplace le préréglage
+    du rôle au lieu d'y revenir (permissions_explicites = 1). Protection : on
+    refuse de retirer « gerer_acces » au dernier pharmacien actif qui la détient.
+    """
     ligne = conn.execute(
         "SELECT * FROM utilisateurs WHERE id = ?", (utilisateur_id,)
     ).fetchone()
@@ -367,16 +425,27 @@ def definir_permissions(
                 "Règle réglementaire : un caissier ne peut pas recevoir les "
                 f"permissions {', '.join(interdites)}."
             )
+    if (
+        ligne["role"] == "pharmacien"
+        and ligne["actif"]
+        and "gerer_acces" not in permissions
+        and compter_autres_gestionnaires_actifs(conn, utilisateur_id) == 0
+    ):
+        raise ValueError(
+            f"Refusé : « {ligne['nom_utilisateur']} » est le dernier pharmacien actif "
+            "à gérer les accès (permission « gerer_acces »)."
+        )
     valeur = ",".join(permissions)
     with transaction(conn):
         conn.execute(
-            "UPDATE utilisateurs SET permissions = ? WHERE id = ?",
+            "UPDATE utilisateurs SET permissions = ?, permissions_explicites = 1"
+            " WHERE id = ?",
             (valeur, utilisateur_id),
         )
         journaliser_sans_commit(
             conn, par_utilisateur_id, "definition_permissions",
             f"Opérations de « {ligne['nom_utilisateur']} » : "
-            f"{valeur if valeur else '(préréglage du rôle ' + ligne['role'] + ')'}",
+            f"{valeur if valeur else '(aucune opération)'}",
         )
     return {
         "id": utilisateur_id,
@@ -388,7 +457,8 @@ def definir_permissions(
 def lister_utilisateurs(conn: sqlite3.Connection) -> list[dict]:
     """Les comptes SANS le hachage des mots de passe (jamais exposé)."""
     lignes = conn.execute(
-        "SELECT id, nom_utilisateur, role, peut_encaisser, modules, permissions, actif, cree_le"
+        "SELECT id, nom_utilisateur, role, peut_encaisser, modules, modules_explicites,"
+        " permissions, permissions_explicites, actif, cree_le"
         " FROM utilisateurs ORDER BY nom_utilisateur"
     ).fetchall()
     return [
@@ -397,7 +467,9 @@ def lister_utilisateurs(conn: sqlite3.Connection) -> list[dict]:
             "nom_utilisateur": ligne["nom_utilisateur"],
             "role": ligne["role"],
             "modules": modules_utilisateur_depuis_ligne(ligne),
+            "modules_explicites": bool(ligne["modules_explicites"]),
             "permissions": permissions_utilisateur_depuis_ligne(ligne),
+            "permissions_explicites": bool(ligne["permissions_explicites"]),
             "actif": bool(ligne["actif"]),
             "cree_le": ligne["cree_le"],
         }
@@ -412,12 +484,32 @@ def basculer_activation(
     *,
     par_utilisateur_id: int | None = None,
 ) -> dict:
-    """Active ou désactive un compte (la désactivation révoque les sessions)."""
+    """Active ou désactive un compte (la désactivation révoque les sessions).
+
+    Protection : impossible de désactiver le dernier pharmacien actif, ni le
+    seul pharmacien actif qui gère les accès (sinon plus personne ne pourrait
+    administrer les comptes).
+    """
     ligne = conn.execute(
         "SELECT * FROM utilisateurs WHERE id = ?", (utilisateur_id,)
     ).fetchone()
     if ligne is None:
         raise ValueError(f"Aucun compte avec l'identifiant {utilisateur_id}.")
+    if not actif and ligne["role"] == "pharmacien" and ligne["actif"]:
+        if compter_autres_pharmaciens_actifs(conn, utilisateur_id) == 0:
+            raise ValueError(
+                f"Refusé : « {ligne['nom_utilisateur']} » est le dernier pharmacien "
+                "actif. Impossible de le désactiver."
+            )
+        if (
+            "gerer_acces" in permissions_utilisateur_depuis_ligne(ligne)
+            and compter_autres_gestionnaires_actifs(conn, utilisateur_id) == 0
+        ):
+            raise ValueError(
+                f"Refusé : « {ligne['nom_utilisateur']} » est le seul pharmacien actif "
+                "à gérer les accès (permission « gerer_acces »). Impossible de le "
+                "désactiver."
+            )
     valeur = 1 if actif else 0
     with transaction(conn):
         conn.execute(
@@ -467,7 +559,7 @@ def reinitialiser_mot_de_passe(
     *,
     par_utilisateur_id: int | None = None,
 ) -> None:
-    """Réinitialise le mot de passe d'un compte (réservé aux pharmaciens)."""
+    """Réinitialise le mot de passe d'un compte (permission « gerer_acces »)."""
     valider_mot_de_passe(nouveau_mot_de_passe)
     ligne = conn.execute(
         "SELECT * FROM utilisateurs WHERE id = ?", (utilisateur_id,)
