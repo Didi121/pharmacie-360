@@ -161,3 +161,22 @@
 - [x] **E17** **Entrée en stock avec traçabilité** : fournisseur + n° de lot + péremption capturés à la réception (web ET terminal), journalisés — *vérif : 2 tests bonus, entrée réelle testée, 101 tests verts*
 - [x] **E16** **Permissions par opération** : chaque écriture (ajouter/modifier/supprimer produit, entrée en stock, inventaire, annulation de vente, comptes, fournisseurs, commandes) est une permission cochable par compte dans 👥 Comptes ; les lectures (historique, journal, stats…) suivent les modules — *vérif : 3 tests bonus, 99 tests verts*
 - [x] **E15** **Commandes fournisseurs** : préparation (brouillon → envoyée → reçue = entrée en stock automatique), **suggestion automatique de fin de journée** (besoin = max(seuil × 2, ventes 7 j), cron 22:30 + à tout moment dans 📦 Commandes) — *vérif : 5 tests bonus, suggestion journalière exécutée avec succès*
+
+## Évolutions proposées (issue #3, 2026-11-04)
+
+Cinq évolutions proposées pour la suite (résumées dans l'issue #3). La première ne
+nécessitait **aucune décision de conception ni action externe** : elle est implémentée.
+Les quatre suivantes attendent le choix de l'utilisateur.
+
+- [x] **E26** **Rapport de caisse du jour** : dans l'écran caisse (web), un bloc récapitule
+  les encaissements valides du jour par mode de paiement (💵 espèces / 📱 MoMo / 💳 carte)
+  et les annulations du jour (nombre + montant remboursé), imprimable pour rapprocher le
+  tiroir-caisse à la fermeture — *vérif : 4 tests bonus, suite complète verte*
+- [ ] **Proposée — Valeur du stock** : le tableau de bord afficherait la valeur totale du
+  stock au prix d'achat (assurance, déclarations) — *en attente du choix de l'utilisateur*
+- [ ] **Proposée — Relance fournisseurs** : la liste des commandes envoyées et non reçues
+  depuis plus de 7 jours apparaîtrait dans 📦 Commandes — *en attente du choix de l'utilisateur*
+- [ ] **Proposée — Produits dormants** : repérer les articles sans vente depuis 30 jours
+  pour les écouler avant péremption — *en attente du choix de l'utilisateur*
+- [ ] **Proposée — Ordonnances** : saisie d'une ordonnance (médecin, date, articles
+  prescrits) — *à cadrer ensemble : règles et périmètre à décider*

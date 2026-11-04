@@ -121,3 +121,23 @@ def stats(
 ):
     """Les chiffres du tableau de bord (réservé aux pharmaciens)."""
     return ventes.statistiques(conn)
+
+
+@routeur.get("/rapport-caisse")
+def rapport_caisse(
+    utilisateur: dict = Depends(dependances.utilisateur_courant),
+    conn: sqlite3.Connection = Depends(dependances.obtenir_connexion),
+):
+    """Le rapport de caisse du jour : encaissements par mode de paiement + annulations.
+
+    Accessible à tout compte qui encaisse (module « caisse ») ou voit le
+    tableau de bord (module « tableau ») — le pharmacien toujours. Qui y a
+    accès se règle avec les modules du compte (écran 👥 Comptes).
+    """
+    modules = set(utilisateur.get("modules", []))
+    if utilisateur["role"] != "pharmacien" and not modules & {"caisse", "tableau"}:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Module « caisse » ou « tableau » non accordé à ce compte.",
+        )
+    return ventes.rapport_caisse(conn)

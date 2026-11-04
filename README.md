@@ -103,7 +103,7 @@ d'accès : menus ET opérations. Liste vide = préréglage du rôle.
 ## Tests et démonstrations
 
 ```bash
-pytest                        # 61 tests (49 du plan + bonus)
+pytest                        # 121 tests (49 du plan + bonus)
 python -m scripts.demo        # démo du cœur métier (base temporaire)
 python -m scripts.verifier_tui <nom> <mot_de_passe>   # pilotage auto de l'interface terminal (serveur lancé)
 ```
