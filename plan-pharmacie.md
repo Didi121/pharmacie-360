@@ -302,6 +302,7 @@ Tous les échanges passent par **JSON** sur HTTP(S). Authentification par en-tê
 | POST | `/api/ventes/{id}/annuler` | pharmacien | Annuler une vente (retour : stock restauré) |
 | GET | `/api/export/ventes` | pharmacien | Export CSV des ventes |
 | GET | `/api/stats` | pharmacien | Chiffres du tableau de bord |
+| GET | `/api/rapport-caisse` | module caisse ou tableau | Rapport de caisse du jour (encaissements par mode de paiement + annulations) |
 | GET | `/api/journal` | pharmacien | Journal d'audit |
 | POST | `/api/assistant/chat` | connecté | Question au modèle IA (phase E) |
 | POST | `/api/auth/comptes/{id}/activation` | pharmacien | Activer / désactiver un compte (sessions révoquées) |
@@ -453,6 +454,12 @@ l'utilisateur) et la phase 6 est en cours (voir `suivi-progression.md` : **39/45
 
 ## 14. Évolutions du plan (consignées au fil de l'eau)
 
+- **2026-11-04 (issue #3)** — Rapport de caisse du jour (E26) : route
+  `GET /api/rapport-caisse` + bloc imprimable dans l'écran caisse web. Encaissements
+  valides du jour par mode de paiement (espèces / MoMo / carte) et annulations du jour
+  (nombre + montant remboursé) pour rapprocher le tiroir-caisse à la fermeture.
+  Quatre autres évolutions proposées (valeur du stock, relance fournisseurs, produits
+  dormants, ordonnances) attendent le choix de l'utilisateur — voir l'issue #3.
 - **2026-11-04 (nuit)** — Gestion complète (checklist E6→E12 du suivi, tout livré et vérifié) :
   force brute et révocation de session, déconnexion auto, comptes/audit consultables, lots et
   péremptions (alerte 90 j), fournisseurs, clients, **factures normalisées MECeF local**

@@ -76,11 +76,12 @@ select:focus { outline: 2px solid var(--bord); outline-offset: -1px; }
 .grille-modules label { margin: 0; font-size: .8rem; color: var(--texte); display: flex; align-items: center; gap: .3rem; }
 .grille-modules input { width: auto; margin: 0; }
 
-/* ---- Impression de la facture ---- */
+/* ---- Impression de la facture ou du rapport de caisse ---- */
 @media print {
   body * { visibility: hidden; }
-  #facture-a-imprimer, #facture-a-imprimer * { visibility: visible; }
-  #facture-a-imprimer {
+  #facture-a-imprimer, #facture-a-imprimer *,
+  #rapport-a-imprimer, #rapport-a-imprimer * { visibility: visible; }
+  #facture-a-imprimer, #rapport-a-imprimer {
     position: absolute;
     left: 0; top: 0;
     width: 100%;

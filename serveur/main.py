@@ -1,7 +1,7 @@
 """Point d'entrée du serveur Pharmacie 360.
 
 Lancement (depuis la racine du projet, avec le venv activé) :
-    uvicorn serveur.main:app --reload --host 0.0.0.0 --port 8000
+    uvicorn serveur.main:app --reload --host 127.0.0.1 --port 8000
 
 - GET /api/sante : état du serveur + profil monnaie (utilisé par tous les clients).
 - / (racine) : le client web (téléphone/tablette) — page provisoire en phase 0.

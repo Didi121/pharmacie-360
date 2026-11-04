@@ -223,6 +223,14 @@
         <input id="client-tel" placeholder="Client — téléphone">
         <button id="bouton-encaisser" class="principal">💵 Encaisser</button>
         <p id="facture-encaissee" class="sous-titre"></p>
+        <div class="carte cache" id="rapport-caisse">
+          <div id="rapport-a-imprimer">
+            <h3>🧾 Rapport de caisse du jour</h3>
+            <ul id="liste-rapport-caisse" class="liste"></ul>
+            <p id="note-rapport-caisse" class="sous-titre"></p>
+          </div>
+          <button onclick="window.print()">🖨 Imprimer le rapport</button>
+        </div>
       </div>
 
       <div id="vue-chat" class="vue-interne cache">

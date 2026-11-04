@@ -27,11 +27,11 @@ cp .env.example .env        # puis générer un vrai PHARMACIE_SECRET (voir SECU
 ### 1. Le serveur (obligatoire — c'est le cerveau)
 
 ```bash
-uvicorn serveur.main:app --reload --host 0.0.0.0 --port 8000
+uvicorn serveur.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
 - PC : <http://localhost:8000>
-- Téléphone/tablette (même Wi-Fi) : <http://ADRESSE-IP-DU-PC:8000> (`hostname -I` pour trouver l'adresse)
+- Téléphone/tablette : via Tailscale (voir `GUIDE-MAINTENANCE.md` §9) — jamais en exposant le port sur le réseau local ou Internet (SECURITE.md règle 1)
 - État du serveur + profil monnaie : <http://localhost:8000/api/sante>
 
 ### 2. Le premier compte (une seule fois)
@@ -103,7 +103,7 @@ son propre niveau d'accès : menus ET opérations. Liste vide = préréglage du 
 ## Tests et démonstrations
 
 ```bash
-pytest                        # 119 tests (49 du plan + bonus)
+pytest                        # 123 tests (49 du plan + bonus)
 python -m scripts.demo        # démo du cœur métier (base temporaire)
 python -m scripts.verifier_tui <nom> <mot_de_passe>   # pilotage auto de l'interface terminal (serveur lancé)
 ```

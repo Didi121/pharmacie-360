@@ -273,6 +273,60 @@ def statistiques(conn: sqlite3.Connection) -> dict:
     }
 
 
+def rapport_caisse(conn: sqlite3.Connection) -> dict:
+    """Le rapport de caisse du jour : encaissements valides par mode de paiement.
+
+    Même convention de « jour » que le tableau de bord (date de la vente =
+    jour courant, dates stockées en UTC). Les ventes annulées ne comptent pas
+    dans les encaissements ; les annulations du jour sont données à part
+    (nombre et montant remboursé) pour rapprocher le tiroir-caisse à la
+    fermeture. Le montant remboursé s'appuie sur le texte exact de l'entrée
+    d'audit écrite par annuler_vente() (couplage couvert par
+    test_rapport_caisse_annulations) : le journal date l'annulation, la
+    table des ventes porte le montant.
+    """
+    lignes = conn.execute(
+        """
+        SELECT mode_paiement, COUNT(*) AS nombre, SUM(total_min) AS total_min
+        FROM ventes
+        WHERE statut = 'validee' AND date(cree_le) = date('now')
+        GROUP BY mode_paiement
+        """
+    ).fetchall()
+    par_mode: dict[str, dict[str, int]] = {
+        mode: {"nombre": 0, "total_min": 0} for mode in MODES_PAIEMENT
+    }
+    for ligne in lignes:
+        mode = ligne["mode_paiement"]
+        if mode in par_mode:
+            par_mode[mode] = {
+                "nombre": ligne["nombre"],
+                "total_min": ligne["total_min"],
+            }
+    nb_annulations = conn.execute(
+        """
+        SELECT COUNT(*) AS n FROM journal
+        WHERE action = 'annulation_vente' AND date(cree_le) = date('now')
+        """
+    ).fetchone()["n"]
+    rembourse = conn.execute(
+        """
+        SELECT COALESCE(SUM(v.total_min), 0) AS total_min
+        FROM journal j
+        JOIN ventes v
+          ON j.details = 'Annulation de la vente n°' || v.id || ' (stock restauré)'
+        WHERE j.action = 'annulation_vente' AND date(j.cree_le) = date('now')
+        """
+    ).fetchone()["total_min"]
+    return {
+        "modes": par_mode,
+        "nb_ventes_jour": sum(mode["nombre"] for mode in par_mode.values()),
+        "total_ventes_jour_min": sum(mode["total_min"] for mode in par_mode.values()),
+        "nb_annulations_jour": nb_annulations,
+        "rembourse_jour_min": rembourse,
+    }
+
+
 # --- Annulation (retour) ----------------------------------------------------
 
 def annuler_vente(
@@ -285,6 +339,9 @@ def annuler_vente(
 
     La facture et les lignes restent en base (l'historique est intact) : le
     statut « annulee » et l'entrée d'audit tracent l'opération.
+    ⚠ Le texte exact de l'entrée d'audit ci-dessous est relu par
+    rapport_caisse() pour totaliser les remboursements du jour
+    (test_rapport_caisse_annulations).
     """
     vente = conn.execute("SELECT * FROM ventes WHERE id = ?", (vente_id,)).fetchone()
     if vente is None:

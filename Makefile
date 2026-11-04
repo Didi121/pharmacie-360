@@ -15,8 +15,8 @@ setup:        # crée l'environnement virtuel et installe les dépendances
 	python3 -m venv .venv
 	$(PIP) install -r requirements.txt
 
-run:          # lance le serveur (accessible sur http://localhost:8000)
-	$(UVICORN) serveur.main:app --reload --host 0.0.0.0 --port 8000
+run:          # lance le serveur (127.0.0.1 uniquement ; téléphone via Tailscale, GUIDE-MAINTENANCE §9)
+	$(UVICORN) serveur.main:app --reload --host 127.0.0.1 --port 8000
 
 test:         # exécute tous les tests (pytest)
 	$(PYTEST)

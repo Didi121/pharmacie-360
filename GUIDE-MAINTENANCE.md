@@ -10,7 +10,7 @@
 
 | Action | Commande |
 |---|---|
-| Démarrer le serveur (développement) | `uvicorn serveur.main:app --reload --host 0.0.0.0 --port 8000` |
+| Démarrer le serveur (développement) | `uvicorn serveur.main:app --reload --host 127.0.0.1 --port 8000` |
 | Démarrer le serveur (production) | `sudo systemctl start pharmacie` (phase 6) |
 | Arrêter le serveur (production) | `sudo systemctl stop pharmacie` |
 | Voir les journaux du serveur | `journalctl -u pharmacie -f` (production) ou la console (développement) |
@@ -30,10 +30,10 @@
 ```bash
 cd pharmacie
 source .venv/bin/activate
-uvicorn serveur.main:app --reload --host 0.0.0.0 --port 8000
+uvicorn serveur.main:app --reload --host 127.0.0.1 --port 8000
 ```
 - `--reload` : le serveur redémarre seul à chaque modification de code.
-- `--host 0.0.0.0` : indispensable pour que le téléphone puisse s'y connecter.
+- `--host 127.0.0.1` : le serveur n'écoute que le PC — c'est volontaire. Le téléphone s'y connecte **via Tailscale** (§9), jamais en exposant le port sur le réseau local ou Internet (SECURITE.md règle 1).
 - Arrêt : `Ctrl+C`.
 
 **En production** (phase 6, service systemd) :
