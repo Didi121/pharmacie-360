@@ -51,11 +51,13 @@ def _filtres_ventes(
     client_id: object = 0,
     mode_paiement: str = "",
     utilisateur_id: object = 0,
-) -> tuple[str, list[object]]:
-    """Les conditions SQL partagées par toutes les requêtes ventes.
+) -> tuple[str, list[object], int]:
+    """Les conditions SQL partagées par les requêtes ventes, + le produit validé.
 
     Les conditions parlent de la table alias « v » (ventes) et de la colonne
-    cree_le (dates en UTC, comparées par date()).
+    cree_le (dates en UTC, comparées par date()). Le produit validé est renvoyé
+    à part : les sommes d'une analyse filtrée par produit ne doivent porter que
+    sur les LIGNES de ce produit (une vente peut mélanger plusieurs articles).
     """
     debut = _valider_date(debut, "La date de début")
     fin = _valider_date(fin, "La date de fin")
@@ -86,14 +88,14 @@ def _filtres_ventes(
     if utilisateur_id:
         conditions.append("v.utilisateur_id = ?")
         parametres.append(utilisateur_id)
-    produit_id = _valider_identifiant(produit_id, "Le produit")
-    if produit_id:
+    produit = _valider_identifiant(produit_id, "Le produit")
+    if produit:
         conditions.append(
             "EXISTS (SELECT 1 FROM lignes_vente lv "
             "WHERE lv.vente_id = v.id AND lv.medicament_id = ?)"
         )
-        parametres.append(produit_id)
-    return " AND ".join(conditions), parametres
+        parametres.append(produit)
+    return " AND ".join(conditions), parametres, produit
 
 
 def analyser_ventes(
@@ -113,13 +115,21 @@ def analyser_ventes(
     Les totaux et regroupements portent sur les ventes validées uniquement ;
     la liste montre aussi les ventes annulées (statut), plafonnée à `limite`
     pour garder l'affichage fluide (les totaux, eux, couvrent tout).
+    Avec un filtre produit, les sommes (total, marge, quantités) ne portent que
+    sur les lignes de CE produit : une vente « sirop + paracétamol » filtrée sur
+    le sirop ne compte pas le paracétamol.
     """
-    cond, parametres = _filtres_ventes(
+    cond, parametres, produit = _filtres_ventes(
         debut=debut, fin=fin, produit_id=produit_id, client_id=client_id,
         mode_paiement=mode_paiement, utilisateur_id=utilisateur_id,
     )
     where = f" WHERE {cond}" if cond else ""
     validees = f" WHERE v.statut = 'validee'{f' AND {cond}' if cond else ''}"
+    # Les requêtes de totaux joignent les lignes de vente : quand un produit est
+    # demandé, seules ses lignes comptent. Le paramètre du produit vient donc
+    # AVANT ceux des conditions WHERE (ordre d'apparition dans le SQL).
+    jointure_produit = " AND l.medicament_id = ?" if produit else ""
+    parametres_agregats = ([produit] if produit else []) + parametres
 
     ventes_lignes = conn.execute(
         f"""
@@ -146,44 +156,46 @@ def analyser_ventes(
     totaux = conn.execute(
         f"""
         SELECT COUNT(DISTINCT v.id) AS nb_ventes,
-               COALESCE(SUM(v.total_min), 0) AS total_min,
-               COALESCE(SUM(m.marge), 0) AS marge_min,
-               COALESCE(SUM(q.quantite), 0) AS quantites
+               COALESCE(SUM(l.quantite * l.prix_unitaire_min), 0) AS total_min,
+               COALESCE(SUM(l.quantite * (l.prix_unitaire_min - l.prix_achat_min)), 0) AS marge_min,
+               COALESCE(SUM(l.quantite), 0) AS quantites
         FROM ventes v
-        LEFT JOIN (SELECT vente_id, SUM(quantite) AS quantite
-                   FROM lignes_vente GROUP BY vente_id) q ON q.vente_id = v.id
-        LEFT JOIN (SELECT vente_id, SUM(quantite * (prix_unitaire_min - prix_achat_min)) AS marge
-                   FROM lignes_vente GROUP BY vente_id) m ON m.vente_id = v.id
+        JOIN lignes_vente l ON l.vente_id = v.id{jointure_produit}
         {validees}
         """,
-        parametres,
+        parametres_agregats,
     ).fetchone()
 
     par_mode = conn.execute(
         f"""
-        SELECT v.mode_paiement, COUNT(*) AS nombre, SUM(v.total_min) AS total_min
+        SELECT v.mode_paiement, COUNT(DISTINCT v.id) AS nombre,
+               COALESCE(SUM(l.quantite * l.prix_unitaire_min), 0) AS total_min
         FROM ventes v
+        JOIN lignes_vente l ON l.vente_id = v.id{jointure_produit}
         {validees}
         GROUP BY v.mode_paiement
         ORDER BY total_min DESC
         """,
-        parametres,
+        parametres_agregats,
     ).fetchall()
 
     par_jour = conn.execute(
         f"""
-        SELECT date(v.cree_le) AS jour, COUNT(*) AS nombre,
-               SUM(v.total_min) AS total_min, COALESCE(SUM(m.marge), 0) AS marge_min
+        SELECT date(v.cree_le) AS jour, COUNT(DISTINCT v.id) AS nombre,
+               COALESCE(SUM(l.quantite * l.prix_unitaire_min), 0) AS total_min,
+               COALESCE(SUM(l.quantite * (l.prix_unitaire_min - l.prix_achat_min)), 0) AS marge_min
         FROM ventes v
-        LEFT JOIN (SELECT vente_id, SUM(quantite * (prix_unitaire_min - prix_achat_min)) AS marge
-                   FROM lignes_vente GROUP BY vente_id) m ON m.vente_id = v.id
+        JOIN lignes_vente l ON l.vente_id = v.id{jointure_produit}
         {validees}
         GROUP BY jour
         ORDER BY jour
         """,
-        parametres,
+        parametres_agregats,
     ).fetchall()
 
+    # Avec un filtre produit, ce regroupement ne doit montrer QUE ce produit
+    # (les lignes des autres articles de la même vente n'y figurent pas).
+    condition_produit = " AND l.medicament_id = ?" if produit else ""
     par_produit = conn.execute(
         f"""
         SELECT l.medicament_id, m.code, m.nom, SUM(l.quantite) AS quantite,
@@ -192,24 +204,26 @@ def analyser_ventes(
         FROM lignes_vente l
         JOIN ventes v ON v.id = l.vente_id
         JOIN medicaments m ON m.id = l.medicament_id
-        {validees}
+        {validees}{condition_produit}
         GROUP BY l.medicament_id
         ORDER BY quantite DESC, m.nom COLLATE NOCASE
         """,
-        parametres,
+        parametres + ([produit] if produit else []),
     ).fetchall()
 
     par_operateur = conn.execute(
         f"""
         SELECT v.utilisateur_id, u.nom_utilisateur AS operateur,
-               COUNT(*) AS nombre, SUM(v.total_min) AS total_min
+               COUNT(DISTINCT v.id) AS nombre,
+               COALESCE(SUM(l.quantite * l.prix_unitaire_min), 0) AS total_min
         FROM ventes v
         JOIN utilisateurs u ON u.id = v.utilisateur_id
+        JOIN lignes_vente l ON l.vente_id = v.id{jointure_produit}
         {validees}
         GROUP BY v.utilisateur_id
         ORDER BY total_min DESC
         """,
-        parametres,
+        parametres_agregats,
     ).fetchall()
 
     return {
@@ -220,6 +234,23 @@ def analyser_ventes(
         "par_produit": [dict(ligne) for ligne in par_produit],
         "par_operateur": [dict(ligne) for ligne in par_operateur],
     }
+
+
+# Au-delà, l'export refuse (message clair) plutôt que de couper en silence.
+LIMITE_EXPORT_VENTES = 10_000
+
+
+def _proteger_csv(valeur: object) -> str:
+    """Neutralise les débuts de formule (=, +, -, @) pour les tableurs.
+
+    Un nom de client ou de produit commençant par « = », « + », « - » ou « @ »
+    serait interprété comme une formule par Excel/LibreOffice à l'ouverture du
+    CSV : on le préfixe d'une apostrophe pour le forcer en texte.
+    """
+    texte = str(valeur)
+    if texte.startswith(("=", "+", "-", "@")):
+        return "'" + texte
+    return texte
 
 
 def exporter_ventes_csv(
@@ -237,17 +268,29 @@ def exporter_ventes_csv(
     Une ligne par vente, avec le détail des articles (« nom × quantité »),
     le téléphone du client et la référence de paiement. Séparateur
     point-virgule (tableurs francophones) ; montants entiers en unités
-    mineures, sans symbole monétaire.
+    mineures, sans symbole monétaire. Les champs de texte sont protégés contre
+    les formules de tableur ; au-delà de LIMITE_EXPORT_VENTES ventes, l'export
+    REFUSE avec un message clair au lieu de couper en silence.
     """
-    analyse = analyser_ventes(
-        conn, debut=debut, fin=fin, produit_id=produit_id, client_id=client_id,
-        mode_paiement=mode_paiement, utilisateur_id=utilisateur_id, limite=10_000,
-    )
-    cond, parametres = _filtres_ventes(
+    cond, parametres, _produit = _filtres_ventes(
         debut=debut, fin=fin, produit_id=produit_id, client_id=client_id,
         mode_paiement=mode_paiement, utilisateur_id=utilisateur_id,
     )
     where = f" WHERE {cond}" if cond else ""
+    nb_ventes = conn.execute(
+        f"SELECT COUNT(*) AS n FROM ventes v {where}", parametres
+    ).fetchone()["n"]
+    if nb_ventes > LIMITE_EXPORT_VENTES:
+        raise ErreurAnalyse(
+            f"Export refusé : {nb_ventes} ventes correspondent aux filtres "
+            f"(maximum {LIMITE_EXPORT_VENTES}). "
+            "Affinez la période pour exporter en plusieurs fois."
+        )
+    analyse = analyser_ventes(
+        conn, debut=debut, fin=fin, produit_id=produit_id, client_id=client_id,
+        mode_paiement=mode_paiement, utilisateur_id=utilisateur_id,
+        limite=LIMITE_EXPORT_VENTES,
+    )
     # Les articles par vente (« nom × quantité »), dans l'ordre des lignes.
     articles_par_vente: dict[int, list[str]] = {}
     for ligne in conn.execute(
@@ -280,15 +323,17 @@ def exporter_ventes_csv(
             "id": vente["id"],
             "date": vente["cree_le"],
             "facture_numero": vente["facture_numero"],
-            "vendeur": vente["vendeur"],
-            "client_nom": vente["client_nom"],
-            "client_telephone": vente["client_telephone"],
-            "produits": " | ".join(articles_par_vente.get(vente["id"], [])),
+            "vendeur": _proteger_csv(vente["vendeur"]),
+            "client_nom": _proteger_csv(vente["client_nom"]),
+            "client_telephone": _proteger_csv(vente["client_telephone"]),
+            "produits": _proteger_csv(
+                " | ".join(articles_par_vente.get(vente["id"], []))
+            ),
             "nb_articles": vente["nb_articles"],
             "total_min": vente["total_min"],
             "marge_min": vente["marge_min"],
             "mode_paiement": vente["mode_paiement"],
-            "reference_paiement": vente["reference_paiement"],
+            "reference_paiement": _proteger_csv(vente["reference_paiement"]),
             "statut": vente["statut"],
         })
     return tampon.getvalue()

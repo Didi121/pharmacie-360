@@ -202,5 +202,8 @@ de l'utilisateur.
   total, marge, quantités — ventes validées uniquement, les annulées restent visibles et
   marquées), **regroupements** (par mode de paiement, par jour, meilleures ventes, par
   opérateur) et **export CSV enrichi** (facture, client + téléphone, articles détaillés,
-  total, marge, paiement, référence, statut — mêmes filtres que l'écran) — *vérif :
-  14 tests bonus, 145 tests verts, web vérifié en navigateur réel*
+  total, marge, paiement, référence, statut — mêmes filtres que l'écran). **Revue
+  corrigée** : le filtre produit ne somme plus que les lignes du produit demandé (panier
+  mixte), le CSV neutralise les débuts de formule (=, +, -, @), l'export refuse au-delà
+  de 10 000 ventes avec un message clair (pas de coupure silencieuse) — *vérif :
+  18 tests bonus, 149 tests verts, web vérifié en navigateur réel*

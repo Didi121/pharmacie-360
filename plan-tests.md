@@ -127,6 +127,10 @@ Colonne "Vérifié" à cocher quand le test est écrit ET passe.
 | ANA-12 | `test_api_analyses_ventes` | `GET /api/analyses/ventes` + filtres | 200, totaux exacts, filtre invalide → 400 | ✅ |
 | ANA-13 | `test_api_export_ventes_enrichi` | `GET /api/export/ventes` | CSV enrichi, filtres appliqués | ✅ |
 | ANA-14 | `test_api_analyses_reservees_au_module` | accès analyse + export | vendeur → 403, pharmacien → 200 | ✅ |
+| ANA-15 | `test_analyser_ventes_filtre_produit_panier_mixte` | panier mélangé filtré sur un produit | totaux/regroupements limités aux lignes du produit | ✅ |
+| ANA-16 | `test_exporter_ventes_csv_protege_les_formules` | noms commençant par =, +, -, @ | cellules préfixées d'une apostrophe | ✅ |
+| ANA-17 | `test_exporter_ventes_csv_refuse_au_dela_de_la_limite` | plus de 10 000 ventes | `ErreurAnalyse` « Export refusé » (pas de coupure) | ✅ |
+| ANA-18 | `test_api_export_ventes_refuse_trop_de_ventes` | export volumineux via l'API | 400 avec le message « Export refusé » | ✅ |
 
 ### TUI — client terminal (phase 3, tests **manuels** sur le PC)
 
@@ -195,11 +199,11 @@ Colonne "Vérifié" à cocher quand le test est écrit ET passe.
 | STO | 12 | 0 | 12 | 12/12 ✅ |
 | VEN | 10 | 0 | 10 | 10/10 ✅ |
 | API | 17 | 0 | 17 | 17/17 ✅ |
-| ANA | 14 | 0 | 14 | 14/14 ✅ |
+| ANA | 18 | 0 | 18 | 18/18 ✅ |
 | TUI | 0 | 8 | 8 | 8/8 ✅ |
 | WEB | 0 | 7 | 7 | 7/7 ✅ |
 | IA | 0 | 6 | 6 | 5/6 🔄 |
 | SYS | 0 | 6 | 6 | 4/6 🔄 |
-| **Total** | **63** | **27** | **90** | **87/90** |
+| **Total** | **67** | **27** | **94** | **91/94** |
 
-Mettre à jour cette ligne à chaque session : `87/90 tests vérifiés`.
+Mettre à jour cette ligne à chaque session : `91/94 tests vérifiés`.

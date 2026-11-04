@@ -8,6 +8,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from serveur.core import analyses, base_donnees, config, securite, stock, ventes
+from serveur.core.base_donnees import transaction
 from serveur.main import app
 
 
@@ -57,6 +58,43 @@ def test_analyser_ventes_filtre_produit(conn, pharmacien, paracetamol):
     assert analyse["totaux"]["total_min"] == 2000
     assert analyse["par_produit"][0]["nom"] == "Sirop toux"
     assert analyse["par_produit"][0]["quantite"] == 2
+
+
+def test_analyser_ventes_filtre_produit_panier_mixte(conn, pharmacien, paracetamol):
+    # Une vente mélange deux produits : filtrée sur un seul, les sommes ne
+    # doivent porter que sur les LIGNES de ce produit (revue : le filtre
+    # produit ne compte plus le ticket entier).
+    sirop = stock.ajouter_medicament(
+        conn, code="S1", nom="Sirop toux", prix_achat_min=400, prix_vente_min=1000, stock=20,
+        utilisateur_id=pharmacien,
+    )
+    vente = ventes.enregistrer_vente(
+        conn,
+        [{"medicament_id": paracetamol, "quantite": 2},   # 2 × 300, marge 2 × 150
+         {"medicament_id": sirop, "quantite": 1}],        # 1 × 1000, marge 1 × 600
+        pharmacien,
+    )
+    analyse = analyses.analyser_ventes(conn, produit_id=sirop)
+    # La vente complète est listée…
+    assert [v["id"] for v in analyse["ventes"]] == [vente["id"]]
+    # … mais les totaux ne comptent que les lignes du sirop.
+    assert analyse["totaux"]["nb_ventes"] == 1
+    assert analyse["totaux"]["total_min"] == 1000
+    assert analyse["totaux"]["marge_min"] == 600
+    assert analyse["totaux"]["quantites"] == 1
+    assert analyse["par_produit"] == [
+        {"medicament_id": sirop, "code": "S1", "nom": "Sirop toux",
+         "quantite": 1, "total_min": 1000, "marge_min": 600}
+    ]
+    # Les regroupements par paiement et par opérateur suivent la même règle.
+    assert analyse["par_mode_paiement"] == [
+        {"mode_paiement": "especes", "nombre": 1, "total_min": 1000}
+    ]
+    assert analyse["par_operateur"][0]["total_min"] == 1000
+    # Sans filtre produit, les totaux couvrent bien tout le ticket (contrôle).
+    complet = analyses.analyser_ventes(conn)
+    assert complet["totaux"]["total_min"] == 1600
+    assert complet["totaux"]["quantites"] == 3
 
 
 def test_analyser_ventes_filtre_client(conn, pharmacien, paracetamol):
@@ -187,6 +225,52 @@ def test_exporter_ventes_csv_respecte_les_filtres(conn, pharmacien, vendeur, par
     assert "dr.test" not in lignes[1]
 
 
+def test_exporter_ventes_csv_protege_les_formules(conn, pharmacien):
+    # Revue : un nom commençant par =, +, - ou @ deviendrait une formule de
+    # tableur à l'ouverture du CSV. Ces cellules doivent être neutralisées.
+    produit = stock.ajouter_medicament(
+        conn, code="=DANGER", nom="=SOMME(A1:A9)", prix_achat_min=100,
+        prix_vente_min=200, stock=10, utilisateur_id=pharmacien,
+    )
+    ventes.enregistrer_vente(
+        conn, [{"medicament_id": produit, "quantite": 1}], pharmacien,
+        client_nom="+Client", client_telephone="@0600000000",
+        reference_paiement="-ref",
+    )
+    texte = analyses.exporter_ventes_csv(conn)
+    lignes = [l for l in texte.strip().split("\r\n") if l]
+    champs = lignes[1].split(";")
+    # Les cellules de texte dangereuses commencent par une apostrophe.
+    assert champs[4] == "'+Client"
+    assert champs[5] == "'@0600000000"
+    assert champs[6] == "'=SOMME(A1:A9) × 1"
+    assert champs[11] == "'-ref"
+    # Un texte ordinaire n'est pas modifié.
+    ventes.enregistrer_vente(
+        conn, [{"medicament_id": produit, "quantite": 1}], pharmacien, client_nom="Mme Koné",
+    )
+    texte2 = analyses.exporter_ventes_csv(conn)
+    lignes2 = [l for l in texte2.strip().split("\r\n") if l]
+    assert lignes2[1].split(";")[4] == "Mme Koné"
+
+
+def test_exporter_ventes_csv_refuse_au_dela_de_la_limite(conn, pharmacien):
+    # Revue : pas de coupure silencieuse. Au-delà de la limite, l'export refuse
+    # avec un message qui demande d'affiner les filtres.
+    with transaction(conn):
+        conn.executemany(
+            "INSERT INTO ventes (utilisateur_id, total_min) VALUES (?, ?)",
+            [(pharmacien, 100)] * (analyses.LIMITE_EXPORT_VENTES + 1),
+        )
+    with pytest.raises(analyses.ErreurAnalyse, match="Export refusé"):
+        analyses.exporter_ventes_csv(conn)
+    # Sous la limite, l'export passe.
+    conn.execute("DELETE FROM ventes")
+    conn.commit()
+    texte = analyses.exporter_ventes_csv(conn)
+    assert len([l for l in texte.strip().split("\r\n") if l]) == 1  # en-tête seul
+
+
 # --- API : analyse des ventes et export -------------------------------------
 
 @pytest.fixture
@@ -262,6 +346,24 @@ def test_api_export_ventes_enrichi(client, jeton):
     filtre = client.get("/api/export/ventes?mode_paiement=momo", headers=entetes)
     assert filtre.status_code == 200
     assert len([l for l in filtre.text.strip().split("\r\n") if l]) == 1  # en-tête seul
+
+
+def test_api_export_ventes_refuse_trop_de_ventes(client, jeton):
+    # La route refuse un export trop volumineux (400) au lieu de couper en silence.
+    entetes = {"Authorization": f"Bearer {jeton}"}
+    conn = base_donnees.connexion()
+    try:
+        with transaction(conn):
+            conn.executemany(
+                "INSERT INTO ventes (utilisateur_id, total_min) VALUES (?, ?)",
+                [(1, 100)] * (analyses.LIMITE_EXPORT_VENTES + 1),
+            )
+    finally:
+        conn.close()
+    reponse = client.get("/api/export/ventes", headers=entetes)
+    assert reponse.status_code == 400
+    assert "Export refusé" in reponse.json()["detail"]
+    assert "Affinez" in reponse.json()["detail"]
 
 
 def test_api_analyses_reservees_au_module(client, jeton):

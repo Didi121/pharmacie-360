@@ -33,9 +33,16 @@
   client, paiement, opérateur), la ligne de totaux, les regroupements et un export CSV
   qui reprend les filtres affichés. Pas d'écran « Analyses » séparé : avec les ventes
   seules, l'écran par domaine existant est le point d'entrée le plus simple.
-- Tests : 14 nouveaux (cœur + API) → **145 tests verts** ; `scripts/verifier_web.py`
+- Tests : 18 nouveaux (cœur + API) → **149 tests verts** ; `scripts/verifier_web.py`
   étendu (étape 10 : filtres, totaux et regroupements des ventes) ; captures
   avant/après dans `captures/` (ventes-analyses-avant.png / ventes-analyses-apres.png).
+- **Revue de l'utilisateur (PR #18) — trois défauts corrigés** : (1) le filtre produit
+  ne somme plus que les lignes du produit demandé (avant, une vente « sirop +
+  paracétamol » filtrée sur le sirop comptait aussi le paracétamol — totaux, marge,
+  articles, regroupements, test panier mixte) ; (2) le CSV neutralise les cellules
+  commençant par `=`, `+`, `-` ou `@` (formules de tableur) avec une apostrophe, testé ;
+  (3) l'export refuse au-delà de 10 000 ventes (« Export refusé… affinez la période »)
+  au lieu de couper en silence, testé (cœur + API 400).
 - Règles d'`agent.md` respectées : français, montants en entiers, aucune dépendance,
   aucune modification d'architecture (aucune table ajoutée, schéma intact), tests sur
   base temporaire, aucune donnée réelle touchée (bases jetables `/tmp`, ports 8014/8015).
