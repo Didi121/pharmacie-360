@@ -20,7 +20,9 @@ Wants=network-online.target
 Type=simple
 User=abdyhw
 WorkingDirectory=/home/abdyhw/Bureau/py/pharmacie
-ExecStart=/home/abdyhw/Bureau/py/pharmacie/.venv/bin/uvicorn serveur.main:app --host 0.0.0.0 --port 8000
+# 127.0.0.1 uniquement : l'accès distant passe par Tailscale (GUIDE-MAINTENANCE.md §9).
+# Ne jamais mettre --host 0.0.0.0 en production (SECURITE.md règle 1).
+ExecStart=/home/abdyhw/Bureau/py/pharmacie/.venv/bin/uvicorn serveur.main:app --host 127.0.0.1 --port 8000
 Restart=always
 RestartSec=3
 
