@@ -303,7 +303,7 @@ Tous les échanges passent par **JSON** sur HTTP(S). Authentification par en-tê
 | GET | `/api/export/ventes` | pharmacien | Export CSV des ventes |
 | GET | `/api/stats` | pharmacien | Chiffres du tableau de bord |
 | GET | `/api/rapport-caisse` | module caisse ou tableau | Rapport de caisse du jour (encaissements par mode de paiement + annulations) |
-| GET | `/api/journal` | pharmacien | Journal d'audit |
+| GET | `/api/journal` | module journal | Journal d'audit (filtrable par auteur/action, paginé : `limite` + `decalage`) |
 | POST | `/api/assistant/chat` | connecté | Question au modèle IA (phase E) |
 | POST | `/api/auth/comptes/{id}/activation` | pharmacien | Activer / désactiver un compte (sessions révoquées) |
 | POST | `/api/auth/comptes/{id}/modules` | pharmacien | Définir les modules (menus) d'un compte |
@@ -453,6 +453,12 @@ l'utilisateur) et la phase 6 est en cours (voir `suivi-progression.md` : **39/45
 §2, §6, §9 et §10.
 
 ## 14. Évolutions du plan (consignées au fil de l'eau)
+
+- **2026-11-04 (issue #7)** — Journal d'audit complet (E28) : journalisation de toutes
+  les opérations vérifiée (aucune correction nécessaire) ; `GET /api/journal` paginé
+  (`limite` 1-1000, `decalage`) avec « Voir plus » sur l'écran web « 🕵️ Audit » ;
+  écran terminal « 🕵️ Journal » (Textual) avec filtres personne/action et « Voir plus »,
+  accessible selon le module « journal » comme sur le web.
 
 - **2026-11-04 (issue #5)** — Valeur du stock au prix d'achat (E27) : le tableau de bord
   affiche la valeur totale du stock. Chaque article est valorisé à son **prix d'achat

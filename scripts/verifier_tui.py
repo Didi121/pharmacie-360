@@ -98,6 +98,29 @@ async def verifier(nom: str, mot_de_passe: str) -> int:
         assert "assistant" in reponse, f"Réponse inattendue : {reponse[:100]}"
         print("7. Écran assistant : question → réponse ✓")
 
+        # 8. Écran journal (issue #7) : liste remplie + filtre par action.
+        await pilot.press("escape")
+        await attendre_jusqua(pilot, "EcranAccueil")
+        await pilot.click("#journal")
+        await attendre_jusqua(pilot, "EcranJournal")
+        await pilot.pause(delay=0.6)
+        tableau_journal = app.screen.query_one("#tableau")
+        total = tableau_journal.row_count
+        print(f"8. Écran journal : {total} entrée(s) affichée(s) ✓")
+        assert total > 0, "Le journal du terminal est vide."
+        colonnes = {c.label.plain: cle for cle, c in tableau_journal.columns.items()}
+        app.screen.query_one("#filtre-action").value = "connexion"
+        await pilot.pause(delay=0.6)
+        actions = {
+            str(tableau_journal.get_cell(cle, colonnes["Action"]))
+            for cle in tableau_journal.rows
+        }
+        print(f"8bis. Filtre « connexion » : {actions} ✓")
+        assert actions == {"connexion"}, f"Filtre inopérant : {actions}"
+        # Retour à l'accueil, déconnexion par Échap (TUI-05).
+        await pilot.press("escape")
+        await attendre_jusqua(pilot, "EcranAccueil")
+
         print("\n✅ Interface terminal vérifiée de bout en bout.")
     return 0
 

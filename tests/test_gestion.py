@@ -145,6 +145,45 @@ def test_journal_reserve_pharmacien(client):
     assert client.get("/api/journal", headers=_entetes(jeton)).status_code == 403
 
 
+# --- Journal : pagination au-delà des 200 entrées (2026-11-04, issue #7) ------
+
+def test_journal_pagination_api(client):
+    _creer("ph")
+    jeton = _jeton(client, "ph")
+    conn = base_donnees.connexion()
+    try:
+        # 250 entrées d'audit en une seule transaction (rapide et silencieuse).
+        with base_donnees.transaction(conn):
+            for i in range(250):
+                securite.journaliser_sans_commit(conn, None, "test", f"entrée {i}")
+    finally:
+        conn.close()
+    page1 = client.get("/api/journal", params={"limite": 100, "decalage": 0},
+                       headers=_entetes(jeton)).json()
+    page2 = client.get("/api/journal", params={"limite": 100, "decalage": 100},
+                       headers=_entetes(jeton)).json()
+    page3 = client.get("/api/journal", params={"limite": 100, "decalage": 200},
+                       headers=_entetes(jeton)).json()
+    assert len(page1) == len(page2) == 100
+    assert len(page3) >= 51          # les 50 restantes + la connexion du test
+    identifiants = [e["id"] for e in page1 + page2 + page3]
+    assert len(identifiants) == len(set(identifiants))
+    # le défaut reste 200 (comportement d'avant, sans décalage)
+    par_defaut = client.get("/api/journal", headers=_entetes(jeton)).json()
+    assert len(par_defaut) == 200
+
+
+def test_journal_pagination_parametres_invalides_api(client):
+    _creer("ph")
+    jeton = _jeton(client, "ph")
+    assert client.get("/api/journal", params={"limite": 0},
+                      headers=_entetes(jeton)).status_code == 422
+    assert client.get("/api/journal", params={"limite": 1001},
+                      headers=_entetes(jeton)).status_code == 422
+    assert client.get("/api/journal", params={"decalage": -1},
+                      headers=_entetes(jeton)).status_code == 422
+
+
 # --- E8 : péremption / lots ---------------------------------------------------
 
 def test_medicament_avec_lot_et_peremption(client):

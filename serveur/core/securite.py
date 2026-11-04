@@ -490,13 +490,20 @@ def lister_journal(
     conn: sqlite3.Connection,
     *,
     limite: int = 200,
+    decalage: int = 0,
     auteur: str = "",
     action: str = "",
 ) -> list[dict]:
     """Les entrées d'audit, filtrables par auteur et par action.
 
-    C'est l'outil de traçabilité : qui a fait quoi, quand.
+    C'est l'outil de traçabilité : qui a fait quoi, quand. La pagination
+    (limite + décalage) permet de remonter au-delà des 200 entrées par défaut,
+    sans tout charger en mémoire.
     """
+    if limite < 1:
+        raise ValueError("La limite doit être un entier strictement positif.")
+    if decalage < 0:
+        raise ValueError("Le décalage doit être un entier positif ou nul.")
     conditions: list[str] = []
     parametres: list[object] = []
     if auteur.strip():
@@ -513,8 +520,8 @@ def lister_journal(
     """
     if conditions:
         requete += " WHERE " + " AND ".join(conditions)
-    requete += " ORDER BY j.id DESC LIMIT ?"
-    parametres.append(limite)
+    requete += " ORDER BY j.id DESC LIMIT ? OFFSET ?"
+    parametres.extend([limite, decalage])
     lignes = conn.execute(requete, parametres).fetchall()
     return [dict(ligne) for ligne in lignes]
 

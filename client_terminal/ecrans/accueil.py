@@ -34,6 +34,8 @@ class EcranAccueil(Screen):
                 yield Button("🤖 Assistant IA", id="assistant")
             if "produits" in modules and self.role == "pharmacien":
                 yield Button("📝 Produits (ajouter / modifier / supprimer)", id="produits")
+            if "journal" in modules:
+                yield Button("🕵️ Journal d'audit", id="journal")
             yield Button("🚪 Déconnexion", id="deconnexion")
 
     def on_button_pressed(self, event: Button.Pressed) -> None:
@@ -53,6 +55,9 @@ class EcranAccueil(Screen):
         elif identifiant == "produits":
             from .produits import EcranProduits
             self.app.push_screen(EcranProduits())
+        elif identifiant == "journal":
+            from .journal import EcranJournal
+            self.app.push_screen(EcranJournal())
         elif identifiant == "deconnexion":
             self._deconnecter()
 

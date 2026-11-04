@@ -127,6 +127,23 @@ class ClientApi:
             "POST", "/api/ventes", json={"lignes": lignes}, headers=self._entetes()
         )
 
+    # --- Journal d'audit ----------------------------------------------------
+
+    async def journal(
+        self,
+        auteur: str = "",
+        action: str = "",
+        limite: int = 200,
+        decalage: int = 0,
+    ) -> list[dict]:
+        """Les entrées d'audit, filtrables (auteur, action) et paginées."""
+        return await self._requete(
+            "GET", "/api/journal",
+            params={"auteur": auteur, "action": action,
+                    "limite": limite, "decalage": decalage},
+            headers=self._entetes(),
+        )
+
     # --- Assistant IA (phase 5) --------------------------------------------
 
     async def questionner_assistant(self, question: str) -> dict:

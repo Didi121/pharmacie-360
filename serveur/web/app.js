@@ -143,7 +143,7 @@ function rafraichirVueActive() {
     commandes: chargerCommandes,
     ventes: chargerVentes,
     comptes: chargerComptes,
-    journal: chargerJournal,
+    journal: rafraichirJournal,
     caisse: rafraichirCaisse,
     chat: () => {},
   };
@@ -1096,22 +1096,75 @@ async function basculerActivation(identifiant, actif) {
 }
 
 // --- Journal d'audit -----------------------------------------------------------
+const JOURNAL_PAR_PAGE = 100;
+let journalChargees = 0;    // entrées déjà affichées (pour le « voir plus »)
+let journalTermine = false; // vrai quand la dernière page est atteinte
+let journalEnCours = false; // évite deux chargements simultanés
+
+function formaterEntreeJournal(e) {
+  return "<li><div class='infos'><div class='nom'>" + echapper(e.action) + "</div>" +
+    "<div class='detail'>" + e.cree_le.slice(0, 16).replace("T", " ") + " · " +
+    "<strong>" + echapper(e.auteur) + "</strong> · " + echapper(e.details) + "</div></div></li>";
+}
+
+function mettreAJourEtatJournal(entrees) {
+  $("etat-journal").textContent = entrees === 0
+    ? "Aucune entrée pour ce filtre."
+    : journalChargees + " entrée(s) affichée(s)"
+      + (journalTermine ? " — fin du journal." : " — « Voir plus » pour remonter plus loin.");
+  $("bouton-journal-plus").classList.toggle("cache", journalTermine);
+}
+
+// Première page (changement de filtre, ouverture de l'écran, « tracer un compte »).
 async function chargerJournal() {
+  journalChargees = 0;
+  journalTermine = false;
+  $("liste-journal").innerHTML = "";
+  await chargerJournalPage();
+}
+
+// Chargement d'une page de plus, sans perdre ce qui est déjà affiché.
+async function chargerJournalPage() {
+  if (journalEnCours || journalTermine) return;
+  journalEnCours = true;
   const auteur = $("filtre-auteur") ? $("filtre-auteur").value.trim() : "";
   const action = $("filtre-action") ? $("filtre-action").value : "";
   try {
     const entrees = await api("/journal?auteur=" + encodeURIComponent(auteur) +
-      "&action=" + encodeURIComponent(action));
-    $("liste-journal").innerHTML = entrees.map((e) => (
-      "<li><div class='infos'><div class='nom'>" + echapper(e.action) + "</div>" +
-      "<div class='detail'>" + e.cree_le.slice(0, 16).replace("T", " ") + " · " +
-      "<strong>" + echapper(e.auteur) + "</strong> · " + echapper(e.details) + "</div></div></li>"
-    )).join("");
-    if (entrees.length === 0) {
-      $("liste-journal").innerHTML = "<li class='sous-titre'>Aucune entrée pour ce filtre.</li>";
-    }
+      "&action=" + encodeURIComponent(action) +
+      "&limite=" + JOURNAL_PAR_PAGE + "&decalage=" + journalChargees);
+    journalChargees += entrees.length;
+    journalTermine = entrees.length < JOURNAL_PAR_PAGE;
+    $("liste-journal").innerHTML += entrees.map(formaterEntreeJournal).join("");
+    mettreAJourEtatJournal(entrees.length);
   } catch (erreur) {
     afficherToast(erreur.message, true);
+  } finally {
+    journalEnCours = false;
+  }
+}
+
+// Rafraîchissement périodique (toutes les 10 s) : on recharge les entrées déjà
+// affichées sans remonter l'utilisateur à la première page.
+async function rafraichirJournal() {
+  if (journalChargees === 0) { await chargerJournal(); return; }
+  if (journalEnCours) return;
+  journalEnCours = true;
+  const auteur = $("filtre-auteur") ? $("filtre-auteur").value.trim() : "";
+  const action = $("filtre-action") ? $("filtre-action").value : "";
+  try {
+    const entrees = await api("/journal?auteur=" + encodeURIComponent(auteur) +
+      "&action=" + encodeURIComponent(action) +
+      "&limite=" + journalChargees + "&decalage=0");
+    // Une nouvelle page n'a pu apparaître que si le filtre correspondait ;
+    // on garde le compteur à jour pour le prochain « Voir plus ».
+    journalTermine = entrees.length < journalChargees;
+    $("liste-journal").innerHTML = entrees.map(formaterEntreeJournal).join("");
+    mettreAJourEtatJournal(entrees.length);
+  } catch (erreur) {
+    afficherToast(erreur.message, true);
+  } finally {
+    journalEnCours = false;
   }
 }
 
@@ -1299,6 +1352,7 @@ $("paiement-mode").addEventListener("change", majAffichagePaiement);
 $("formulaire-chat").addEventListener("submit", envoyerQuestion);
 $("filtre-auteur").addEventListener("input", chargerJournal);
 $("filtre-action").addEventListener("change", chargerJournal);
+$("bouton-journal-plus").addEventListener("click", chargerJournalPage);
 
 for (const bouton of document.querySelectorAll(".barre-navigation button[data-vue], #barre-admin button[data-vue]")) {
   bouton.addEventListener("click", () => changerVue(bouton.dataset.vue));
