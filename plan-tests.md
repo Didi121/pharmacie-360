@@ -126,7 +126,7 @@ Colonne "Vérifié" à cocher quand le test est écrit ET passe.
 
 | ID | Scénario | Comment vérifier | Vérifié |
 |---|---|---|---|
-| WEB-01 | La page se charge sur le téléphone | même Wi-Fi, ouvrir `http://<IP-du-PC>:8000` | ✅ |
+| WEB-01 | La page se charge sur le téléphone | ouvrir `https://<machine>.ts.net` via Tailscale (GUIDE-MAINTENANCE §9) — vérifié historiquement en Wi-Fi local avant le durcissement 127.0.0.1 | ✅ |
 | WEB-02 | Connexion au doigt | champs tactiles, clavier adapté | ✅ |
 | WEB-03 | Tableau de bord | alertes, ventes du jour, total du jour corrects | ✅ |
 | WEB-04 | Stock + recherche | la liste défile bien, la recherche filtre | ✅ |

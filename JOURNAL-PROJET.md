@@ -57,6 +57,10 @@ de mise en service (Tailscale, systemd, comptes réels — `GUIDE-MAINTENANCE.md
 - **Dates corrigées** : deux séances datées « 2026-11-05 » décrivent les commits des
   2026-11-03/04 (l'historique git fait foi) → re-datées 2026-11-04 ; même correction
   pour la version 0.9.0 du CHANGELOG.
+- **Après la fusion de `main`** (E26 rapport de caisse + durcissement : serveur en
+  127.0.0.1 uniquement, téléphone via Tailscale) : les 3 dernières références Wi-Fi
+  locales ont été remises à jour (README §4, plan Phase 4, plan-tests WEB-01) —
+  suite complète **123 verts**.
 
 **Prochaine étape** : les actions utilisateur — Tailscale (compte + sudo), systemd
 (sudo), comptes réels (noms à décider), et Ollama quand tu le décideras.

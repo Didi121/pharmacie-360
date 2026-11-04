@@ -48,7 +48,7 @@ python -m client_terminal
 
 ### 4. L'interface web (téléphone / tablette)
 
-Ouvrir <http://ADRESSE-IP-DU-PC:8000> dans le navigateur — rien à installer.
+Ouvrir l'adresse Tailscale du PC (`https://<machine>.ts.net`, voir `GUIDE-MAINTENANCE.md` §9) — rien à installer.
 
 ## Assistant IA (optionnel)
 

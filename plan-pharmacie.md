@@ -378,7 +378,10 @@ phase suivante qu'après validation ensemble.
 - Page unique **mobile-first** : connexion, tableau de bord, stock, caisse.
 - JavaScript simple (`fetch`), gros boutons tactiles, affichage des prix en monnaie locale.
 - Servi par FastAPI à la racine (`/`), l'API restant sous `/api/`.
-- **Ça marche si** : sur le même Wi-Fi, le téléphone ouvre `http://<IP-du-PC>:8000` et tout fonctionne au doigt.
+- **Ça marche si** : le téléphone ouvre l'URL Tailscale du PC (`https://<machine>.ts.net`,
+  voir GUIDE-MAINTENANCE §9) et tout fonctionne au doigt. *(Historiquement vérifié en
+  Wi-Fi local ; depuis le durcissement 127.0.0.1 (SECURITE.md règle 1), l'accès passe
+  par Tailscale — évolution consignée au §14.)*
 
 ### Phase 5 — Assistant IA (`serveur/services/`)
 - `assistant.py` : **interface abstraite** `Assistant` → le reste du code ne sait pas quel modèle répond.
