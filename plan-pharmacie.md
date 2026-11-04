@@ -454,6 +454,11 @@ l'utilisateur) et la phase 6 est en cours (voir `suivi-progression.md` : **39/45
 
 ## 14. Évolutions du plan (consignées au fil de l'eau)
 
+- **2026-11-04 (issue #5)** — Valeur du stock au prix d'achat (E27) : le tableau de bord
+  affiche la valeur totale du stock. Chaque article est valorisé à son **prix d'achat
+  courant** (`prix_achat_min`), la même référence que les marges qui la figent à la
+  vente ; nouveau champ `valeur_stock_achat_min` dans `GET /api/stats` (aucune route
+  nouvelle, aucune donnée nouvelle).
 - **2026-11-04 (issue #3)** — Rapport de caisse du jour (E26) : route
   `GET /api/rapport-caisse` + bloc imprimable dans l'écran caisse web. Encaissements
   valides du jour par mode de paiement (espèces / MoMo / carte) et annulations du jour

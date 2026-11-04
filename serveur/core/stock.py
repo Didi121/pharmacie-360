@@ -158,6 +158,20 @@ def lister_peremptions(conn: sqlite3.Connection, *, horizon_jours: int = 90) -> 
     return [dict(ligne) for ligne in lignes]
 
 
+def valeur_stock_achat(conn: sqlite3.Connection) -> int:
+    """La valeur totale du stock au prix d'achat courant, en unités mineures.
+
+    Chaque article est valorisé à son prix d'achat courant (prix_achat_min) :
+    c'est la même référence que les marges, qui figent ce prix au moment de la
+    vente. La valeur du stock reste donc cohérente avec les marges affichées
+    (prix d'achat courant par produit, pas de traçabilité de lot valorisée).
+    """
+    ligne = conn.execute(
+        "SELECT COALESCE(SUM(stock * prix_achat_min), 0) AS total FROM medicaments"
+    ).fetchone()
+    return ligne["total"]
+
+
 # --- Écriture -------------------------------------------------------------
 
 def ajouter_medicament(

@@ -232,7 +232,9 @@ def lister_ventes(conn: sqlite3.Connection, *, limite: int = 100) -> list[dict]:
 def statistiques(conn: sqlite3.Connection) -> dict:
     """Quelques chiffres pour le tableau de bord (ventes valides uniquement).
 
-    Marge = ventes TTC - achats figés à la vente ; TVA collectée sur la journée.
+    Marge = ventes TTC - achats figés à la vente ; TVA collectée sur la journée ;
+    valeur du stock = articles restants × prix d'achat courant (voir
+    stock.valeur_stock_achat).
     """
     nb_medicaments = conn.execute(
         "SELECT COUNT(*) AS n FROM medicaments"
@@ -270,6 +272,7 @@ def statistiques(conn: sqlite3.Connection) -> dict:
         "marge_jour_min": jour["marge"],
         "tva_jour_min": tva_jour,
         "nb_ventes_jour": jour["nb"],
+        "valeur_stock_achat_min": stock.valeur_stock_achat(conn),
     }
 
 
