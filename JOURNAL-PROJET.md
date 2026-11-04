@@ -7,6 +7,32 @@
 
 ---
 
+## Séance du 2026-11-04 (issue #3) — Rapport de caisse du jour ✅
+
+**Ce qui a été fait** :
+- Cinq évolutions concrètes proposées pour la suite (résumées dans l'issue #3) ;
+  la première, qui ne demandait **aucune décision de conception ni action externe**,
+  a été implémentée : le **rapport de caisse du jour**.
+  - `serveur/core/ventes.py` : `rapport_caisse()` — encaissements valides du jour par
+    mode de paiement + annulations du jour (nombre et montant remboursé, ce dernier via
+    le texte exact de l'entrée d'audit d'annulation — couplage couvert par un test) ;
+  - `GET /api/rapport-caisse` : accessible aux comptes qui ont le module « caisse » ou
+    « tableau » (le pharmacien toujours) — qui y accède se règle dans 👥 Comptes ;
+  - écran caisse web : bloc récapitulatif actualisé en temps réel (et après chaque
+    encaissement), imprimable avec la même mécanique que la facture ;
+  - 4 tests bonus (`tests/test_rapport_caisse.py`) ; `pytest` complet → **121 verts**.
+- Règles d'`agent.md` respectées : une seule évolution, français, montants en entiers,
+  aucune dépendance ajoutée, aucune modification d'architecture, aucune donnée réelle
+  touchée (tests et vérifications sur base temporaire).
+- Documents mis à jour : `plan-pharmacie.md` (§6 route, §14), `suivi-progression.md`
+  (E26 + les 4 propositions en attente), ce journal.
+
+**Prochaine étape** : au choix de l'utilisateur — l'une des 4 évolutions proposées
+(valeur du stock, relance fournisseurs, produits dormants, ordonnances), ou les actions
+de mise en service (Tailscale, systemd, comptes réels — `GUIDE-MAINTENANCE.md`).
+
+---
+
 ## Séance du 2026-11-05 (suite) — Vérification générale de la suite complète ✅
 
 **Ce qui a été fait** :

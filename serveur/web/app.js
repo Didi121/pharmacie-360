@@ -144,7 +144,7 @@ function rafraichirVueActive() {
     ventes: chargerVentes,
     comptes: chargerComptes,
     journal: chargerJournal,
-    caisse: rafraichirPanier,
+    caisse: rafraichirCaisse,
     chat: () => {},
   };
   actions[vueActive]();
@@ -1182,6 +1182,40 @@ function majAffichagePaiement() {
   $("paiement-reference").classList.toggle("cache", mode === "especes");
 }
 
+// --- Rapport de caisse du jour (contrôle du tiroir à la fermeture) ---------
+function ligneRapport(emoji, nom, mode) {
+  return (
+    "<li><div class='infos'><div class='nom'>" + emoji + " " + nom + "</div>" +
+    "<div class='detail'>" + mode.nombre + " vente(s)</div></div>" +
+    "<span class='prix'>" + formaterPrix(mode.total_min) + "</span></li>"
+  );
+}
+
+async function chargerRapportCaisse() {
+  try {
+    const rapport = await api("/rapport-caisse");
+    $("rapport-caisse").classList.remove("cache");
+    $("liste-rapport-caisse").innerHTML =
+      ligneRapport("💵", "Espèces", rapport.modes.especes) +
+      ligneRapport("📱", "Mobile Money", rapport.modes.momo) +
+      ligneRapport("💳", "Carte", rapport.modes.carte) +
+      "<li><div class='infos'><div class='nom'>Total encaissé</div></div>" +
+      "<span class='prix'>" + formaterPrix(rapport.total_ventes_jour_min) + "</span></li>";
+    $("note-rapport-caisse").textContent =
+      "Espèces à compter = total espèces (hors fond de caisse). " +
+      "Annulations du jour : " + rapport.nb_annulations_jour +
+      " — remboursé : " + formaterPrix(rapport.rembourse_jour_min) + ".";
+  } catch (erreur) {
+    // Compte sans accès au rapport (ni module caisse ni tableau) : bloc masqué.
+    $("rapport-caisse").classList.add("cache");
+  }
+}
+
+function rafraichirCaisse() {
+  rafraichirPanier();
+  chargerRapportCaisse();
+}
+
 async function encaisser() {
   if (etat.panier.length === 0) {
     afficherToast("Le panier est vide.", true);
@@ -1206,6 +1240,7 @@ async function encaisser() {
     $("paiement-reference").value = "";
     etat.panier = [];
     rafraichirPanier();
+    chargerRapportCaisse();   // le rapport suit la vente immédiatement
   } catch (erreur) {
     afficherToast(erreur.message, true);
   }
