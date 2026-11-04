@@ -7,7 +7,38 @@
 
 ---
 
-## Séance du 2026-11-05 (suite) — Vérification générale de la suite complète ✅
+## Séance du 2026-11-04 — Revue complète du projet + préparation de la mise en service ✅
+
+**Ce qui a été fait** (revue demandée dans l'issue GitHub #1) :
+- Relecture des documents de conduite + revue du code : cohérence plan ↔ code vérifiée,
+  suite revalidée — `pytest` **119 verts** (2 nouveaux tests bonus), démo OK,
+  réactivité TUI-07 OK, terminal vérifié 7/7 sur base temporaire, CI verte.
+- **Corrigé (revue)** : la création d'un client au cours d'une vente utilisait une
+  transaction séparée — en cas d'échec après coup, un client « orphelin » aurait pu
+  rester en base. Le client rejoint désormais la transaction de la vente (tout ou rien),
+  avec 2 tests bonus (`test_client_annule_avec_la_transaction`,
+  `test_client_valide_avec_la_vente`).
+- **Nettoyage** : variable morte retirée de `stock.py` (`lister_peremptions`).
+- **Préparé pour la mise en service** (T5.2, T6.1, T6.3, T6.5 restent à exécuter
+  ensemble — aucune donnée réelle n'a été touchée) :
+  - procédure **Tailscale** détaillée : GUIDE-MAINTENANCE §9 (T6.1) ;
+  - procédure **Ollama** détaillée : GUIDE-MAINTENANCE §10 (T5.2) ;
+  - commandes **systemd** complétées : GUIDE-MAINTENANCE §2 (T6.3) ;
+  - check-list **comptes réels** : GUIDE-MAINTENANCE §6 (T6.5).
+- **Documents remis en cohérence** : README (117 tests, 16 permissions, 39/45, 73/76),
+  plan §6 (routes manquantes ajoutées), §13 (état à jour), notes du suivi pointant
+  vers les procédures.
+- **Dates corrigées** : deux séances datées « 2026-11-05 » décrivent les commits des
+  2026-11-03/04 (l'historique git fait foi) → re-datées 2026-11-04 ; même correction
+  pour la version 0.9.0 du CHANGELOG.
+
+**Prochaine étape** : les actions utilisateur — Tailscale (compte + sudo), systemd
+(sudo), comptes réels (noms à décider), et Ollama quand tu le décideras.
+Toutes les commandes sont listées dans `GUIDE-MAINTENANCE.md`.
+
+---
+
+## Séance du 2026-11-04 (suite) — Vérification générale de la suite complète ✅
 
 **Ce qui a été fait** :
 - Suite complète revalidée après l'import BDPM (245 médicaments) :
@@ -21,7 +52,7 @@
 
 ---
 
-## Séance du 2026-11-05 — Durcissement inspiré d'officine-erp ✅
+## Séance du 2026-11-04 — Durcissement inspiré d'officine-erp ✅
 
 **Ce qui a été fait** (checklist E19 du suivi) — à partir de l'analyse du dépôt
 `Didi121/officine-erp` (socle TypeScript d'ERP d'officine UEMOA) :

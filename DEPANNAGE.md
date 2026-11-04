@@ -33,7 +33,7 @@
 | « Impossible de se connecter » | Mauvaise adresse | Trouver l'adresse du PC : `hostname -I` ; sur le téléphone ouvrir `http://<cette-adresse>:8000` |
 | Connexion refusée alors que l'adresse est bonne | Serveur lancé sans `--host 0.0.0.0` (n'écoute que le PC) | Relancer avec `uvicorn serveur.main:app --host 0.0.0.0 --port 8000` |
 | Accès distant impossible (4G) | Tailscale pas démarré ou appareil pas autorisé | `tailscale status` ; vérifier que le téléphone apparaît ; `tailscale serve --bg 8000` sur le PC |
-| La page est vieille / données figées | Page non rechargée | Recharger la page (le temps réel est activé en phase 4 ; en attendant : recharger) |
+| La page est vieille / données figées | Page non rechargée | Recharger la page (le rafraîchissement automatique toutes les 10 s est actif) |
 
 ## Comptes et connexion
 

@@ -58,7 +58,7 @@
 - **Hachage** : transformer un mot de passe en empreinte illisible à sens unique (impossible de retrouver l'original). On ne stocke que l'empreinte.
 - **bcrypt** : l'outil de hachage utilisé : lent volontairement, pour décourager la force brute.
 - **Jeton (JWT)** : un "badge d'accès" signé, délivré à la connexion, valable 12 h. Sans badge valide : 401.
-- **Rôle** : le niveau de droits d'un compte : **pharmacien** (tout) ou **vendeur** (ventes + lecture).
+- **Rôle** : le niveau de droits d'un compte : **pharmacien** (tout), **assistant** (peut dispenser les contrôlés), **vendeur** (ventes + lecture), **caissier** (encaissement uniquement).
 - **Journal d'audit** : la table `journal` qui enregistre qui a fait quoi, quand. La mémoire de sécurité de l'application.
 - **Tailscale** : un réseau privé virtuel : les appareils s'y connectent comme s'ils étaient côte à côte, chiffré, sans ouvrir de port sur Internet.
 

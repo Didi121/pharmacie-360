@@ -70,9 +70,9 @@ Pour un modèle **local** (gratuit, données privées) :
 
 Le **pharmacien est l'administrateur**. Dans **👥 Comptes**, il peut **cocher les modules
 accordés à chaque utilisateur** (12 modules = menus) et **les opérations autorisées**
-(15 permissions = écritures : ajouter/modifier/supprimer, entrée en stock, inventaire,
-annulation, comptes, fournisseurs, commandes…). Chaque compte a ainsi son propre niveau
-d'accès : menus ET opérations. Liste vide = préréglage du rôle.
+(16 permissions = écritures : ajouter/modifier/supprimer, entrée en stock, inventaire,
+annulation, comptes, fournisseurs, commandes, produits contrôlés…). Chaque compte a ainsi
+son propre niveau d'accès : menus ET opérations. Liste vide = préréglage du rôle.
 
 ## Modules
 
@@ -103,7 +103,7 @@ d'accès : menus ET opérations. Liste vide = préréglage du rôle.
 ## Tests et démonstrations
 
 ```bash
-pytest                        # 61 tests (49 du plan + bonus)
+pytest                        # 117 tests (49 du plan + bonus)
 python -m scripts.demo        # démo du cœur métier (base temporaire)
 python -m scripts.verifier_tui <nom> <mot_de_passe>   # pilotage auto de l'interface terminal (serveur lancé)
 ```
@@ -124,5 +124,6 @@ Détails : `GUIDE-MAINTENANCE.md` (exploitation), `DEPANNAGE.md` (problèmes cou
 
 ## État du projet
 
-- Phases **0 à 3 validées** ✅ · Phases **4 à 6 livrées**, validation finale sur les appareils réels
-  en attente (Tailscale, cron, systemd, comptes, téléphone) — voir `suivi-progression.md` (36/45) et `CHANGELOG.md`.
+- Phases **0 à 4 validées** ✅ · **Phase 5 en cours** (assistant : Ollama reporté par décision) ·
+  **Phase 6 en cours** (actions sur les appareils : Tailscale, systemd, comptes réels,
+  téléphone) — voir `suivi-progression.md` (**39/45** tâches, **73/76** tests vérifiés).

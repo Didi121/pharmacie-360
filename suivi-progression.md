@@ -74,7 +74,7 @@
 ## Phase 5 — Assistant IA (`serveur/services/`)
 
 - [x] **T5.1** `assistant.py` : interface abstraite + liste blanche de contexte (règles de confidentialité) — *vérif : IA-01, IA-03*
-- [ ] **T5.2** Implémentation **Ollama** (modèle local) — *vérif : IA-02* — ⚠ code livré, testé avec un modèle factice ; 📌 **reporté par décision de l'utilisateur (2026-11-04)** — procédure prête dans GUIDE-MAINTENANCE et SECURITE
+- [ ] **T5.2** Implémentation **Ollama** (modèle local) — *vérif : IA-02* — ⚠ code livré, testé avec un modèle factice ; 📌 **reporté par décision de l'utilisateur (2026-11-04)** — procédure d'installation prête : GUIDE-MAINTENANCE §10
 - [x] **T5.3** Chat dans le terminal — *vérif : IA-04*
 - [x] **T5.4** Chat sur le web — *vérif : IA-05 vérifié dans un vrai navigateur (Firefox headless) — le modèle par défaut répond « non configuré »*
 - [x] **T5.5** Vérification de la remplaçabilité (Ollama → cloud en un fichier) — *vérif : IA-06*
@@ -82,11 +82,11 @@
 
 ## Phase 6 — Mise en service
 
-- [ ] **T6.1** Tailscale sur le PC et le téléphone — *vérif : SYS-01 (accès 4G, HTTPS vert)* — ⚠ commandes prêtes ci-dessous ; nécessite ton compte Tailscale + mot de passe sudo
+- [ ] **T6.1** Tailscale sur le PC et le téléphone — *vérif : SYS-01 (accès 4G, HTTPS vert)* — ⚠ procédure détaillée prête : GUIDE-MAINTENANCE §9 ; nécessite ton compte Tailscale + mot de passe sudo
 - [x] **T6.2** `scripts/sauvegarde.sh` + tâche cron quotidienne — *vérif : SYS-03 — cron installé (02:00 quotidien) + sauvegarde exécutée avec succès ✓*
-- [ ] **T6.3** `pharmacie.service` (systemd) : démarrage automatique — *vérif : SYS-02 (test après reboot)* — ⚠ unit validée par `systemd-analyze verify` ✓ ; commandes sudo prêtes ci-dessous
+- [ ] **T6.3** `pharmacie.service` (systemd) : démarrage automatique — *vérif : SYS-02 (test après reboot)* — ⚠ unit validée par `systemd-analyze verify` ✓ ; commandes sudo prêtes : GUIDE-MAINTENANCE §2
 - [x] **T6.4** Restauration d'une sauvegarde testée — *vérif : SYS-04*
-- [ ] **T6.5** Comptes réels créés + secret `.env` fort + `scripts/reinitialiser_mot_de_passe.py` — *vérif : SYS-05, SYS-06, et le script réinitialise un mot de passe* — ⚠ .env avec secret fort créé ✓ et script testé ✓ ; restent les comptes réels (noms à décider)
+- [ ] **T6.5** Comptes réels créés + secret `.env` fort + `scripts/reinitialiser_mot_de_passe.py` — *vérif : SYS-05, SYS-06, et le script réinitialise un mot de passe* — ⚠ .env avec secret fort créé ✓ et script testé ✓ ; restent les comptes réels (noms à décider) — commandes prêtes : GUIDE-MAINTENANCE §6
 - [ ] **T6.6** Validation de phase 6 — *vérif : SYS-01 à SYS-06 cochés + commit final* — ⚠ en attente des actions ci-dessus
 
 ---
