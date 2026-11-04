@@ -11,8 +11,10 @@ CREATE TABLE IF NOT EXISTS utilisateurs (
     mot_de_passe_hash TEXT NOT NULL,                 -- jamais le mot de passe en clair
     role              TEXT NOT NULL CHECK (role IN ('pharmacien', 'vendeur', 'caissier', 'assistant')),
     peut_encaisser    INTEGER NOT NULL DEFAULT 1 CHECK (peut_encaisser IN (0, 1)),
-    modules           TEXT NOT NULL DEFAULT '',      -- liste explicite de modules (vide = préréglage du rôle)
-    permissions       TEXT NOT NULL DEFAULT '',      -- liste explicite d'opérations autorisées (vide = préréglage du rôle)
+    modules           TEXT NOT NULL DEFAULT '',      -- liste explicite de modules (appliquée si modules_explicites = 1)
+    modules_explicites INTEGER NOT NULL DEFAULT 0 CHECK (modules_explicites IN (0, 1)),  -- 0 = préréglage du rôle, 1 = liste explicite (vide = aucun module)
+    permissions       TEXT NOT NULL DEFAULT '',      -- liste explicite d'opérations autorisées (appliquée si permissions_explicites = 1)
+    permissions_explicites INTEGER NOT NULL DEFAULT 0 CHECK (permissions_explicites IN (0, 1)),  -- 0 = préréglage du rôle, 1 = liste explicite (vide = aucune opération)
     actif             INTEGER NOT NULL DEFAULT 1 CHECK (actif IN (0, 1)),  -- compte désactivé = connexion refusée (401 uniforme)
     cree_le           TEXT NOT NULL DEFAULT (datetime('now'))
 );

@@ -17,15 +17,14 @@ def enregistrer(
     utilisateur: dict = Depends(dependances.utilisateur_courant),
     conn: sqlite3.Connection = Depends(dependances.obtenir_connexion),
 ):
-    """Enregistre une vente (module « caisse » requis, sauf pharmacien), avec facture normalisée."""
-    if utilisateur["role"] != "pharmacien" and "caisse" not in utilisateur.get("modules", []):
+    """Enregistre une vente (module « caisse » requis pour tous les rôles), avec facture normalisée."""
+    if "caisse" not in utilisateur.get("modules", []):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Module « caisse » non accordé à ce compte (voir l'administrateur).",
         )
     autorise_controles = (
-        utilisateur["role"] == "pharmacien"
-        or "gerer_produits_controles" in utilisateur.get("permissions", [])
+        "gerer_produits_controles" in utilisateur.get("permissions", [])
     )
     lignes = [ligne.model_dump() for ligne in demande.lignes]
     try:
@@ -136,11 +135,11 @@ def rapport_caisse(
     """Le rapport de caisse du jour : encaissements par mode de paiement + annulations.
 
     Accessible à tout compte qui encaisse (module « caisse ») ou voit le
-    tableau de bord (module « tableau ») — le pharmacien toujours. Qui y a
+    tableau de bord (module « tableau ») — pour tous les rôles. Qui y a
     accès se règle avec les modules du compte (écran 👥 Comptes).
     """
     modules = set(utilisateur.get("modules", []))
-    if utilisateur["role"] != "pharmacien" and not modules & {"caisse", "tableau"}:
+    if not modules & {"caisse", "tableau"}:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Module « caisse » ou « tableau » non accordé à ce compte.",

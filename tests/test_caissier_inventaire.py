@@ -132,17 +132,17 @@ def test_modules_reserves_pharmacien_et_valides(client):
     _creer("ven", "vendeur")
     jeton_ph = _jeton(client, "ph")
     jeton_ven = _jeton(client, "ven")
-    # un vendeur ne peut pas définir les modules
+    # un vendeur ne peut pas définir les modules (permission « gerer_acces »)
     assert client.post("/api/auth/comptes/1/modules", headers=_entetes(jeton_ven),
                        json={"modules": ["stock"]}).status_code == 403
     # module inconnu refusé
     assert client.post("/api/auth/comptes/1/modules", headers=_entetes(jeton_ph),
                        json={"modules": ["mystere"]}).status_code == 400
-    # liste vide = retour au préréglage du rôle
+    # liste vide = liste explicite vide : aucun module (plus de préréglage)
     r = client.post("/api/auth/comptes/1/modules", headers=_entetes(jeton_ph),
                     json={"modules": []})
     assert r.status_code == 200
-    assert "stock" in r.json()["modules"]  # préréglage pharmacien = tout
+    assert r.json()["modules"] == []  # aucun menu, même pour un pharmacien
 
 
 def test_creation_compte_caissier_par_pharmacien(client):

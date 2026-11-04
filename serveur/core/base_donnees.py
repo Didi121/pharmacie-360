@@ -58,7 +58,9 @@ CREATE TABLE utilisateurs_nouvelle (
     role              TEXT NOT NULL CHECK (role IN ('pharmacien', 'vendeur', 'caissier', 'assistant')),
     peut_encaisser    INTEGER NOT NULL DEFAULT 1 CHECK (peut_encaisser IN (0, 1)),
     modules           TEXT NOT NULL DEFAULT '',
+    modules_explicites INTEGER NOT NULL DEFAULT 0 CHECK (modules_explicites IN (0, 1)),
     permissions       TEXT NOT NULL DEFAULT '',
+    permissions_explicites INTEGER NOT NULL DEFAULT 0 CHECK (permissions_explicites IN (0, 1)),
     actif             INTEGER NOT NULL DEFAULT 1 CHECK (actif IN (0, 1)),
     cree_le           TEXT NOT NULL DEFAULT (datetime('now'))
 );
@@ -79,6 +81,15 @@ def _migrations(conn: sqlite3.Connection) -> None:
     if "permissions" not in colonnes:
         conn.execute(
             "ALTER TABLE utilisateurs ADD COLUMN permissions TEXT NOT NULL DEFAULT ''"
+        )
+    # 0 = préréglage du rôle (comportement d'origine), 1 = liste explicite.
+    if "modules_explicites" not in colonnes:
+        conn.execute(
+            "ALTER TABLE utilisateurs ADD COLUMN modules_explicites INTEGER NOT NULL DEFAULT 0"
+        )
+    if "permissions_explicites" not in colonnes:
+        conn.execute(
+            "ALTER TABLE utilisateurs ADD COLUMN permissions_explicites INTEGER NOT NULL DEFAULT 0"
         )
     colonnes_ventes = {ligne["name"] for ligne in conn.execute("PRAGMA table_info(lignes_vente)")}
     if "prix_achat_min" not in colonnes_ventes:
@@ -119,8 +130,10 @@ def _migrations(conn: sqlite3.Connection) -> None:
             conn.execute(DDL_UTILISATEURS_NOUVEAU)
             conn.execute(
                 "INSERT INTO utilisateurs_nouvelle "
-                "(id, nom_utilisateur, mot_de_passe_hash, role, peut_encaisser, modules, permissions, actif, cree_le) "
-                "SELECT id, nom_utilisateur, mot_de_passe_hash, role, peut_encaisser, modules, permissions, actif, cree_le "
+                "(id, nom_utilisateur, mot_de_passe_hash, role, peut_encaisser, modules,"
+                " modules_explicites, permissions, permissions_explicites, actif, cree_le) "
+                "SELECT id, nom_utilisateur, mot_de_passe_hash, role, peut_encaisser, modules,"
+                " modules_explicites, permissions, permissions_explicites, actif, cree_le "
                 "FROM utilisateurs"
             )
             conn.execute("DROP TABLE utilisateurs")

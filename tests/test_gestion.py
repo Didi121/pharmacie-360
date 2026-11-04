@@ -569,17 +569,26 @@ def test_audit_append_only(client):
 
 
 def test_assistant_peut_dispenser_les_controles(client):
-    """Le profil assistant (assistant pharmacien) peut vendre les produits contrôlés."""
+    """Le profil assistant peut vendre les produits contrôlés SI on lui accorde
+    la permission (case à cocher — plus un droit de naissance)."""
     _creer("ph")
     _creer("ass", "assistant")
     jeton_ph = _jeton(client, "ph")
     jeton_ass = _jeton(client, "ass")
     identifiant = _ajouter_med(client, jeton_ph, controle=True)
-    # préréglage assistant : caisse + permission contrôlée
+    # préréglage assistant : caisse, mais PLUS la permission contrôlée
     connexion = client.post("/api/auth/connexion",
                             json={"nom_utilisateur": "ass", "mot_de_passe": "motdepasse123"}).json()
     assert "caisse" in connexion["modules"]
-    # la vente d'un produit contrôlé passe
+    assert connexion["permissions"] == []
+    # sans la case cochée, la vente d'un produit contrôlé est refusée
+    assert client.post("/api/ventes", headers=_entetes(jeton_ass),
+                       json={"lignes": [{"medicament_id": identifiant, "quantite": 1}]}).status_code == 403
+    # l'admin coche la permission → la vente passe
+    comptes = client.get("/api/auth/comptes", headers=_entetes(jeton_ph)).json()
+    assistant_id = next(c["id"] for c in comptes if c["nom_utilisateur"] == "ass")
+    client.post(f"/api/auth/comptes/{assistant_id}/permissions",
+                headers=_entetes(jeton_ph), json={"permissions": ["gerer_produits_controles"]})
     assert client.post("/api/ventes", headers=_entetes(jeton_ass),
                        json={"lignes": [{"medicament_id": identifiant, "quantite": 1}]}).status_code == 201
     # mais l'assistant ne gère ni les accès ni le catalogue

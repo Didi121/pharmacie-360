@@ -22,6 +22,28 @@
   transaction du client de vente corrigée (tout ou rien, 2 tests bonus → 119 tests verts),
   documents remis en cohérence avec le code.
 
+### 0.10.0 — Autorisations explicites par rôle (2026-11-04)
+- **Cases réellement prises en compte** : colonnes `modules_explicites` et
+  `permissions_explicites` (0 = préréglage du rôle ; 1 + liste vide = aucune opération).
+  Décocher la dernière case n'écrase plus rien : la liste vide enregistrée est explicite.
+- **Plus de court-circuit pharmacien** : `exiger_permission` / `exiger_module`, la caisse,
+  les produits contrôlés et les statuts de commande suivent les cases pour **tous les
+  rôles**. Le préréglage de l'assistant ne contient plus `gerer_produits_controles`
+  (case à cocher, pas un droit de naissance).
+- **Protection du dernier pharmacien actif** : refus de lui retirer `gerer_acces` et
+  refus de le désactiver (il reste toujours un gestionnaire des accès, jamais de
+  verrouillage).
+- **Une seule permission d'administration** : création de compte, modules, permissions,
+  activation et réinitialisation de mot de passe passent tous par `gerer_acces` (les
+  permissions `creer_compte` et `reinitialiser_mot_de_passe` disparaissent — plus
+  personne ne peut réécrire ses modules avec le seul droit « mot de passe »).
+- **Web** : les menus suivent les modules pour tous les rôles, l'écran 👥 Comptes suit
+  `gerer_acces`, la réponse de connexion renvoie les permissions résolues.
+- **Vérifié** : 17 tests bonus (AUT-01 à AUT-17), 166 tests verts. Migration légère
+  automatique (colonnes ajoutées avec 0 = préréglage : le comportement des bases
+  existantes est conservé à la mise à jour, testé et vérifié en conditions réelles
+  sur une copie jetable).
+
 ### 0.7.0 — Modules demandés (2026-11-04)
 - **Ajouté** : profil **caissier** — encaissement depuis n'importe quel poste, menu minimal,
   aucun droit sur le stock, les comptes ni les chiffres (7 tests bonus)

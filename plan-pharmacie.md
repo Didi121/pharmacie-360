@@ -283,10 +283,10 @@ Tous les échanges passent par **JSON** sur HTTP(S). Authentification par en-tê
 |---|---|---|---|
 | GET | `/health` | public | État du serveur (alias de `/api/sante` pour les outils de surveillance) |
 | POST | `/api/auth/connexion` | public | Connexion → renvoie un jeton (protégée contre la force brute : 429) |
-| POST | `/api/auth/comptes` | pharmacien | Créer un compte utilisateur |
-| GET | `/api/auth/comptes` | pharmacien | Lister les comptes (jamais les mots de passe) |
+| POST | `/api/auth/comptes` | permission `gerer_acces` | Créer un compte utilisateur |
+| GET | `/api/auth/comptes` | permission `gerer_acces` | Lister les comptes (jamais les mots de passe) |
 | POST | `/api/auth/mot_de_passe` | connecté | Changer SON mot de passe |
-| POST | `/api/auth/comptes/{id}/mot_de_passe` | pharmacien | Réinitialiser un mot de passe |
+| POST | `/api/auth/comptes/{id}/mot_de_passe` | permission `gerer_acces` | Réinitialiser un mot de passe |
 | GET | `/api/medicaments` | connecté | Liste + recherche (`?recherche=`) |
 | POST | `/api/medicaments` | pharmacien | Ajouter un médicament |
 | PUT | `/api/medicaments/{id}` | pharmacien | Modifier (dont réapprovisionnement) |
@@ -306,9 +306,9 @@ Tous les échanges passent par **JSON** sur HTTP(S). Authentification par en-tê
 | GET | `/api/rapport-caisse` | module caisse ou tableau | Rapport de caisse du jour (encaissements par mode de paiement + annulations) |
 | GET | `/api/journal` | module journal | Journal d'audit (filtrable par auteur/action, paginé : `limite` + `decalage`) |
 | POST | `/api/assistant/chat` | connecté | Question au modèle IA (phase E) |
-| POST | `/api/auth/comptes/{id}/activation` | pharmacien | Activer / désactiver un compte (sessions révoquées) |
-| POST | `/api/auth/comptes/{id}/modules` | pharmacien | Définir les modules (menus) d'un compte |
-| POST | `/api/auth/comptes/{id}/permissions` | pharmacien | Définir les opérations autorisées à un compte |
+| POST | `/api/auth/comptes/{id}/activation` | permission `gerer_acces` | Activer / désactiver un compte (sessions révoquées ; le dernier pharmacien actif est protégé) |
+| POST | `/api/auth/comptes/{id}/modules` | permission `gerer_acces` | Définir les modules (menus) d'un compte — liste explicite, vide = aucun menu |
+| POST | `/api/auth/comptes/{id}/permissions` | permission `gerer_acces` | Définir les opérations autorisées — liste explicite, vide = aucune opération |
 | GET | `/api/suggestions` | module commandes | Suggestion de commande de fin de journée |
 | GET/POST/DELETE | `/api/commandes` | permissions `creer_commande` | Commandes fournisseurs (brouillon → envoyée → reçue) |
 | POST | `/api/commandes/{id}/statut` | permissions `envoyer`/`recevoir` | Faire avancer une commande (réception = entrée en stock) |
@@ -332,7 +332,7 @@ Les données de santé imposent une discipline stricte :
 |---|---|
 | Vol de mot de passe | hachage **bcrypt** ; jamais stocké en clair |
 | Session volée | jetons **JWT signés** avec expiration (12 h) et secret dans `.env` |
-| Accès non autorisé | **rôles** : `pharmacien` (tout) / `assistant` (peut dispenser les contrôlés) / `vendeur` (ventes + lecture stock) / `caissier` (encaissement uniquement) + modules et permissions par compte |
+| Accès non autorisé | **rôles** : `pharmacien` / `assistant` / `vendeur` / `caissier` avec des préréglages de modules et de permissions, remplacés par des listes explicites cochables par compte (appliquées à tous les rôles) ; une seule permission d'administration : `gerer_acces` |
 | Espionnage réseau | **HTTPS** partout (assuré par Tailscale à distance) |
 | Intrusion silencieuse | **journal d'audit** : qui a fait quoi, quand |
 | Perte de données | **sauvegardes automatiques** quotidiennes + avant chaque mise à jour |

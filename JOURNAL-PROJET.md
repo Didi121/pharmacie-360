@@ -7,6 +7,63 @@
 
 ---
 
+## Séance du 2026-11-04 (issue #11) — Chantier A : autorisations explicites par rôle ✅
+
+**Ce qui a été fait** :
+- Demande de l'utilisateur (audit de sécurité officine-erp ↔ P360, issue #11) :
+  (1) les cases de l'écran Comptes doivent être réellement prises en compte —
+  aujourd'hui une chaîne vide dans `permissions`/`modules` signifie « préréglage du
+  rôle », donc décocher la dernière case fait revenir au préréglage ; (2) le rôle
+  pharmacien ne doit plus court-circuiter les cases ; (3) une seule permission
+  d'administration, `gerer_acces` (un compte avec le seul droit « mot de passe »
+  pouvait réécrire ses propres modules, y compris le journal).
+- **Colonnes explicites** : `modules_explicites` et `permissions_explicites` (0/1)
+  ajoutées à `utilisateurs` (schéma + migration légère automatique : 0 = préréglage,
+  donc les bases existantes gardent exactement leur comportement actuel à la mise à
+  jour). 1 + liste vide = aucune opération, pour tous les rôles.
+- **Plus de court-circuit pharmacien** : `exiger_permission`/`exiger_module` et les
+  vérifications en ligne (caisse, produits contrôlés, statuts de commande) lisent
+  désormais les listes résolues du compte, pharmacien compris. Le préréglage de
+  l'assistant ne contient plus `gerer_produits_controles` (case à cocher, pas un droit
+  de naissance — test E20 adapté : 403 sans la case, 201 une fois cochée).
+- **Protection du dernier pharmacien actif** : `definir_permissions` refuse de retirer
+  `gerer_acces` au dernier pharmacien actif qui la détient ; `basculer_activation`
+  refuse de désactiver le dernier pharmacien actif et le seul gestionnaire des accès
+  (jamais de verrouillage de la pharmacie). Messages en français, journalisés.
+- **Une seule permission d'administration** : création de compte, modules, permissions,
+  activation et réinitialisation de mot de passe passent tous par `gerer_acces` ;
+  les permissions `creer_compte` et `reinitialiser_mot_de_passe` sont retirées de la
+  liste des permissions disponibles (métier et écran web).
+- **Web** : la réponse de connexion renvoie aussi les permissions ; les menus suivent
+  les modules du compte pour tous les rôles ; l'écran 👥 Comptes et la barre ADMIN
+  suivent `gerer_acces` et les modules ; textes d'aide explicites
+  (« préréglage du rôle » ↔ « liste explicite — vide = aucun/aucune »).
+- **Tests** : 17 nouveaux (AUT-01 à AUT-17 dans `tests/test_autorisations.py`,
+  cœur + API + migration d'une base existante) ; `test_modules_reserves_pharmacien_et_valides`
+  adapté (liste vide = aucun module) ; `test_assistant_peut_dispenser_les_controles`
+  adapté (case à cocher exigée). Suite complète : **166 tests verts** sur base
+  temporaire — aucune donnée réelle touchée, aucune dépendance ajoutée, montants en
+  entiers (inchangés). Vérifié en navigateur réel (Firefox headless) : écran 👥
+  Comptes avant/après (captures `comptes-autorisations-avant.png` /
+  `comptes-autorisations-apres.png`), migration appliquée à chaud sur une copie
+  jetable, gestion des comptes visible pour un vendeur avec `gerer_acces`.
+- Documents mis à jour : `suivi-progression.md` (E30), `plan-tests.md` (AUT-01 à
+  AUT-16, tableau de bord), `CHANGELOG.md` (0.10.0), ce journal, `plan-pharmacie.md`
+  (table des routes §6).
+
+**Décisions prises** :
+- La création de compte rejoint aussi `gerer_acces` (la demande disait « toute la
+  gestion des comptes ») : les permissions `creer_compte` et `reinitialiser_mot_de_passe`
+  sont supprimées, ce qui rend vraie la règle « une seule permission d'administration ».
+- La protection couvre deux cas : le dernier pharmacien actif (littéral) et le seul
+  gestionnaire des accès (anti-verrouillage, même si un autre pharmacien actif existe
+  sans `gerer_acces`).
+
+**Prochaine étape** : chantier B de l'issue #12 (table `lots` + journal avant/après),
+puis les analyses des entrées en stock et des inventaires.
+
+---
+
 ## Séance du 2026-11-04 (issue #8) — Analyse et export des ventes ✅
 
 **Ce qui a été fait** :

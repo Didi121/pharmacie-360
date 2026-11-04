@@ -132,6 +132,28 @@ Colonne "Vérifié" à cocher quand le test est écrit ET passe.
 | ANA-17 | `test_exporter_ventes_csv_refuse_au_dela_de_la_limite` | plus de 10 000 ventes | `ErreurAnalyse` « Export refusé » (pas de coupure) | ✅ |
 | ANA-18 | `test_api_export_ventes_refuse_trop_de_ventes` | export volumineux via l'API | 400 avec le message « Export refusé » | ✅ |
 
+### AUT — Autorisations explicites par rôle (issue #11, tests **automatiques**)
+
+| ID | Test | Ce qui est vérifié | Résultat attendu | Vérifié |
+|---|---|---|---|---|
+| AUT-01 | `test_colonnes_explicites_a_zero_a_la_creation` | les colonnes `modules_explicites` / `permissions_explicites` | 0 = préréglage du rôle à la création | ✅ |
+| AUT-02 | `test_liste_vide_explicite_aucune_operation` | enregistrer une liste vide | 1 + liste vide = aucune opération (plus de préréglage) | ✅ |
+| AUT-03 | `test_preset_pharmacien_complet` | préréglage du pharmacien | tous les modules et permissions par défaut | ✅ |
+| AUT-04 | `test_preset_assistant_sans_produits_controles` | préréglage de l'assistant | plus de `gerer_produits_controles` (case à cocher) | ✅ |
+| AUT-05 | `test_permissions_administration_fusionnees` | permissions `creer_compte` / `reinitialiser_mot_de_passe` | supprimées, `ValueError` si demandées | ✅ |
+| AUT-06 | `test_retrait_gerer_acces_refuse_au_dernier_gestionnaire` | retirer `gerer_acces` au dernier pharmacien actif | `ValueError`, rien n'est modifié | ✅ |
+| AUT-07 | `test_desactivation_dernier_pharmacien_refusee` | désactiver le dernier pharmacien actif | `ValueError` | ✅ |
+| AUT-08 | `test_desactivation_seul_gestionnaire_refusee` | désactiver le seul gestionnaire (un autre pharmacien actif existe) | `ValueError` (pas de verrouillage) | ✅ |
+| AUT-09 | `test_pas_de_protection_pour_les_autres_roles` | la protection ne concerne que le pharmacien | vendeur désactivable, permissions librement modifiées | ✅ |
+| AUT-10 | `test_connexion_renvoie_modules_et_permissions` | réponse de connexion | modules ET permissions résolues | ✅ |
+| AUT-11 | `test_cases_appliquees_au_pharmacien` | décocher des cases au pharmacien | opération/module refusés (403) | ✅ |
+| AUT-12 | `test_vente_sans_module_caisse_refusee_meme_pharmacien` | coche « caisse » décochée au pharmacien | vente 403 | ✅ |
+| AUT-13 | `test_produit_controle_sans_permission_refuse_meme_pharmacien` | coche « contrôlés » décochée au pharmacien | vente contrôlée 403 | ✅ |
+| AUT-14 | `test_statut_commande_sans_permission_refuse_meme_pharmacien` | envoi de commande sans la coche | 403, même pharmacien | ✅ |
+| AUT-15 | `test_gestion_comptes_uniquement_gerer_acces` | création, modules, permissions, activation, mot de passe | 403 sans `gerer_acces`, OK avec (tous les rôles) | ✅ |
+| AUT-16 | `test_dernier_pharmacien_protege_via_api` | retrait `gerer_acces` et désactivation via l'API | 400 avec message clair | ✅ |
+| AUT-17 | `test_migration_base_existante_conserve_le_preset` | base existante (ancien schéma) | colonnes ajoutées à 0 = préréglage, comptes et droits conservés | ✅ |
+
 ### TUI — client terminal (phase 3, tests **manuels** sur le PC)
 
 | ID | Scénario | Comment vérifier | Vérifié |
@@ -200,10 +222,11 @@ Colonne "Vérifié" à cocher quand le test est écrit ET passe.
 | VEN | 10 | 0 | 10 | 10/10 ✅ |
 | API | 17 | 0 | 17 | 17/17 ✅ |
 | ANA | 18 | 0 | 18 | 18/18 ✅ |
+| AUT | 17 | 0 | 17 | 17/17 ✅ |
 | TUI | 0 | 8 | 8 | 8/8 ✅ |
 | WEB | 0 | 7 | 7 | 7/7 ✅ |
 | IA | 0 | 6 | 6 | 5/6 🔄 |
 | SYS | 0 | 6 | 6 | 4/6 🔄 |
-| **Total** | **67** | **27** | **94** | **91/94** |
+| **Total** | **84** | **27** | **111** | **108/111** |
 
-Mettre à jour cette ligne à chaque session : `91/94 tests vérifiés`.
+Mettre à jour cette ligne à chaque session : `108/111 tests vérifiés`.
