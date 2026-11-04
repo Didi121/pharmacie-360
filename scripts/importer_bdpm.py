@@ -23,7 +23,7 @@ import csv
 import sys
 from pathlib import Path
 
-from serveur.core import base_donnees, stock
+from serveur.core import base_donnees, securite
 
 # Substances actives connues comme contrôlées (stupéfiants / psychotropes).
 SUBSTANCES_CONTROLEES = {
@@ -140,37 +140,43 @@ def main() -> int:
 
     base_donnees.initialiser_base()
     conn = base_donnees.connexion()
-    importes, ignores = 0, 0
-    controles = 0
     try:
-        for med in selection:
-            try:
-                stock.ajouter_medicament(
-                    conn,
-                    code=med["code"],
-                    nom=med["nom"],
-                    dosage=med["dosage"],
-                    forme=med["forme"],
-                    prix_achat_min=0,
-                    prix_vente_min=med["prix_vente_min"],
-                    stock=20,
-                    seuil_alerte=5,
-                    controle=med["controle"],
-                )
-                importes += 1
-                if med["controle"]:
-                    controles += 1
-            except stock.ErreurStock as exc:
-                if "déjà utilisé" in str(exc):
-                    ignores += 1
-                else:
-                    raise
+        # Import en vrac : un seul INSERT par lot + une seule entrée d'audit
+        # (ne pas polluer le journal avec des milliers d'entrées individuelles).
+        existants = {
+            ligne["code"] for ligne in conn.execute("SELECT code FROM medicaments").fetchall()
+        }
+        nouveaux = [
+            (
+                med["code"], med["nom"], med["dosage"], med["forme"], 0,
+                med["prix_vente_min"], 20, 5, None, "", "", 1 if med["controle"] else 0,
+                0, ", ".join(med["substances"])[:500],
+            )
+            for med in selection
+            if med["code"] not in existants
+        ]
+        with base_donnees.transaction(conn):
+            conn.executemany(
+                """
+                INSERT INTO medicaments
+                    (code, nom, dosage, forme, prix_achat_min, prix_vente_min, stock, seuil_alerte,
+                     fournisseur_id, numero_lot, date_peremption, controle, tva_taux, dci)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                nouveaux,
+            )
+            securite.journaliser_sans_commit(
+                conn, None, "import_bdpm",
+                f"Import BDPM/ANSM : {len(nouveaux)} spécialité(s) ajoutée(s)",
+            )
+        controles = sum(1 for med in selection if med["controle"] and med["code"] not in existants)
+        print(f"Importés : {len(nouveaux)} · déjà présents : {len(selection) - len(nouveaux)} · dont contrôlés : {controles}")
+        total = conn.execute("SELECT COUNT(*) FROM medicaments").fetchone()[0]
+        print(f"Total en base : {total}")
+        if controles:
+            print("Produits contrôlés détectés automatiquement depuis la composition ✓")
     finally:
         conn.close()
-
-    print(f"Importés : {importes} · déjà présents : {ignores} · dont contrôlés : {controles}")
-    if controles:
-        print("Produits contrôlés détectés automatiquement depuis la composition ✓")
     return 0
 
 

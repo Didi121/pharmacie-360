@@ -15,14 +15,24 @@ from .securite import journaliser_sans_commit
 MODES_PAIEMENT: tuple[str, ...] = ("especes", "momo", "carte")
 
 
-def decomposition_ttc(total_ttc_min: int) -> dict:
+def taux_ligne(tva_taux: int) -> float:
+    """Le taux effectif d'une ligne : -1 = exonéré, 0 = taux global, sinon le taux."""
+    if tva_taux == -1:
+        return 0.0
+    if tva_taux == 0:
+        return config.TVA_TAUX
+    return tva_taux / 100
+
+
+def decomposition_ttc(total_ttc_min: int, taux: float | None = None) -> dict:
     """Décompose un total TTC en HT / TVA (TVA « en dedans »).
 
     HT = TTC / (1 + taux), TVA = TTC - HT. Arrondis au franc près.
     """
-    if config.TVA_TAUX <= 0:
+    taux = config.TVA_TAUX if taux is None else taux
+    if taux <= 0:
         return {"ht_min": total_ttc_min, "tva_min": 0, "ttc_min": total_ttc_min}
-    ht = round(total_ttc_min / (1 + config.TVA_TAUX))
+    ht = round(total_ttc_min / (1 + taux))
     return {"ht_min": ht, "tva_min": total_ttc_min - ht, "ttc_min": total_ttc_min}
 
 
@@ -112,11 +122,12 @@ def enregistrer_vente(
         for medicament, quantite in detail:
             conn.execute(
                 """
-                INSERT INTO lignes_vente (vente_id, medicament_id, quantite, prix_unitaire_min, prix_achat_min)
-                VALUES (?, ?, ?, ?, ?)
+                INSERT INTO lignes_vente (vente_id, medicament_id, quantite, prix_unitaire_min, prix_achat_min, tva_taux)
+                VALUES (?, ?, ?, ?, ?, ?)
                 """,
                 (vente_id, medicament["id"], quantite,
-                 medicament["prix_vente_min"], medicament["prix_achat_min"]),
+                 medicament["prix_vente_min"], medicament["prix_achat_min"],
+                 medicament["tva_taux"]),
             )
             conn.execute(
                 "UPDATE medicaments SET stock = stock - ?, modifie_le = datetime('now') WHERE id = ?",
@@ -155,7 +166,7 @@ def obtenir_vente(conn: sqlite3.Connection, vente_id: int) -> dict:
         raise ErreurVente(f"Aucune vente avec l'identifiant {vente_id}.")
     lignes = conn.execute(
         """
-        SELECT l.quantite, l.prix_unitaire_min, l.prix_achat_min, m.nom, m.code
+        SELECT l.quantite, l.prix_unitaire_min, l.prix_achat_min, l.tva_taux, m.nom, m.code
         FROM lignes_vente l
         JOIN medicaments m ON m.id = l.medicament_id
         WHERE l.vente_id = ?
@@ -166,7 +177,14 @@ def obtenir_vente(conn: sqlite3.Connection, vente_id: int) -> dict:
         (ligne["prix_unitaire_min"] - ligne["prix_achat_min"]) * ligne["quantite"]
         for ligne in lignes
     )
-    fiscal = decomposition_ttc(vente["total_min"])
+    # Fiscalité par ligne : chaque ligne a SON taux (figé à la vente, 0 = global).
+    ht_total, tva_total = 0, 0
+    for ligne in lignes:
+        ttc_ligne = ligne["prix_unitaire_min"] * ligne["quantite"]
+        taux = taux_ligne(ligne["tva_taux"])
+        fiscal = decomposition_ttc(ttc_ligne, taux)
+        ht_total += fiscal["ht_min"]
+        tva_total += fiscal["tva_min"]
     return {
         "id": vente["id"],
         "utilisateur_id": vente["utilisateur_id"],
@@ -175,8 +193,8 @@ def obtenir_vente(conn: sqlite3.Connection, vente_id: int) -> dict:
         "client_nom": vente["client_nom"],
         "client_telephone": vente["client_telephone"],
         "total_min": vente["total_min"],           # TTC
-        "ht_min": fiscal["ht_min"],
-        "tva_min": fiscal["tva_min"],
+        "ht_min": ht_total,
+        "tva_min": tva_total,
         "marge_min": marge_min,                    # marge brute (vente - achat figé)
         "mode_paiement": vente["mode_paiement"],
         "reference_paiement": vente["reference_paiement"],
@@ -232,13 +250,25 @@ def statistiques(conn: sqlite3.Connection) -> dict:
         WHERE v.statut = 'validee' AND date(v.cree_le) = date('now')
         """
     ).fetchone()
-    fiscal = decomposition_ttc(jour["total"])
+    # TVA collectée : somme des TVA par ligne (chaque ligne a son taux figé).
+    lignes_jour = conn.execute(
+        """
+        SELECT l.quantite, l.prix_unitaire_min, l.tva_taux
+        FROM ventes v
+        JOIN lignes_vente l ON l.vente_id = v.id
+        WHERE v.statut = 'validee' AND date(v.cree_le) = date('now')
+        """
+    ).fetchall()
+    tva_jour = 0
+    for ligne in lignes_jour:
+        ttc = ligne["prix_unitaire_min"] * ligne["quantite"]
+        tva_jour += decomposition_ttc(ttc, taux_ligne(ligne["tva_taux"]))["tva_min"]
     return {
         "nb_medicaments": nb_medicaments,
         "nb_alertes": nb_alertes,
         "total_ventes_jour_min": jour["total"],
         "marge_jour_min": jour["marge"],
-        "tva_jour_min": fiscal["tva_min"],
+        "tva_jour_min": tva_jour,
         "nb_ventes_jour": jour["nb"],
     }
 

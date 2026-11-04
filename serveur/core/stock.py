@@ -24,7 +24,7 @@ class MedicamentIntrouvable(ErreurStock):
 CHAMPS_MODIFIABLES = frozenset({
     "code", "nom", "dosage", "forme", "prix_achat_min", "prix_vente_min",
     "stock", "seuil_alerte", "fournisseur_id", "numero_lot", "date_peremption",
-    "controle",
+    "controle", "tva_taux", "dci",
 })
 
 
@@ -32,6 +32,15 @@ def _entier_positif(valeur: object, libelle: str) -> int:
     """Refuse tout ce qui n'est pas un entier positif ou nul (les booléens inclus)."""
     if isinstance(valeur, bool) or not isinstance(valeur, int) or valeur < 0:
         raise ErreurStock(f"{libelle} doit être un entier positif ou nul.")
+    return valeur
+
+
+def _taux_tva(valeur: object) -> int:
+    """Le taux de TVA du produit en % (-1 = exonéré, 0 = taux global, 1..100)."""
+    if valeur in (None, "", 0):
+        return 0
+    if isinstance(valeur, bool) or not isinstance(valeur, int) or not (-1 <= valeur <= 100):
+        raise ErreurStock("Le taux de TVA doit être -1 (exonéré), 0 (taux global) ou entre 1 et 100.")
     return valeur
 
 
@@ -66,6 +75,8 @@ def valider_medicament(
     date_peremption: str = "",
     fournisseur_id: object = None,
     controle: bool = False,
+    tva_taux: object = 0,
+    dci: str = "",
 ) -> dict:
     """Vérifie les champs d'un médicament et renvoie les valeurs normalisées."""
     if not str(code).strip():
@@ -83,6 +94,8 @@ def valider_medicament(
         "date_peremption": _valider_date(date_peremption),
         "fournisseur_id": _normaliser_fournisseur(fournisseur_id),
         "controle": 1 if controle else 0,
+        "tva_taux": _taux_tva(tva_taux),
+        "dci": str(dci).strip(),
     }
 
 
@@ -110,8 +123,8 @@ def lister_medicaments(
     parametres: list[object] = []
     if recherche.strip():
         motif = f"%{recherche.strip()}%"
-        conditions.append("(nom LIKE ? OR code LIKE ? OR dosage LIKE ? OR forme LIKE ?)")
-        parametres.extend([motif, motif, motif, motif])
+        conditions.append("(nom LIKE ? OR code LIKE ? OR dosage LIKE ? OR forme LIKE ? OR dci LIKE ?)")
+        parametres.extend([motif, motif, motif, motif, motif])
     if en_alerte:
         conditions.append("stock <= seuil_alerte")
     requete = "SELECT * FROM medicaments"
@@ -163,6 +176,8 @@ def ajouter_medicament(
     numero_lot: str = "",
     date_peremption: str = "",
     controle: bool = False,
+    tva_taux: object = 0,
+    dci: str = "",
     utilisateur_id: int | None = None,
 ) -> int:
     """Ajoute un médicament et renvoie son identifiant."""
@@ -170,6 +185,7 @@ def ajouter_medicament(
         code, nom, prix_achat_min, prix_vente_min, stock, seuil_alerte,
         numero_lot=numero_lot, date_peremption=date_peremption,
         fournisseur_id=fournisseur_id, controle=controle,
+        tva_taux=tva_taux, dci=dci,
     )
     try:
         with transaction(conn):
@@ -177,10 +193,10 @@ def ajouter_medicament(
                 """
                 INSERT INTO medicaments
                     (code, nom, dosage, forme, prix_achat_min, prix_vente_min, stock, seuil_alerte,
-                     fournisseur_id, numero_lot, date_peremption, controle)
+                     fournisseur_id, numero_lot, date_peremption, controle, tva_taux, dci)
                 VALUES
                     (:code, :nom, :dosage, :forme, :prix_achat_min, :prix_vente_min, :stock, :seuil_alerte,
-                     :fournisseur_id, :numero_lot, :date_peremption, :controle)
+                     :fournisseur_id, :numero_lot, :date_peremption, :controle, :tva_taux, :dci)
                 """,
                 {**valeurs, "dosage": str(dosage).strip(), "forme": str(forme).strip()},
             )
@@ -215,6 +231,8 @@ def modifier_medicament(
         date_peremption=fusion.get("date_peremption", ""),
         fournisseur_id=fusion.get("fournisseur_id"),
         controle=bool(fusion.get("controle", 0)),
+        tva_taux=fusion.get("tva_taux", 0),
+        dci=fusion.get("dci", ""),
     )
     # Suivi des prix : tout changement d'achat ou de vente est journalisé (ancien → nouveau).
     changements = []
@@ -270,6 +288,8 @@ def reapprovisionner(
     date_peremption: str = "",
     fournisseur_id: object = None,
     controle: bool = False,
+    tva_taux: object = 0,
+    dci: str = "",
 ) -> dict:
     """Ajoute du stock à un médicament et renvoie le médicament à jour.
 

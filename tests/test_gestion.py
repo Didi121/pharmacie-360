@@ -575,6 +575,40 @@ def test_journal_filtre_par_auteur_et_action(client):
     assert r.json()[0]["auteur"] == "ven"
 
 
+# --- TVA par produit + recherche DCI (2026-11-05) --------------------------------
+
+def test_tva_par_produit(client):
+    """Un produit peut avoir son propre taux de TVA (-1 = exonéré, 0 = taux global)."""
+    _creer("ph")
+    jeton = _jeton(client, "ph")
+    identifiant_global = _ajouter_med(client, jeton, code="CIP-GLOBAL")
+    identifiant_exo = _ajouter_med(client, jeton, code="CIP-EXO", tva_taux=-1)
+    identifiant_5 = _ajouter_med(client, jeton, code="CIP-5", tva_taux=5)
+    # taux global (18 %) : 300 TTC → TVA 46
+    vente = client.post("/api/ventes", headers=_entetes(jeton), json={
+        "lignes": [{"medicament_id": identifiant_global, "quantite": 1}]}).json()
+    assert vente["tva_min"] == 300 - round(300 / 1.18)
+    # exonéré : pas de TVA
+    vente = client.post("/api/ventes", headers=_entetes(jeton), json={
+        "lignes": [{"medicament_id": identifiant_exo, "quantite": 1}]}).json()
+    assert vente["tva_min"] == 0
+    assert vente["ht_min"] == 300
+    # taux spécifique 5 %
+    vente = client.post("/api/ventes", headers=_entetes(jeton), json={
+        "lignes": [{"medicament_id": identifiant_5, "quantite": 1}]}).json()
+    assert vente["tva_min"] == 300 - round(300 / 1.05)
+
+
+def test_recherche_par_dci(client):
+    """La recherche trouve aussi par substance active (DCI)."""
+    _creer("ph")
+    jeton = _jeton(client, "ph")
+    _ajouter_med(client, jeton, code="CIP-AMOX", nom="CLAMOXYL 500 mg", dci="AMOXICILLINE")
+    r = client.get("/api/medicaments", params={"recherche": "amoxi"}, headers=_entetes(jeton))
+    assert len(r.json()) == 1
+    assert r.json()[0]["code"] == "CIP-AMOX"
+
+
 # --- Permissions par opération (2026-11-04) ------------------------------------
 
 def test_permissions_par_operation(client):

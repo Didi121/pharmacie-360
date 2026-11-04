@@ -33,6 +33,7 @@ class EcranProduits(Screen):
             with Horizontal():
                 yield Input(placeholder="Stock initial", id="p-stock", restrict="[0-9]*")
                 yield Input(placeholder="Seuil d'alerte", id="p-seuil", restrict="[0-9]*")
+                yield Input(placeholder="TVA % (vide = global)", id="p-tva", restrict="[0-9]*")
             yield Checkbox("⚠ Produit contrôlé (stupéfiant / psychotrope)", id="p-controle")
             with Horizontal():
                 yield Button("➕ Ajouter", variant="primary", id="ajouter")
@@ -80,6 +81,7 @@ class EcranProduits(Screen):
                 "stock": int(self.query_one("#p-stock", Input).value.strip() or 0),
                 "seuil_alerte": int(self.query_one("#p-seuil", Input).value.strip() or 5),
                 "controle": self.query_one("#p-controle", Checkbox).value,
+                "tva_taux": int(self.query_one("#p-tva", Input).value.strip() or 0),
             }
         except ValueError:
             self.app.notify("Valeurs invalides (nombres entiers attendus).", severity="error")
@@ -94,11 +96,12 @@ class EcranProduits(Screen):
             self.query_one("#p-stock", Input).value = str(produit["stock"])
             self.query_one("#p-seuil", Input).value = str(produit["seuil_alerte"])
             self.query_one("#p-controle", Checkbox).value = bool(produit.get("controle"))
+            self.query_one("#p-tva", Input).value = str(produit.get("tva_taux") or "")
         except NoMatches:
             pass
 
     def _vider_formulaire(self) -> None:
-        for identifiant in ("#p-code", "#p-nom", "#p-achat", "#p-vente", "#p-stock", "#p-seuil"):
+        for identifiant in ("#p-code", "#p-nom", "#p-achat", "#p-vente", "#p-stock", "#p-seuil", "#p-tva"):
             try:
                 self.query_one(identifiant, Input).value = ""
             except NoMatches:

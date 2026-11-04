@@ -25,6 +25,7 @@ class ClientApi:
         self.jeton: str | None = None
         self.role: str = ""
         self.modules: list[str] = []
+        self.nom_utilisateur: str = ""
         # Profil monnaie reçu du serveur via /api/sante (mis à jour à la connexion).
         self.monnaie: dict = {"code": "XOF", "symbole": "FCFA", "divisions": 1}
 
@@ -71,6 +72,7 @@ class ClientApi:
         self.jeton = donnees["jeton"]
         self.role = donnees.get("role", "")
         self.modules = list(donnees.get("modules", []))
+        self.nom_utilisateur = donnees.get("nom_utilisateur", "")
         return donnees
 
     # --- Stock -------------------------------------------------------------

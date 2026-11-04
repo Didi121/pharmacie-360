@@ -90,6 +90,19 @@ def _migrations(conn: sqlite3.Connection) -> None:
         conn.execute(
             "ALTER TABLE medicaments ADD COLUMN controle INTEGER NOT NULL DEFAULT 0"
         )
+    if "tva_taux" not in colonnes_medicaments:
+        conn.execute(
+            "ALTER TABLE medicaments ADD COLUMN tva_taux INTEGER NOT NULL DEFAULT 0"
+        )
+    if "dci" not in colonnes_medicaments:
+        conn.execute(
+            "ALTER TABLE medicaments ADD COLUMN dci TEXT NOT NULL DEFAULT ''"
+        )
+    colonnes_lignes = {ligne["name"] for ligne in conn.execute("PRAGMA table_info(lignes_vente)")}
+    if "tva_taux" not in colonnes_lignes:
+        conn.execute(
+            "ALTER TABLE lignes_vente ADD COLUMN tva_taux INTEGER NOT NULL DEFAULT 0"
+        )
     colonnes_utilisateurs = {ligne["name"] for ligne in conn.execute("PRAGMA table_info(utilisateurs)")}
     if "actif" not in colonnes_utilisateurs:
         conn.execute(

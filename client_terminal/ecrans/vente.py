@@ -26,6 +26,10 @@ class EcranVente(Screen):
     def compose(self) -> ComposeResult:
         with Vertical(id="conteneur"):
             yield Static("🛒 Caisse", id="titre")
+            yield Static(
+                f"Opérateur : {self.app.api.nom_utilisateur or '—'} "
+                f"({self.app.api.role or '—'})", id="sous-titre"
+            )
             with Horizontal():
                 yield Input(placeholder="Rechercher", id="recherche")
                 yield Input(value="1", placeholder="Qté", id="quantite", restrict="[0-9]*")

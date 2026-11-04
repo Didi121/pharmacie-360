@@ -104,6 +104,8 @@
           <input id="p-lot" placeholder="Numéro de lot (traçabilité)">
           <input id="p-peremption" type="date" placeholder="Péremption">
           <label class="case-a-cocher"><input type="checkbox" id="p-controle"> ⚠ Produit contrôlé (stupéfiant / psychotrope)</label>
+          <input id="p-tva" type="number" min="0" max="100" placeholder="TVA % — vide = taux global · -1 = exonéré">
+          <input id="p-dci" placeholder="Substances actives / DCI (ex. AMOXICILLINE)">
           <button type="submit" class="principal" id="bouton-produit">➕ Ajouter le produit</button>
           <button type="button" id="bouton-annuler-produit" class="cache">✕ Annuler la modification</button>
         </form>
@@ -207,6 +209,7 @@
 
       <div id="vue-caisse" class="vue-interne cache">
         <h2>🛒 Caisse</h2>
+        <p class="sous-titre" id="operateur-caisse">Opérateur : …</p>
         <ul id="liste-panier" class="liste"></ul>
         <p id="panier-vide" class="sous-titre">Le panier est vide — ajoutez des articles depuis l'écran 📦.</p>
         <p id="total-panier" class="total">Total : 0</p>

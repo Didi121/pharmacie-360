@@ -46,7 +46,8 @@ FACTURE_PREFIXE = os.getenv("PHARMACIE_FACTURE_PREFIXE", "F")
 
 # --- Fiscalité ---
 # Taux de TVA « en dedans » : les prix de vente sont TTC ; HT = TTC / (1 + taux).
-# 0.18 = 18 % (taux UEMOA par défaut). Mettre 0 pour une activité non assujettie.
+# 0.18 = 18 % (taux en vigueur). 0 = activité non assujettie. Chaque produit peut
+# le surcharger (champ tva_taux, 0 = taux global).
 TVA_TAUX = float(os.getenv("PHARMACIE_TVA", "0.18"))
 
 # --- Mode d'exécution ---

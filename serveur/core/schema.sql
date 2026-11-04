@@ -46,6 +46,8 @@ CREATE TABLE IF NOT EXISTS medicaments (
     numero_lot       TEXT NOT NULL DEFAULT '',       -- n° de lot (traçabilité)
     date_peremption  TEXT NOT NULL DEFAULT '',       -- AAAA-MM-JJ (vide = inconnue)
     controle         INTEGER NOT NULL DEFAULT 0 CHECK (controle IN (0, 1)),  -- stupéfiant/psychotrope : vente réservée aux comptes habilités
+    tva_taux         INTEGER NOT NULL DEFAULT 0 CHECK (tva_taux >= -1 AND tva_taux <= 100),  -- TVA du produit en % (-1 = exonéré, 0 = taux global)
+    dci              TEXT NOT NULL DEFAULT '',       -- substances actives (recherche par DCI : « amoxi », « para »…)
     cree_le          TEXT NOT NULL DEFAULT (datetime('now')),
     modifie_le       TEXT NOT NULL DEFAULT (datetime('now'))
 );
@@ -67,7 +69,8 @@ CREATE TABLE IF NOT EXISTS lignes_vente (
     medicament_id     INTEGER NOT NULL REFERENCES medicaments(id),
     quantite          INTEGER NOT NULL CHECK (quantite > 0),
     prix_unitaire_min INTEGER NOT NULL,               -- prix de vente TTC, unités mineures
-    prix_achat_min    INTEGER NOT NULL DEFAULT 0      -- prix d'achat FIGÉ à la vente (marge exacte)
+    prix_achat_min    INTEGER NOT NULL DEFAULT 0,     -- prix d'achat FIGÉ à la vente (marge exacte)
+    tva_taux          INTEGER NOT NULL DEFAULT 0      -- taux de TVA du produit FIGÉ à la vente (0 = global)
 );
 
 -- Commandes fournisseurs : préparation, envoi, réception (entrée en stock).

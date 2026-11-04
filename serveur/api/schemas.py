@@ -62,6 +62,8 @@ class DemandeMedicament(BaseModel):
     numero_lot: str = Field(default="", max_length=100)
     date_peremption: str = Field(default="", max_length=10)
     controle: bool = False
+    tva_taux: int = Field(default=0, ge=-1, le=100)
+    dci: str = Field(default="", max_length=500)
 
 
 class DemandeModificationMedicament(BaseModel):
@@ -77,6 +79,8 @@ class DemandeModificationMedicament(BaseModel):
     numero_lot: str | None = Field(default=None, max_length=100)
     date_peremption: str | None = Field(default=None, max_length=10)
     controle: bool | None = None
+    tva_taux: int | None = Field(default=None, ge=-1, le=100)
+    dci: str | None = Field(default=None, max_length=500)
 
 
 class DemandeReapprovisionnement(BaseModel):

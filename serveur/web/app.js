@@ -252,7 +252,8 @@ async function chargerStock() {
   const recherche = $("recherche-stock").value.trim();
   try {
     const medicaments = await api("/medicaments?recherche=" + encodeURIComponent(recherche));
-    $("liste-stock").innerHTML = medicaments.map((m) => {
+    const affiches = medicaments.slice(0, 500);   // l'affichage reste fluide
+    $("liste-stock").innerHTML = affiches.map((m) => {
       const faible = m.stock <= m.seuil_alerte ? " stock-faible" : "";
       return (
         "<li>" +
@@ -266,6 +267,10 @@ async function chargerStock() {
     }).join("");
     if (medicaments.length === 0) {
       $("liste-stock").innerHTML = "<li class='sous-titre'>Aucun médicament trouvé.</li>";
+    } else if (medicaments.length > 500) {
+      $("liste-stock").innerHTML +=
+        "<li class='sous-titre'>… et " + (medicaments.length - 500) +
+        " autres — utilisez la recherche pour affiner.</li>";
     }
   } catch (erreur) {
     afficherToast(erreur.message, true);
@@ -413,6 +418,7 @@ async function chargerProduits() {
         "<div class='infos'><div class='nom'>" + echapper(m.nom) +
         (m.controle ? " ⚠" : "") + "</div>" +
         "<div class='detail'>" + echapper(m.code) + (m.controle ? " · PRODUIT CONTRÔLÉ" : "") +
+        (m.dci ? " · DCI : " + echapper(m.dci.slice(0, 80)) : "") +
         " · achat " + formaterPrix(m.prix_achat_min) +
         " · vente " + formaterPrix(m.prix_vente_min) +
         " · marge " + formaterPrix(marge) + " (" + margePourcent + " %)" +
@@ -443,6 +449,8 @@ function viderFormulaireProduit() {
   }
   $("p-fournisseur").value = "";
   $("p-controle").checked = false;
+  $("p-tva").value = "";
+  $("p-dci").value = "";
 }
 
 function editerProduit(identifiant) {
@@ -464,6 +472,8 @@ function editerProduit(identifiant) {
   $("p-lot").value = produit.numero_lot || "";
   $("p-peremption").value = produit.date_peremption || "";
   $("p-controle").checked = !!produit.controle;
+  $("p-tva").value = produit.tva_taux || "";
+  $("p-dci").value = produit.dci || "";
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
@@ -484,6 +494,8 @@ async function enregistrerProduit(evenement) {
     numero_lot: $("p-lot").value.trim(),
     date_peremption: $("p-peremption").value,
     controle: $("p-controle").checked,
+    tva_taux: parseInt($("p-tva").value || "0", 10),
+    dci: $("p-dci").value.trim(),
   };
   try {
     if (produitEnEdition === null) {
@@ -1149,6 +1161,8 @@ function modifierQuantite(identifiant, delta) {
 }
 
 function rafraichirPanier() {
+  // L'opérateur est identifié : on sait de qui provient le panier.
+  $("operateur-caisse").textContent = "Opérateur : " + etat.nom + " (" + etat.role + ")";
   const total = etat.panier.reduce((somme, l) => somme + l.prix_vente_min * l.quantite, 0);
   $("total-panier").textContent = "Total : " + formaterPrix(total);
   $("badge-panier").textContent = etat.panier.reduce((somme, l) => somme + l.quantite, 0);
