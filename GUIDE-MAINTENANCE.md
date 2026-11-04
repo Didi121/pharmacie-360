@@ -16,7 +16,7 @@
 | Voir les journaux du serveur | `journalctl -u pharmacie -f` (production) ou la console (développement) |
 | Lancer tous les tests | `pytest` |
 | Lancer l'interface terminal | `python -m client_terminal` (phase 3) |
-| Créer un compte | `python -m scripts.creer_compte <nom> <mot_de_passe> <pharmacien\|vendeur>` |
+| Créer un compte | `python -m scripts.creer_compte <nom> <mot_de_passe> <pharmacien\|vendeur\|caissier\|assistant>` |
 | Réinitialiser un mot de passe | `python -m scripts.reinitialiser_mot_de_passe <nom> <nouveau_mot_de_passe>` (phase 6) |
 | Sauvegarde manuelle | `bash scripts/sauvegarde.sh` |
 | Démonstration (base temporaire) | `python -m scripts.demo` |
@@ -44,6 +44,18 @@ sudo systemctl status pharmacie    # vérifier l'état
 journalctl -u pharmacie -f         # suivre les journaux en direct
 ```
 Le service redémarre tout seul au démarrage du PC (testé par SYS-02).
+
+**Installer le service (une seule fois — T6.3, à faire ensemble)** :
+```bash
+cd pharmacie
+sudo cp scripts/pharmacie.service /etc/systemd/system/pharmacie.service
+sudo systemctl daemon-reload
+sudo systemctl enable --now pharmacie
+```
+- ⚠ Adapter `User` et `WorkingDirectory` dans `scripts/pharmacie.service` si le projet
+  n'est pas dans `/home/abdyhw/Bureau/py/pharmacie`.
+- L'unité a déjà été **validée par `systemd-analyze verify`** ✓ : il ne reste que ces
+  commandes (mot de passe sudo requis), puis le test après redémarrage (SYS-02).
 
 ---
 
@@ -117,8 +129,15 @@ de zéro (voir `DEPANNAGE.md`, section « Tout reconstruire »).
 |---|---|
 | Créer un pharmacien | `python -m scripts.creer_compte <nom> <mot_de_passe> pharmacien` |
 | Créer un vendeur | `python -m scripts.creer_compte <nom> <mot_de_passe> vendeur` |
+| Créer un caissier | `python -m scripts.creer_compte <nom> <mot_de_passe> caissier` |
+| Créer un assistant | `python -m scripts.creer_compte <nom> <mot_de_passe> assistant` |
 | Mot de passe perdu | `python -m scripts.reinitialiser_mot_de_passe <nom> <nouveau_mot_de_passe>` (phase 6) |
 | Supprimer un compte | ⚠ pas de suppression directe : un compte lié à des ventes doit rester pour l'historique. Si nécessaire, en discuter avec le modèle et consigner dans le journal. |
+
+**Comptes réels (T6.5, à faire ensemble)** : décider le **nom et le rôle de chaque
+personne** de la pharmacie, puis créer chaque compte avec la commande ci-dessus
+(un compte par personne, jamais partagé). Les comptes de démo existants
+(`dr.demo`, `caissier.demo`) ont déjà des mots de passe forts.
 
 Règles : un compte **par personne**, jamais de compte partagé (le journal d'audit doit
 savoir *qui* a fait quoi). Mots de passe d'au moins 8 caractères, uniques.
@@ -151,3 +170,65 @@ savoir *qui* a fait quoi). Mots de passe d'au moins 8 caractères, uniques.
 | Tests | `tests/` |
 | Historique des versions | `CHANGELOG.md` |
 | Problèmes connus | `DEPANNAGE.md` |
+
+---
+
+## 9. Accès distant avec Tailscale (T6.1, test SYS-01)
+
+> But : ouvrir la pharmacie depuis le téléphone **en 4G**, avec le **cadenas HTTPS
+> vert**. Le port 8000 n'est JAMAIS ouvert sur Internet : Tailscale chiffre tout
+> de bout en bout (voir `SECURITE.md`).
+
+**À faire ensemble (nécessite ton compte Tailscale + mot de passe sudo)** :
+
+1. **Sur le PC** : installer Tailscale (<https://tailscale.com/download>), puis
+   ```bash
+   sudo tailscale up
+   ```
+   et se connecter avec **ton** compte (celui de la pharmacie).
+2. **Sur le téléphone** : installer l'application Tailscale (App Store / Play Store)
+   et se connecter avec le **même** compte.
+3. **Sur le PC** :
+   ```bash
+   tailscale serve --bg 8000
+   ```
+   → l'URL HTTPS de la machine s'affiche (forme `https://<machine>.ts.net`).
+4. **Sur le téléphone** : couper le Wi-Fi, passer en 4G, ouvrir cette URL :
+   la page de connexion s'affiche avec le cadenas vert → **SYS-01 est vérifié**.
+
+**Vérifications et entretien** :
+
+| Fréquence | Quoi vérifier | Comment |
+|---|---|---|
+| De temps en temps | Les appareils du réseau | `tailscale status` : seuls nos appareils doivent apparaître |
+| Téléphone perdu/volé | Le retirer du réseau | console d'administration Tailscale → retirer l'appareil |
+| Soupçon d'intrusion | Couper l'accès | `tailscale down` (puis suivre `SECURITE.md` §3) |
+
+---
+
+## 10. Assistant IA avec Ollama (T5.2, test IA-02)
+
+> But : poser une question dans l'écran 🤖 (web ou terminal) et obtenir une réponse
+> d'un modèle **local**. Les données restent sur la machine : le modèle ne reçoit
+> que la question + une liste blanche (code, nom, stock, seuil d'alerte) — jamais
+> de prix ni de données personnelles (voir `SECURITE.md`).
+
+**À faire ensemble (décision déjà reportée — quand tu voudras l'activer)** :
+
+1. Installer Ollama : <https://ollama.com>
+   (Linux : `curl -fsSL https://ollama.com/install.sh | sh`)
+2. Télécharger un modèle :
+   ```bash
+   ollama pull llama3.2        # modèle par défaut conseillé
+   ollama list                 # vérifier qu'il est là
+   ```
+3. Dans `.env` :
+   ```bash
+   PHARMACIE_IA_FOURNISSEUR=ollama
+   # optionnel : PHARMACIE_IA_MODELE=llama3.2  ·  PHARMACIE_IA_URL=http://localhost:11434
+   ```
+4. Redémarrer le serveur, puis poser une question dans l'écran 🤖 → **IA-02 est vérifié**.
+
+**Sans configuration**, l'assistant répond clairement « non configuré » et tout le
+reste fonctionne. Changer de modèle plus tard (Ollama → cloud) ne demande de
+modifier qu'**un seul fichier** : `serveur/services/assistant.py`.

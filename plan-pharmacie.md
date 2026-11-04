@@ -146,6 +146,13 @@ pharmacie/
     └── demo.py                     # démonstration du cœur métier (base temporaire)
 ```
 
+> **Note (revue 2026-11-04)** : l'arborescence ci-dessus est le **squelette initial**.
+> Le projet a grandi depuis (routes `commandes`/`partenaires`/`journal`/`assistant`,
+> modules `core/` `facturation`/`commandes`/`partenaires`, écrans terminal `produits`/
+> `assistant`, scripts `importer_bdpm`/`suggestion_journaliere`/`verifier_*`,
+> `tableau-de-bord.html`) — tout est consigné au §14. La liste exacte des fichiers :
+> `find serveur client_terminal scripts -type f`.
+
 ---
 
 ## 4. Choix techniques
@@ -259,6 +266,12 @@ CREATE TABLE IF NOT EXISTS journal (                   -- piste d'audit
 - Toute action sensible (connexion, vente, modification de stock) est consignée dans `journal`.
 - Un médicament dont le stock passe sous le seuil apparaît dans les **alertes**.
 
+> **Note (revue 2026-11-04)** : le bloc ci-dessus est le **socle initial**. Le schéma
+> complet et à jour — tables `fournisseurs`, `clients`, `commandes`/`lignes_commande`,
+> `factures`, `compteurs`, colonnes de traçabilité (`numero_lot`, `date_peremption`,
+> `controle`, `tva_taux`, `dci`, `statut`…) et triggers d'audit append-only — vit dans
+> `serveur/core/schema.sql`, qui **fait foi**. Les évolutions sont consignées au §14.
+
 ---
 
 ## 6. API — point d'accès unique
@@ -292,6 +305,14 @@ Tous les échanges passent par **JSON** sur HTTP(S). Authentification par en-tê
 | GET | `/api/rapport-caisse` | module caisse ou tableau | Rapport de caisse du jour (encaissements par mode de paiement + annulations) |
 | GET | `/api/journal` | pharmacien | Journal d'audit |
 | POST | `/api/assistant/chat` | connecté | Question au modèle IA (phase E) |
+| POST | `/api/auth/comptes/{id}/activation` | pharmacien | Activer / désactiver un compte (sessions révoquées) |
+| POST | `/api/auth/comptes/{id}/modules` | pharmacien | Définir les modules (menus) d'un compte |
+| POST | `/api/auth/comptes/{id}/permissions` | pharmacien | Définir les opérations autorisées à un compte |
+| GET | `/api/suggestions` | module commandes | Suggestion de commande de fin de journée |
+| GET/POST/DELETE | `/api/commandes` | permissions `creer_commande` | Commandes fournisseurs (brouillon → envoyée → reçue) |
+| POST | `/api/commandes/{id}/statut` | permissions `envoyer`/`recevoir` | Faire avancer une commande (réception = entrée en stock) |
+| POST | `/api/commandes/{id}/receptionner` | permission `recevoir_commande` | Réception aux quantités réelles (lot + péremption par ligne) |
+| GET | `/api/export/commandes/{id}` · `/api/export/suggestions` | module commandes | Exports CSV |
 
 **Règles d'API** :
 - Entrées validées par des modèles **Pydantic** avant de toucher au code métier.
@@ -310,7 +331,7 @@ Les données de santé imposent une discipline stricte :
 |---|---|
 | Vol de mot de passe | hachage **bcrypt** ; jamais stocké en clair |
 | Session volée | jetons **JWT signés** avec expiration (12 h) et secret dans `.env` |
-| Accès non autorisé | **rôles** : `pharmacien` (tout) / `vendeur` (ventes + lecture stock) |
+| Accès non autorisé | **rôles** : `pharmacien` (tout) / `assistant` (peut dispenser les contrôlés) / `vendeur` (ventes + lecture stock) / `caissier` (encaissement uniquement) + modules et permissions par compte |
 | Espionnage réseau | **HTTPS** partout (assuré par Tailscale à distance) |
 | Intrusion silencieuse | **journal d'audit** : qui a fait quoi, quand |
 | Perte de données | **sauvegardes automatiques** quotidiennes + avant chaque mise à jour |
@@ -425,9 +446,11 @@ phase suivante qu'après validation ensemble.
 
 ## 13. Prochaine étape
 
-Les phases 0 à 3 sont validées ; les phases 4 à 6 sont livrées et en cours de validation
-finale (voir `suivi-progression.md` : 36/45 tâches, 64/76 tests vérifiés). Les dernières
-actions se font sur les appareils réels (Tailscale, cron, systemd, comptes, téléphone).
+Les phases 0 à 4 sont validées ; la phase 5 est en cours (Ollama reporté par décision de
+l'utilisateur) et la phase 6 est en cours (voir `suivi-progression.md` : **39/45 tâches,
+73/76 tests vérifiés**). Les dernières actions se font sur les appareils réels
+(Tailscale, systemd, comptes, téléphone) — procédures détaillées dans `GUIDE-MAINTENANCE.md`
+§2, §6, §9 et §10.
 
 ## 14. Évolutions du plan (consignées au fil de l'eau)
 

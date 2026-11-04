@@ -33,7 +33,7 @@
 | « Impossible de se connecter » | Tailscale pas démarré sur le PC | Sur le PC : `tailscale up` puis `tailscale serve --bg 8000` (§9) ; sur le téléphone, ouvrir l'adresse Tailscale du PC |
 | Connexion refusée alors que l'adresse est bonne | Serveur lancé en `127.0.0.1` (normal : il n'écoute que le PC) | Le téléphone doit passer par Tailscale (§9) ; ne jamais relancer avec `--host 0.0.0.0` (SECURITE.md règle 1) |
 | Accès distant impossible (4G) | Tailscale pas démarré ou appareil pas autorisé | `tailscale status` ; vérifier que le téléphone apparaît ; `tailscale serve --bg 8000` sur le PC |
-| La page est vieille / données figées | Page non rechargée | Recharger la page (le temps réel est activé en phase 4 ; en attendant : recharger) |
+| La page est vieille / données figées | Page non rechargée | Recharger la page (le rafraîchissement automatique toutes les 10 s est actif) |
 
 ## Comptes et connexion
 

@@ -10,13 +10,17 @@
 ## À venir (non publié)
 
 ### 1.0.0 — Mise en service (Phase 6, en attente des actions utilisateur)
-- **Restant à faire** : installation de Tailscale (PC + téléphone), installation de la ligne cron
-  (sauvegarde quotidienne), activation du service systemd (`sudo systemctl enable --now pharmacie`),
-  création des comptes réels, validation sur téléphone réel.
+- **Restant à faire** : installation de Tailscale (PC + téléphone, GUIDE-MAINTENANCE §9),
+  activation du service systemd (`sudo systemctl enable --now pharmacie`, GUIDE-MAINTENANCE §2),
+  création des comptes réels (GUIDE-MAINTENANCE §6), validation sur téléphone réel —
+  la sauvegarde cron quotidienne est **déjà installée** (SYS-03 ✓).
 - **Déjà livré et testé** : `scripts/sauvegarde.sh` (sauvegarde + rotation), procédure de
   restauration (exercice réussi : stock restauré), `scripts/reinitialiser_mot_de_passe.py`,
-  `scripts/pharmacie.service`, `.env` avec secret fort.
+  `scripts/pharmacie.service` (validé par `systemd-analyze verify`), `.env` avec secret fort.
 - **Ajouté** : route `GET /health` (alias de `/api/sante` pour les outils de surveillance).
+- **Revue 2026-11-04** : procédures Tailscale et Ollama détaillées (GUIDE-MAINTENANCE §9-§10),
+  transaction du client de vente corrigée (tout ou rien, 2 tests bonus → 119 tests verts),
+  documents remis en cohérence avec le code.
 
 ### 0.7.0 — Modules demandés (2026-11-04)
 - **Ajouté** : profil **caissier** — encaissement depuis n'importe quel poste, menu minimal,
@@ -53,7 +57,7 @@
   cron quotidien 22:30 + consultable à tout moment dans 📦 Commandes)
 - **Vérifié** : 96 tests verts (26 nouveaux), web 9/9 en navigateur réel, terminal 7/7
 
-### 0.9.0 — Durcissement inspiré d'officine-erp (2026-11-05)
+### 0.9.0 — Durcissement inspiré d'officine-erp (2026-11-04)
 - **Produits contrôlés** (stupéfiants/psychotropes) : attribut `controle` + permission
   `gerer_produits_controles` ; la vente est refusée (403) sans habilitation ; règle
   réglementaire : le **caissier ne peut jamais recevoir** cette permission

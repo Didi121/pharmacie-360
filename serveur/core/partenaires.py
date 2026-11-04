@@ -115,7 +115,13 @@ def trouver_ou_creer_client(
     *,
     utilisateur_id: int | None = None,
 ) -> int | None:
-    """Cherche un client par nom+téléphone ; le crée si absent. Sans nom → None."""
+    """Cherche un client par nom+téléphone ; le crée si absent. Sans nom → None.
+
+    L'écriture rejoint la transaction de l'appelant (elle n'est PAS validée
+    ici) : dans une vente, le client et la vente sont enregistrés ensemble,
+    ou pas du tout. (Un commit ici validerait prématurément le travail en
+    cours de l'appelant — voir enregistrer_vente dans ventes.py.)
+    """
     nom = nom.strip()
     if not nom:
         return None
@@ -125,14 +131,13 @@ def trouver_ou_creer_client(
     ).fetchone()
     if ligne:
         return ligne["id"]
-    with transaction(conn):
-        curseur = conn.execute(
-            "INSERT INTO clients (nom, telephone) VALUES (?, ?)", (nom, telephone)
-        )
-        journaliser_sans_commit(
-            conn, utilisateur_id, "ajout_client", f"Client « {nom} » ({telephone})"
-        )
-        return curseur.lastrowid
+    curseur = conn.execute(
+        "INSERT INTO clients (nom, telephone) VALUES (?, ?)", (nom, telephone)
+    )
+    journaliser_sans_commit(
+        conn, utilisateur_id, "ajout_client", f"Client « {nom} » ({telephone})"
+    )
+    return curseur.lastrowid
 
 
 def supprimer_client(

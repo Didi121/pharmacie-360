@@ -6,7 +6,7 @@ dépendent d'aucune interface : elles sont donc testables telles quelles.
 from __future__ import annotations
 
 import sqlite3
-from datetime import date, datetime
+from datetime import datetime
 
 from .base_donnees import transaction
 from .securite import journaliser_sans_commit
@@ -144,7 +144,6 @@ def lister_peremptions(conn: sqlite3.Connection, *, horizon_jours: int = 90) -> 
 
     Seuls les articles avec une date de péremption connue sont examinés.
     """
-    date_limite = date.today().isoformat()
     # date() de SQLite accepte 'now' ; on compare en texte ISO (AAAA-MM-JJ trie correctement).
     lignes = conn.execute(
         """

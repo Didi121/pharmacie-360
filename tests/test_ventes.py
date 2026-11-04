@@ -1,7 +1,8 @@
 """Tests des ventes (VEN-01 à VEN-10) — voir plan-tests.md."""
 import pytest
 
-from serveur.core import stock, ventes
+from serveur.core import partenaires, stock, ventes
+from serveur.core.base_donnees import transaction
 
 
 # VEN-01 : une vente de plusieurs articles : total exact, stock décrémenté.
@@ -123,3 +124,40 @@ def test_vente_journalisee(conn, pharmacien, paracetamol):
     entree = conn.execute("SELECT * FROM journal WHERE action = 'vente'").fetchone()
     assert entree is not None
     assert "Vente n°1" in entree["details"]
+
+
+# Bonus (revue) : la création d'un client rejoint la transaction de la vente.
+# Si la transaction est annulée, le client ne doit PAS rester en base (tout ou rien).
+def test_client_annule_avec_la_transaction(conn, pharmacien):
+    with pytest.raises(RuntimeError, match="panne simulée"):
+        with transaction(conn):
+            partenaires.trouver_ou_creer_client(
+                conn, "Client éphémère", "0600000000", utilisateur_id=pharmacien
+            )
+            raise RuntimeError("panne simulée")
+    assert conn.execute("SELECT COUNT(*) AS n FROM clients").fetchone()["n"] == 0
+    assert (
+        conn.execute(
+            "SELECT COUNT(*) AS n FROM journal WHERE action = 'ajout_client'"
+        ).fetchone()["n"] == 0
+    )
+
+
+# Bonus (revue) : quand la transaction est validée, le client est bien créé,
+# journalisé, et rattaché à la vente.
+def test_client_valide_avec_la_vente(conn, pharmacien, paracetamol):
+    vente = ventes.enregistrer_vente(
+        conn,
+        [{"medicament_id": paracetamol, "quantite": 1}],
+        pharmacien,
+        client_nom="Mme Koné",
+        client_telephone="0700000000",
+    )
+    assert vente["client_nom"] == "Mme Koné"
+    assert vente["client_telephone"] == "0700000000"
+    assert conn.execute("SELECT COUNT(*) AS n FROM clients").fetchone()["n"] == 1
+    assert (
+        conn.execute(
+            "SELECT COUNT(*) AS n FROM journal WHERE action = 'ajout_client'"
+        ).fetchone()["n"] == 1
+    )
