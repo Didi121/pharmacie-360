@@ -1,14 +1,12 @@
 """Routes des ventes : enregistrement, historique, détail, annulation, export."""
 from __future__ import annotations
 
-import csv
-import io
 import sqlite3
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 
 from .. import dependances, schemas
-from ...core import ventes
+from ...core import analyses, ventes
 
 routeur = APIRouter(prefix="/api", tags=["ventes"])
 
@@ -92,23 +90,30 @@ def annuler(
 
 @routeur.get("/export/ventes")
 def export_csv(
+    debut: str = "",
+    fin: str = "",
+    produit_id: int = 0,
+    client_id: int = 0,
+    mode_paiement: str = "",
+    utilisateur_id: int = 0,
     _autorise: dict = Depends(dependances.exiger_module("ventes")),
     conn: sqlite3.Connection = Depends(dependances.obtenir_connexion),
 ):
-    """Export CSV de l'historique des ventes."""
-    lignes = ventes.lister_ventes(conn, limite=10_000)
-    tampon = io.StringIO()
-    ecrivain = csv.DictWriter(
-        tampon,
-        fieldnames=["id", "cree_le", "vendeur", "client_nom", "facture_numero",
-                    "total_min", "marge_min", "mode_paiement", "statut"],
-        delimiter=";",
-    )
-    ecrivain.writeheader()
-    for ligne in lignes:
-        ecrivain.writerow({champ: ligne.get(champ, "") for champ in ecrivain.fieldnames})
+    """Export CSV enrichi des ventes, avec les mêmes filtres que l'analyse.
+
+    Une ligne par vente : date, facture, vendeur, client (nom + téléphone),
+    articles détaillés, total, marge, paiement et statut. Sans filtre,
+    tout l'historique est exporté (comportement d'origine conservé).
+    """
+    try:
+        contenu = analyses.exporter_ventes_csv(
+            conn, debut=debut, fin=fin, produit_id=produit_id, client_id=client_id,
+            mode_paiement=mode_paiement, utilisateur_id=utilisateur_id,
+        )
+    except analyses.ErreurAnalyse as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     return Response(
-        content=tampon.getvalue(),
+        content=contenu,
         media_type="text/csv; charset=utf-8",
         headers={"Content-Disposition": 'attachment; filename="ventes.csv"'},
     )

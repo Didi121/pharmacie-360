@@ -7,6 +7,46 @@
 
 ---
 
+## Séance du 2026-11-04 (issue #8) — Analyse et export des ventes ✅
+
+**Ce qui a été fait** :
+- Demande de l'utilisateur : pouvoir **filtrer, totaliser, analyser et exporter** les
+  données métier (entrées en stock, ventes, inventaires).
+- **Décision utilisateur** (réponse à la proposition) : **pas de nouvelle table** pour
+  l'instant. Le chantier B (issue #12) remplacera le texte libre du journal par la table
+  `lots` + un journal avant/après ; l'historique des entrées et des inventaires se
+  construira sur cette base. **Périmètre de ce ticket réduit aux ventes** (déjà en
+  table) — rien n'a été fait sur les entrées ni les inventaires.
+- **Analyse des ventes** (`serveur/core/analyses.py`) : `analyser_ventes()` — filtres
+  période (inclusive), produit, client, mode de paiement, opérateur ; totaux (nombre,
+  total, marge, quantités) et regroupements (par mode de paiement, par jour, par
+  produit, par opérateur). Les totaux ne comptent que les ventes **validées** (une
+  vente annulée reste listée et marquée, mais son montant a été remboursé).
+- **Export CSV enrichi** (`exporter_ventes_csv()`) : une ligne par vente avec facture,
+  vendeur, client + téléphone, articles détaillés (« nom × quantité »), total, marge,
+  paiement + référence, statut. Montants en entiers (unités mineures), séparateur `;`.
+  L'ancienne route `GET /api/export/ventes` est conservée et enrichie : sans filtre,
+  le comportement d'origine reste (tout l'historique).
+- **API** : `GET /api/analyses/ventes` (module « ventes »), mêmes filtres en paramètres
+  de requête ; erreurs de filtre en français (400).
+- **Web** : l'écran « 🧾 Ventes / factures » gagne les filtres (période, produit,
+  client, paiement, opérateur), la ligne de totaux, les regroupements et un export CSV
+  qui reprend les filtres affichés. Pas d'écran « Analyses » séparé : avec les ventes
+  seules, l'écran par domaine existant est le point d'entrée le plus simple.
+- Tests : 14 nouveaux (cœur + API) → **145 tests verts** ; `scripts/verifier_web.py`
+  étendu (étape 10 : filtres, totaux et regroupements des ventes) ; captures
+  avant/après dans `captures/` (ventes-analyses-avant.png / ventes-analyses-apres.png).
+- Règles d'`agent.md` respectées : français, montants en entiers, aucune dépendance,
+  aucune modification d'architecture (aucune table ajoutée, schéma intact), tests sur
+  base temporaire, aucune donnée réelle touchée (bases jetables `/tmp`, ports 8014/8015).
+- Documents mis à jour : `suivi-progression.md` (E29), `plan-tests.md` (ANA-01 à ANA-14,
+  tableau de bord), `plan-pharmacie.md` (§6 routes, §14), ce journal.
+
+**Prochaine étape** : l'issue #12 (chantier B : table `lots`, journal avant/après) puis
+les analyses des entrées en stock et des inventaires sur cette base.
+
+---
+
 ## Séance du 2026-11-04 (issue #7) — Journal d'audit : complet, paginé, au terminal ✅
 
 **Ce qui a été fait** :

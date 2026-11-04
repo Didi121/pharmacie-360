@@ -300,7 +300,8 @@ Tous les échanges passent par **JSON** sur HTTP(S). Authentification par en-tê
 | GET | `/api/ventes` | pharmacien | Historique des ventes |
 | GET | `/api/ventes/{id}` | pharmacien | Détail d'une vente (facture, client, lignes) |
 | POST | `/api/ventes/{id}/annuler` | pharmacien | Annuler une vente (retour : stock restauré) |
-| GET | `/api/export/ventes` | pharmacien | Export CSV des ventes |
+| GET | `/api/analyses/ventes` | module ventes | Analyse des ventes : filtres (période, produit, client, mode de paiement, opérateur), totaux et regroupements |
+| GET | `/api/export/ventes` | pharmacien | Export CSV enrichi des ventes (mêmes filtres que l'analyse) |
 | GET | `/api/stats` | pharmacien | Chiffres du tableau de bord |
 | GET | `/api/rapport-caisse` | module caisse ou tableau | Rapport de caisse du jour (encaissements par mode de paiement + annulations) |
 | GET | `/api/journal` | module journal | Journal d'audit (filtrable par auteur/action, paginé : `limite` + `decalage`) |
@@ -453,6 +454,15 @@ l'utilisateur) et la phase 6 est en cours (voir `suivi-progression.md` : **39/45
 §2, §6, §9 et §10.
 
 ## 14. Évolutions du plan (consignées au fil de l'eau)
+
+- **2026-11-04 (issue #8)** — Analyse et export des ventes (E29, périmètre réduit par
+  l'utilisateur aux ventes) : `GET /api/analyses/ventes` (filtres période/produit/client/
+  mode de paiement/opérateur, totaux et regroupements — ventes validées uniquement, les
+  annulées restent listées et marquées) ; `GET /api/export/ventes` enrichi (facture,
+  client + téléphone, articles détaillés, marge, référence de paiement, statut — mêmes
+  filtres) ; écran web « 🧾 Ventes / factures » enrichi (filtres, totaux, regroupements,
+  export filtré). Les entrées en stock et les inventaires attendent le chantier B de
+  l'issue #12 (table `lots` + journal avant/après) : aucune table ajoutée ici.
 
 - **2026-11-04 (issue #7)** — Journal d'audit complet (E28) : journalisation de toutes
   les opérations vérifiée (aucune correction nécessaire) ; `GET /api/journal` paginé

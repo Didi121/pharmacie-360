@@ -144,8 +144,24 @@
 
       <div id="vue-ventes" class="vue-interne cache">
         <h2>🧾 Ventes et factures</h2>
-        <button id="bouton-export-ventes">⬇ Exporter CSV</button>
+        <p class="sous-titre">Filtrer par période, produit, client, mode de paiement ou opérateur — totaux et export CSV.</p>
+        <div class="grille-filtres">
+          <input id="ana-v-debut" type="date" title="Du">
+          <input id="ana-v-fin" type="date" title="Au">
+          <select id="ana-v-produit"><option value="">Tous les produits</option></select>
+          <select id="ana-v-client"><option value="">Tous les clients</option></select>
+          <select id="ana-v-mode">
+            <option value="">Tous les paiements</option>
+            <option value="especes">Espèces</option>
+            <option value="momo">Mobile Money</option>
+            <option value="carte">Carte</option>
+          </select>
+          <select id="ana-v-operateur"><option value="">Tous les opérateurs</option></select>
+        </div>
+        <p id="ana-v-totaux" class="total"></p>
+        <ul id="ana-v-groupes" class="liste"></ul>
         <ul id="liste-ventes" class="liste"></ul>
+        <button id="bouton-export-ventes">⬇ Exporter CSV (filtres appliqués)</button>
         <div id="detail-vente"></div>
       </div>
 
