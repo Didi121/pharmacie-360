@@ -385,6 +385,35 @@ def verifier(nom: str, mot_de_passe: str) -> int:
         )
         print("9. Produits : ajout, modification, suppression ✓ (module catalogue)")
 
+        # 10. Ventes : filtres, totaux et export de l'écran « 🧾 Ventes / factures ».
+        navigateur.cliquer('#barre-admin button[data-vue="ventes"]')
+        attendre(
+            lambda: navigateur.executer(
+                "return document.querySelectorAll('#liste-ventes li').length >= 1;"
+            ),
+            "les ventes s'affichent avec leurs factures",
+        )
+        attendre(
+            lambda: "vente(s)" in navigateur.texte("#ana-v-totaux"),
+            "les totaux des ventes s'affichent",
+        )
+        attendre(
+            lambda: "Paiements" in navigateur.texte("#ana-v-groupes"),
+            "les regroupements des ventes s'affichent",
+        )
+        # Filtre mode de paiement : la sélection « Espèces » relance l'analyse.
+        navigateur.executer(
+            "const s = document.getElementById('ana-v-mode');"
+            "s.value = 'especes'; s.dispatchEvent(new Event('change'));"
+        )
+        attendre(
+            lambda: navigateur.executer(
+                "return document.querySelectorAll('#liste-ventes li').length >= 1;"
+            ),
+            "le filtre des ventes relance l'analyse",
+        )
+        print("10. Ventes : filtres, totaux et regroupements affichés ✓")
+
         print("\n✅ Client web vérifié dans un vrai navigateur.")
         return 0
     finally:

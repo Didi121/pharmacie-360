@@ -109,6 +109,29 @@ Colonne "Vérifié" à cocher quand le test est écrit ET passe.
 | API-16 | `test_alertes_endpoint` | article sous le seuil | présent dans `GET /api/alertes` | ✅ |
 | API-17 | `test_stats_endpoint` | chiffres du tableau de bord | cohérents avec la base | ✅ |
 
+### ANA — Analyses et exports des ventes (issue #8, tests **automatiques**)
+
+| ID | Scénario | Comment vérifier | Vérifié |
+|---|---|---|---|
+| ANA-01 | `test_analyser_ventes_totaux` | deux ventes, deux vendeurs | totaux exacts (nb, total, marge, quantités) | ✅ |
+| ANA-02 | `test_analyser_ventes_filtre_periode` | bornes inclusives, début seul, fin seule | seule la vente attendue remonte | ✅ |
+| ANA-03 | `test_analyser_ventes_filtre_produit` | filtre par médicament | vente et totaux du produit, regroupement | ✅ |
+| ANA-04 | `test_analyser_ventes_filtre_client` | filtre par client | seule la vente du client remonte | ✅ |
+| ANA-05 | `test_analyser_ventes_filtre_mode_paiement` | filtre par mode | vente + regroupement du mode | ✅ |
+| ANA-06 | `test_analyser_ventes_filtre_operateur` | filtre par opérateur | vente + regroupement de l'opérateur | ✅ |
+| ANA-07 | `test_analyser_ventes_annulees_hors_des_totaux` | vente annulée | visible et marquée, exclue des totaux | ✅ |
+| ANA-08 | `test_analyser_ventes_regroupements` | paiements, jours, produits, opérateurs | chiffres exacts par groupe | ✅ |
+| ANA-09 | `test_analyser_ventes_filtres_invalides` | dates fausses, ordre, mode inconnu, booléen | `ErreurAnalyse` en français | ✅ |
+| ANA-10 | `test_exporter_ventes_csv` | CSV enrichi | colonnes, téléphone client, articles, montants entiers | ✅ |
+| ANA-11 | `test_exporter_ventes_csv_respecte_les_filtres` | CSV avec filtres | seules les ventes filtrées exportées | ✅ |
+| ANA-12 | `test_api_analyses_ventes` | `GET /api/analyses/ventes` + filtres | 200, totaux exacts, filtre invalide → 400 | ✅ |
+| ANA-13 | `test_api_export_ventes_enrichi` | `GET /api/export/ventes` | CSV enrichi, filtres appliqués | ✅ |
+| ANA-14 | `test_api_analyses_reservees_au_module` | accès analyse + export | vendeur → 403, pharmacien → 200 | ✅ |
+| ANA-15 | `test_analyser_ventes_filtre_produit_panier_mixte` | panier mélangé filtré sur un produit | totaux/regroupements limités aux lignes du produit | ✅ |
+| ANA-16 | `test_exporter_ventes_csv_protege_les_formules` | noms commençant par =, +, -, @ | cellules préfixées d'une apostrophe | ✅ |
+| ANA-17 | `test_exporter_ventes_csv_refuse_au_dela_de_la_limite` | plus de 10 000 ventes | `ErreurAnalyse` « Export refusé » (pas de coupure) | ✅ |
+| ANA-18 | `test_api_export_ventes_refuse_trop_de_ventes` | export volumineux via l'API | 400 avec le message « Export refusé » | ✅ |
+
 ### TUI — client terminal (phase 3, tests **manuels** sur le PC)
 
 | ID | Scénario | Comment vérifier | Vérifié |
@@ -176,10 +199,11 @@ Colonne "Vérifié" à cocher quand le test est écrit ET passe.
 | STO | 12 | 0 | 12 | 12/12 ✅ |
 | VEN | 10 | 0 | 10 | 10/10 ✅ |
 | API | 17 | 0 | 17 | 17/17 ✅ |
+| ANA | 18 | 0 | 18 | 18/18 ✅ |
 | TUI | 0 | 8 | 8 | 8/8 ✅ |
 | WEB | 0 | 7 | 7 | 7/7 ✅ |
 | IA | 0 | 6 | 6 | 5/6 🔄 |
 | SYS | 0 | 6 | 6 | 4/6 🔄 |
-| **Total** | **49** | **27** | **76** | **73/76** |
+| **Total** | **67** | **27** | **94** | **91/94** |
 
-Mettre à jour cette ligne à chaque session : `73/76 tests vérifiés`.
+Mettre à jour cette ligne à chaque session : `91/94 tests vérifiés`.

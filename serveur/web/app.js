@@ -17,7 +17,8 @@ const etat = {
 
 // La liste officielle des modules (miroir de serveur/core/securite.py).
 const MODULES = ["tableau", "stock", "entrees", "inventaire", "produits",
-                 "fournisseurs", "ventes", "comptes", "journal", "caisse", "chat", "commandes"];
+                 "fournisseurs", "ventes", "comptes", "journal",
+                 "caisse", "chat", "commandes"];
 
 // Les opérations sensibles (miroir de serveur/core/securite.py) : chacune peut
 // être accordée ou retirée à un compte, indépendamment des menus.
@@ -873,10 +874,84 @@ async function importerReceptionCsv(evenement) {
   afficherToast(remplis > 0 ? "CSV appliqué : " + remplis + " ligne(s) ✓" : "Aucune ligne reconnue.", !remplis);
 }
 
-// --- Ventes, factures, annulation, export (pharmacien) ------------------------
-async function chargerVentes() {
+// --- Ventes, factures, annulation, analyse, export (pharmacien) -----------------
+// La requête d'analyse reprend les filtres remplis ; vide = tout l'historique.
+function parametresFiltresVentes() {
+  const correspondances = [
+    ["debut", "debut"], ["fin", "fin"],
+    ["produit", "produit_id"], ["client", "client_id"],
+    ["operateur", "utilisateur_id"],
+  ];
+  const champs = [];
+  for (const [suffixe, nom] of correspondances) {
+    const element = $("ana-v-" + suffixe);
+    if (element && element.value) champs.push(nom + "=" + encodeURIComponent(element.value));
+  }
+  const mode = $("ana-v-mode");
+  if (mode && mode.value) champs.push("mode_paiement=" + encodeURIComponent(mode.value));
+  return champs.length ? "?" + champs.join("&") : "";
+}
+
+function remplirSelection(identifiant, entres, libelleVide) {
+  // Remplit un menu déroulant de filtre en conservant le choix courant.
+  const selection = $(identifiant);
+  const valeur = selection.value;
+  selection.innerHTML = "<option value=''>" + libelleVide + "</option>" +
+    entres.map((e) => "<option value='" + e.id + "'>" + echapper(e.nom) + "</option>").join("");
+  if ([...selection.options].some((o) => o.value === valeur)) selection.value = valeur;
+}
+
+async function preparerFiltresVentes() {
+  // Les listes de référence des filtres (produits, clients, opérateurs).
+  // Si une liste n'est pas accessible, le filtre reste simplement vide.
   try {
-    const ventes = await api("/ventes");
+    const medicaments = await api("/medicaments");
+    remplirSelection("ana-v-produit", medicaments, "Tous les produits");
+  } catch (_) { /* filtre produit indisponible */ }
+  try {
+    const clients = await api("/clients");
+    remplirSelection("ana-v-client", clients, "Tous les clients");
+  } catch (_) { /* filtre client indisponible */ }
+  try {
+    const comptes = await api("/comptes");
+    remplirSelection("ana-v-operateur", comptes, "Tous les opérateurs");
+  } catch (_) { /* filtre opérateur indisponible */ }
+}
+
+async function chargerVentes() {
+  await preparerFiltresVentes();
+  const requete = "/analyses/ventes" + parametresFiltresVentes();
+  try {
+    const analyse = await api(requete);
+    const t = analyse.totaux;
+    $("ana-v-totaux").textContent =
+      t.nb_ventes + " vente(s) · total " + formaterPrix(t.total_min) +
+      " · marge " + formaterPrix(t.marge_min) + " · " + t.quantites + " article(s)";
+    // Les regroupements utiles : modes de paiement, jours, produits, opérateurs.
+    const groupes = [];
+    if (analyse.par_mode_paiement.length) {
+      groupes.push("<li><div class='infos'><div class='nom'>Paiements</div><div class='detail'>" +
+        analyse.par_mode_paiement.map((m) => m.mode_paiement + " : " + m.nombre + " vente(s), " + formaterPrix(m.total_min)).join(" · ") +
+        "</div></div></li>");
+    }
+    if (analyse.par_jour.length) {
+      groupes.push("<li><div class='infos'><div class='nom'>Par jour</div><div class='detail'>" +
+        analyse.par_jour.map((j) => j.jour + " : " + j.nombre + " vente(s), " + formaterPrix(j.total_min)).join(" · ") +
+        "</div></div></li>");
+    }
+    if (analyse.par_produit.length) {
+      const top = analyse.par_produit.slice(0, 5);
+      groupes.push("<li><div class='infos'><div class='nom'>Meilleures ventes</div><div class='detail'>" +
+        top.map((p) => echapper(p.nom) + " × " + p.quantite + " (" + formaterPrix(p.total_min) + ")").join(" · ") +
+        "</div></div></li>");
+    }
+    if (analyse.par_operateur.length) {
+      groupes.push("<li><div class='infos'><div class='nom'>Par opérateur</div><div class='detail'>" +
+        analyse.par_operateur.map((o) => echapper(o.operateur) + " : " + o.nombre + " vente(s), " + formaterPrix(o.total_min)).join(" · ") +
+        "</div></div></li>");
+    }
+    $("ana-v-groupes").innerHTML = groupes.join("");
+    const ventes = analyse.ventes;
     $("liste-ventes").innerHTML = ventes.map((v) => (
       "<li class='" + (v.statut === "annulee" ? "vente-annulee" : "") + "'>" +
       "<div class='infos'><div class='nom'>" + (v.facture_numero || "—") + "</div>" +
@@ -890,10 +965,13 @@ async function chargerVentes() {
       "</li>"
     )).join("");
     if (ventes.length === 0) {
-      $("liste-ventes").innerHTML = "<li class='sous-titre'>Aucune vente pour l'instant.</li>";
+      $("liste-ventes").innerHTML = "<li class='sous-titre'>Aucune vente sur cette sélection.</li>";
+    } else if (ventes.length >= 500) {
+      $("liste-ventes").innerHTML +=
+        "<li class='sous-titre'>… 500 premières ventes — affinez les filtres pour la suite.</li>";
     }
   } catch (erreur) {
-    afficherToast(erreur.message, true);
+    $("liste-ventes").innerHTML = "<li class='sous-titre'>❌ " + echapper(erreur.message) + "</li>";
   }
 }
 
@@ -947,19 +1025,8 @@ async function annulerVente(identifiant, bouton) {
 }
 
 async function exporterVentes() {
-  try {
-    const entetes = { Authorization: "Bearer " + etat.jeton };
-    const reponse = await fetch("/api/export/ventes", { headers: entetes });
-    if (!reponse.ok) { afficherToast("Export impossible.", true); return; }
-    const blob = await reponse.blob();
-    const lien = document.createElement("a");
-    lien.href = URL.createObjectURL(blob);
-    lien.download = "ventes.csv";
-    lien.click();
-    URL.revokeObjectURL(lien.href);
-  } catch (erreur) {
-    afficherToast(erreur.message, true);
-  }
+  // L'export reprend les filtres affichés (aucun filtre = tout l'historique).
+  telechargerCsv("/export/ventes" + parametresFiltresVentes(), "ventes.csv");
 }
 
 // --- Comptes (gestion + mon mot de passe) -------------------------------------
@@ -1353,6 +1420,14 @@ $("formulaire-chat").addEventListener("submit", envoyerQuestion);
 $("filtre-auteur").addEventListener("input", chargerJournal);
 $("filtre-action").addEventListener("change", chargerJournal);
 $("bouton-journal-plus").addEventListener("click", chargerJournalPage);
+
+// Filtres de l'écran Ventes : toute modification relance l'analyse.
+for (const suffixe of ["debut", "fin", "produit", "client", "operateur", "mode"]) {
+  const element = $("ana-v-" + suffixe);
+  if (!element) continue;
+  element.addEventListener("input", chargerVentes);
+  element.addEventListener("change", chargerVentes);
+}
 
 for (const bouton of document.querySelectorAll(".barre-navigation button[data-vue], #barre-admin button[data-vue]")) {
   bouton.addEventListener("click", () => changerVue(bouton.dataset.vue));

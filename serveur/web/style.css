@@ -182,6 +182,10 @@ button:active { transform: scale(.98); }
 /* ---- Caisse ---- */
 .total { font-size: 1.2rem; font-weight: 700; text-align: right; margin: .6rem 0; }
 
+/* ---- Filtres de l'écran Ventes ---- */
+.grille-filtres { display: grid; grid-template-columns: repeat(2, 1fr); gap: .5rem; margin-bottom: .5rem; }
+.grille-filtres input, .grille-filtres select { margin-top: 0; }
+
 /* ---- Chat ---- */
 .historique { margin: 1rem 0; }
 .message { border: 1px solid var(--bord); padding: .7rem; margin-bottom: .5rem; }

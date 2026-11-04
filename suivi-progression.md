@@ -192,3 +192,18 @@ de l'utilisateur.
   terminal « 🕵️ Journal »** (Textual) avec filtres personne/action et « Voir plus »,
   accessible selon le module « journal » comme sur le web — *vérif : 7 tests bonus,
   131 tests verts, terminal vérifié de bout en bout*
+
+## Évolution issue #8 — Analyse et export des ventes (2026-11-04)
+
+- [x] **E29** **Analyse des ventes** (périmètre réduit par l'utilisateur : les ventes
+  uniquement, déjà en table ; les entrées en stock et les inventaires attendront le
+  chantier B de l'issue #12) : écran web « 🧾 Ventes / factures » enrichi de **filtres**
+  (période, produit, client, mode de paiement, opérateur), **totaux** (nombre de ventes,
+  total, marge, quantités — ventes validées uniquement, les annulées restent visibles et
+  marquées), **regroupements** (par mode de paiement, par jour, meilleures ventes, par
+  opérateur) et **export CSV enrichi** (facture, client + téléphone, articles détaillés,
+  total, marge, paiement, référence, statut — mêmes filtres que l'écran). **Revue
+  corrigée** : le filtre produit ne somme plus que les lignes du produit demandé (panier
+  mixte), le CSV neutralise les débuts de formule (=, +, -, @), l'export refuse au-delà
+  de 10 000 ventes avec un message clair (pas de coupure silencieuse) — *vérif :
+  18 tests bonus, 149 tests verts, web vérifié en navigateur réel*
