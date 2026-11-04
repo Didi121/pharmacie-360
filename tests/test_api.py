@@ -265,3 +265,5 @@ def test_stats_endpoint(client, jeton_pharmacien, jeton_vendeur):
     assert corps["nb_medicaments"] == 1
     assert corps["nb_ventes_jour"] == 1
     assert corps["total_ventes_jour_min"] == 600
+    # Valeur du stock au prix d'achat : 50 - 2 vendues = 48 × 150 FCFA.
+    assert corps["valeur_stock_achat_min"] == 48 * 150

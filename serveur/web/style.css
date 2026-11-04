@@ -177,6 +177,7 @@ button:active { transform: scale(.98); }
 .stat { border: 1px solid var(--bord); padding: .8rem; text-align: center; }
 .stat .valeur { font-size: 1.3rem; font-weight: 700; }
 .stat .nom { color: var(--doux); font-size: .75rem; text-transform: uppercase; }
+.stat.large { grid-column: 1 / -1; }
 
 /* ---- Caisse ---- */
 .total { font-size: 1.2rem; font-weight: 700; text-align: right; margin: .6rem 0; }

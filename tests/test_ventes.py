@@ -111,11 +111,15 @@ def test_statistiques(conn, pharmacien, paracetamol):
     assert stats["marge_jour_min"] == 0
     assert stats["tva_jour_min"] == 0
     assert stats["nb_ventes_jour"] == 0
+    # Valeur du stock au prix d'achat : 50 boîtes × 150 FCFA.
+    assert stats["valeur_stock_achat_min"] == 7500
     ventes.enregistrer_vente(conn, [{"medicament_id": paracetamol, "quantite": 2}], pharmacien)
     stats = ventes.statistiques(conn)
     assert stats["nb_ventes_jour"] == 1
     assert stats["total_ventes_jour_min"] == 600
     assert stats["marge_jour_min"] == 300          # 2 × (300 - 150)
+    # Après la vente, il reste 48 boîtes : la valeur du stock suit le stock.
+    assert stats["valeur_stock_achat_min"] == 48 * 150
 
 
 # VEN-10 : chaque vente est tracée dans le journal d'audit.

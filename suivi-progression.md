@@ -164,16 +164,18 @@
 
 ## Évolutions proposées (issue #3, 2026-11-04)
 
-Cinq évolutions proposées pour la suite (résumées dans l'issue #3). La première ne
-nécessitait **aucune décision de conception ni action externe** : elle est implémentée.
-Les quatre suivantes attendent le choix de l'utilisateur.
+Cinq évolutions proposées pour la suite (résumées dans l'issue #3). E26 et E27 sont
+implémentées (E27 demandée dans l'issue #5) ; les trois dernières attendent le choix
+de l'utilisateur.
 
 - [x] **E26** **Rapport de caisse du jour** : dans l'écran caisse (web), un bloc récapitule
   les encaissements valides du jour par mode de paiement (💵 espèces / 📱 MoMo / 💳 carte)
   et les annulations du jour (nombre + montant remboursé), imprimable pour rapprocher le
   tiroir-caisse à la fermeture — *vérif : 4 tests bonus, suite complète verte*
-- [ ] **Proposée — Valeur du stock** : le tableau de bord afficherait la valeur totale du
-  stock au prix d'achat (assurance, déclarations) — *en attente du choix de l'utilisateur*
+- [x] **E27** **Valeur du stock au prix d'achat** : le tableau de bord affiche la valeur
+  totale du stock, chaque article valorisé à son **prix d'achat courant** — la même
+  référence que les marges, qui figent ce prix à la vente (assurance, déclarations) —
+  *vérif : 1 test bonus, suite complète verte*
 - [ ] **Proposée — Relance fournisseurs** : la liste des commandes envoyées et non reçues
   depuis plus de 7 jours apparaîtrait dans 📦 Commandes — *en attente du choix de l'utilisateur*
 - [ ] **Proposée — Produits dormants** : repérer les articles sans vente depuis 30 jours

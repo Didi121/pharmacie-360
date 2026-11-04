@@ -136,3 +136,24 @@ def test_liste_triee_par_nom(conn, pharmacien):
     stock.ajouter_medicament(conn, code="3", nom="mangue", utilisateur_id=pharmacien)
     noms = [m["nom"] for m in stock.lister_medicaments(conn)]
     assert noms == ["Ananas", "mangue", "zèbre"]
+
+
+# Bonus (E27) : la valeur du stock au prix d'achat courant (unité mineure = FCFA).
+def test_valeur_stock_achat(conn, pharmacien, paracetamol):
+    assert stock.valeur_stock_achat(conn) == 7500   # 50 × 150, base sinon vide
+    stock.ajouter_medicament(
+        conn, code="CIP-002", nom="Amoxicilline", prix_achat_min=900, stock=20,
+        utilisateur_id=pharmacien,
+    )
+    stock.ajouter_medicament(
+        conn, code="CIP-003", nom="Vitamine C", prix_achat_min=600, stock=0,
+        utilisateur_id=pharmacien,
+    )
+    # 50 × 150 + 20 × 900 + 0 × 600 : le produit sans stock ne compte pas.
+    assert stock.valeur_stock_achat(conn) == 7500 + 18000
+    # Un article dont le prix d'achat vient d'être modifié est valorisé au
+    # nouveau prix (prix d'achat courant) : cohérent avec les marges figées.
+    stock.modifier_medicament(
+        conn, paracetamol, prix_achat_min=200, utilisateur_id=pharmacien
+    )
+    assert stock.valeur_stock_achat(conn) == 50 * 200 + 18000

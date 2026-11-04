@@ -7,6 +7,38 @@
 
 ---
 
+## Séance du 2026-11-04 (issue #5) — Valeur du stock au prix d'achat ✅
+
+**Ce qui a été fait** :
+- Évolution E27 (choisie dans l'issue #5) : le tableau de bord affiche la **valeur du
+  stock au prix d'achat**.
+  - `serveur/core/stock.py` : `valeur_stock_achat()` — somme des `stock × prix_achat_min`,
+    en unités mineures (FCFA), sur base temporaire pour les vérifications ;
+  - `serveur/core/ventes.py` : `statistiques()` renvoie `valeur_stock_achat_min`
+    (aucune nouvelle route, aucun changement d'architecture) ;
+  - tableau de bord web : tuile « Valeur du stock (prix d'achat) » en pleine largeur
+    sous les six chiffres existants, réservée au pharmacien comme le reste des stats.
+- **Mode de calcul retenu** : prix d'achat **courant par produit** (`prix_achat_min`).
+  C'est la même référence que les marges exactes déjà en place, qui figent ce prix au
+  moment de la vente : la valeur du stock évolue donc en cohérence avec les marges
+  (après une vente, le stock diminue et la valeur aussi ; un changement de prix d'achat
+  se reflète immédiatement). La base ne conserve pas d'historique de prix d'achat par
+  réception : un calcul « dernière entrée » aurait exigé une modification d'architecture,
+  interdite par les règles d'`agent.md` — d'où le choix du prix courant.
+- Tests : 1 test bonus (`test_valeur_stock_achat`) + assertions ajoutées dans les tests
+  existants des stats (cœur métier et API). Suite complète verte.
+- Règles d'`agent.md` respectées : une seule évolution, français, montants en entiers,
+  aucune dépendance ajoutée, aucune modification d'architecture, aucune donnée réelle
+  touchée (vérifications sur serveur temporaire, port 8014, base jetable).
+- Documents mis à jour : `plan-pharmacie.md` (§14), `suivi-progression.md` (E27 cochée),
+  ce journal.
+
+**Prochaine étape** : au choix de l'utilisateur — l'une des 3 évolutions restantes
+(relance fournisseurs, produits dormants, ordonnances), ou les actions de mise en
+service (Tailscale, systemd, comptes réels — `GUIDE-MAINTENANCE.md`).
+
+---
+
 ## Séance du 2026-11-04 (issue #3) — Rapport de caisse du jour ✅
 
 **Ce qui a été fait** :

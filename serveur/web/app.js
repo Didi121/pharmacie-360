@@ -205,6 +205,7 @@ async function chargerTableau() {
   $("stat-alertes").textContent = "—";
   $("stat-ventes").textContent = "—";
   $("stat-total").textContent = "—";
+  $("stat-valeur-stock").textContent = "—";
   $("message-tableau").textContent = "";
   $("liste-alertes").innerHTML = "";
   $("liste-peremptions").innerHTML = "";
@@ -239,6 +240,7 @@ async function chargerTableau() {
       $("stat-total").textContent = formaterPrix(stats.total_ventes_jour_min);
       $("stat-marge").textContent = formaterPrix(stats.marge_jour_min);
       $("stat-tva").textContent = formaterPrix(stats.tva_jour_min);
+      $("stat-valeur-stock").textContent = formaterPrix(stats.valeur_stock_achat_min);
     } else {
       $("message-tableau").textContent = "Tableau de bord détaillé réservé au pharmacien.";
     }
