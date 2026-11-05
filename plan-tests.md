@@ -143,6 +143,20 @@ Colonne "Vérifié" à cocher quand le test est écrit ET passe.
 | API-31 | `test_api_registre_reserve_a_la_permission` (chantier F) | consultation du registre | 401 sans jeton, 403 sans « gerer_produits_controles » (caissier inclus) | ✅ |
 | API-32 | `test_api_vente_stupefiant_par_caissier_refusee` (chantier F) | caissier contourne l'écran | 403, même avec une grille complète | ✅ |
 | API-33 | `test_api_liste_invalide_refusee` (chantier F) | classification produit hors (vide, 1, 2, stupéfiants) | 400 message français | ✅ |
+| API-34 | `test_entree_achat_1000_vente_vide_calcule_le_public` (chantier K) | entrée achat 1000, PP vide | produit et lot à 1000, vente 1310, stock +, journal avant/après prix | ✅ |
+| API-35 | `test_entree_achat_1000_vente_1500_conserve_le_public_saisi` (chantier K) | entrée achat 1000, PP 1500 | vente 1500 conservée exactement | ✅ |
+| API-36 | `test_entree_prix_public_seul_est_conserve_sans_toucher_l_achat` (chantier K) | PP seul saisi | vente changée, achat du produit inchangé | ✅ |
+| API-37 | `test_entree_sans_prix_ne_touche_ni_aux_prix_ni_au_lot_existant` (chantier K) | entrée sans prix | stock +, prix inchangés, prix du lot non écrasé | ✅ |
+| API-38 | `test_reception_avec_prix_sur_la_ligne` (chantier K) | réception avec prix sur la ligne | mêmes effets que l'entrée directe | ✅ |
+| API-39 | `test_reception_prix_public_seule_par_un_compte_sans_voir_prix_achat` (chantier K) | PP toujours saisissable à la réception | PP appliqué, achat envoyé ignoré, pas de bloc « fiscal » | ✅ |
+| API-40 | `test_entree_sans_voir_prix_achat_ignore_l_achat_et_le_ht` (chantier K) | entrée sans « voir_prix_achat » | entrée réussit, achat et HT ignorés, PP appliqué | ✅ |
+| API-41 | `test_reception_ht_21902_aib_1_pourcent_avec_ifu` (chantier K) | HT 21902, fournisseur IFU actif | AIB 219 (1 %), TVA 3942 (18 %), TTC 25844, enregistrés en base | ✅ |
+| API-42 | `test_fournisseur_sans_ifu_aib_5_pourcent` (chantier K) | même HT, IFU désactivé | AIB 1095 (5 %) | ✅ |
+| API-43 | `test_aib_parametrable_par_configuration` (chantier K) | taux AIB changé dans la config | nouveau taux appliqué sans toucher la logique | ✅ |
+| API-44 | `test_entree_ht_calcule_si_non_saisi` (chantier K) | HT vide à l'entrée | HT = quantité × achat appliqué, AIB et TVA suivent | ✅ |
+| API-45 | `test_produit_exonere_tva_zero_aib_toujours_calcule` (chantier K) | produit tva_taux = -1 | TVA 0, AIB toujours calculé sur le HT | ✅ |
+| API-46 | `test_prix_negatifs_ou_montant_ht_invalide_refuses` (chantier K) | prix ou HT négatifs | 422, rien ne bouge | ✅ |
+| API-47 | `test_profil_fiscalite_expose_les_taux` (chantier K) | /api/sante | taux fiscaux exposés (TVA 18 %, AIB 1/5 %) | ✅ |
 
 ### REG — Registre officiel des stupéfiants (issue #16, chantier F, tests **automatiques**)
 
@@ -256,6 +270,8 @@ Colonne "Vérifié" à cocher quand le test est écrit ET passe.
 | TUI-09 | `test_terminal_entree_vide_lot_pour_le_lot_suivant` (chantier J) | après une entrée, lot/péremption se vident (le lot suivant du même article se saisit sans re-soumettre le précédent) | champs vidés, sélection et quantité conservées | ✅ |
 | TUI-10 | `test_ecran_vente_exige_la_grille_pour_un_stupefiant` (chantier F) | encaisser un panier avec un stupéfiant | la grille officielle s'ouvre, la vente part avec l'ordonnance complète | ✅ |
 | TUI-11 | `test_ecran_vente_sans_stupefiant_encaisse_directement` (chantier F) | panier ordinaire | pas de grille, la vente part immédiatement | ✅ |
+| TUI-12 | `test_terminal_envoie_les_prix_saisis` (chantier K) | entrée au terminal avec achat, PP et HT | un seul appel avec les trois prix | ✅ |
+| TUI-13 | `test_terminal_masque_achat_et_ht_sans_voir_prix_achat` (chantier K) | compte sans « voir_prix_achat » | champs achat/HT absents, PP toujours là | ✅ |
 
 ### WEB — client web (phase 4, tests **manuels**) — vérifiés dans un vrai navigateur (Firefox headless 360 px, `scripts/verifier_web.py`) ; à reconfirmer au doigt sur ton téléphone
 
@@ -270,6 +286,7 @@ Colonne "Vérifié" à cocher quand le test est écrit ET passe.
 | WEB-07 | Temps réel | une vente faite au terminal apparaît sur le web sans recharger la page | ✅ |
 | WEB-08 | Session côté serveur (chantier C) | le jeton est dans `sessionStorage` (pas `localStorage`) ; la déconnexion révoque la session ; un onglet rouvert redemande la connexion ; un jeton révoqué répond 401 | ✅ |
 | WEB-09 | Réception multi-lots (chantier J) | CSV à deux lignes du même code → deux lignes de lot ; « + Ajouter un lot » ; total reçu comparé au commandé (⚠ si différent) ; validation → un lot par ligne dans la base temporaire | ✅ |
+| WEB-10 | Entrées/réception avec prix et AIB (chantier K) | aux entrées et à la réception : PP toujours saisissable, achat/HT seulement avec « voir_prix_achat » ; la validation (un clic) affiche HT/TVA/AIB/TTC ; la fiche fournisseur porte la case « IFU actif » | ✅ |
 
 ### IA — assistant (phase 5)
 

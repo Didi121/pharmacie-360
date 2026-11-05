@@ -145,6 +145,7 @@ def test_terminal_entree_vide_lot_pour_le_lot_suivant():
         """Client API factice : enregistre les entrées envoyées par l'écran."""
         role = "pharmacien"
         modules = ["stock"]
+        permissions = ["entree_stock", "voir_prix_achat"]
 
         def __init__(self) -> None:
             self.entrees: list[tuple] = []
@@ -157,8 +158,11 @@ def test_terminal_entree_vide_lot_pour_le_lot_suivant():
                      "stock": 10, "seuil_alerte": 5, "prix_vente_min": 200}]
 
         async def reapprovisionner(self, medicament_id, quantite,
-                                   numero_lot="", date_peremption="") -> dict:
-            self.entrees.append((medicament_id, quantite, numero_lot, date_peremption))
+                                   numero_lot="", date_peremption="",
+                                   prix_achat_min=None, prix_vente_min=None,
+                                   montant_ht_min=None) -> dict:
+            self.entrees.append((medicament_id, quantite, numero_lot, date_peremption,
+                                 prix_achat_min, prix_vente_min, montant_ht_min))
             return {"nom": "Paracétamol"}
 
         def formater_prix(self, montant: int) -> str:
@@ -177,7 +181,7 @@ def test_terminal_entree_vide_lot_pour_le_lot_suivant():
             ecran.query_one("#peremption", Input).value = "2028-09-01"
             ecran._entrer_stock()
             await pilot.pause()
-            assert app.api.entrees == [(7, 60, "LOT-A", "2028-09-01")]
+            assert app.api.entrees == [(7, 60, "LOT-A", "2028-09-01", None, None, None)]
             # prêt pour le lot suivant : lot et péremption vidés, sélection et
             # quantité conservées.
             assert ecran.query_one("#lot", Input).value == ""

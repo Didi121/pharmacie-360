@@ -340,3 +340,30 @@ complète verte (265 tests), WEB-08 vérifié en navigateur réel avec captures.
 
 *Vérif chantier F : tests REG (core) + API-29 à API-33 + TUI-10/TUI-11, suite
 complète verte, captures avant/après dans `captures/registre-*.png`.*
+
+## Évolution issue #33 — Chantier K : réception et entrée — prix d'achat, prix public, AIB (2026-11-05)
+
+- [x] **E44** **Une seule validation + prix sur chaque ligne reçue** : entrée
+  (`POST /medicaments/{id}/reapprovisionner`) et réception
+  (`POST /commandes/{id}/receptionner`) acceptent `prix_achat_min`,
+  `prix_vente_min` (prix public) et `montant_ht_min` facultatifs ; un seul POST
+  applique stock + prix + journal dans la même transaction (aucun brouillon ni
+  confirmation). Achat saisi → met à jour le produit et le `prix_achat_min` du
+  lot reçu ; PP saisi → valeur exacte conservée ; PP vide + achat saisi →
+  achat × 1,31 (arrondi au franc) ; journal : ancien → nouveau prix en plus de
+  l'entrée de stock (avant/apres). Permissions : PP toujours saisissable pour
+  qui a `entree_stock` / `recevoir_commande` ; achat et HT appliqués seulement
+  avec `voir_prix_achat` (sans elle, ils sont ignorés : l'entrée réussit, les
+  prix d'achat ne bougent pas). Web et terminal alignés — *vérif : API-34 à
+  API-40, TUI-12, TUI-13*
+- [x] **E45** **AIB paramétrable sur les factures fournisseurs** : taux en
+  configuration (comme `PHARMACIE_TVA`) — `PHARMACIE_AIB_MARCHANDISES_IFU`
+  (1 % par défaut, HT marchandises avec IFU), `PHARMACIE_AIB_PRESTATIONS_IFU`
+  (3 %, usage futur), `PHARMACIE_AIB_SANS_IFU` (5 %) — exposés via
+  `/api/sante`. Chaque entrée/réception enregistre HT, TVA (taux du produit,
+  -1 = exonéré), AIB et TTC dans la même transaction (tables
+  `factures_fournisseurs` + `lignes_facture_fournisseur`, montants entiers
+  FCFA, jamais de flottant) ; HT saisi ou calculé (quantité × achat appliqué) ;
+  le fournisseur porte un indicateur **IFU actif** (défaut actif → 1 %,
+  désactivé → 5 %), réglable sur sa fiche (web). Le bloc « fiscal » de la
+  réponse ne part qu'avec `voir_prix_achat` — *vérif : API-41 à API-47*

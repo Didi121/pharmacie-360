@@ -28,6 +28,7 @@ def ajouter_fournisseur(
     try:
         identifiant = partenaires.ajouter_fournisseur(
             conn, demande.nom, demande.telephone, demande.email,
+            ifu_actif=demande.ifu_actif,
             utilisateur_id=autorise["id"],
         )
     except partenaires.ErreurPartenaire as exc:

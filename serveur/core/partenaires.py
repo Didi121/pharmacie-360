@@ -26,6 +26,7 @@ def ajouter_fournisseur(
     telephone: str = "",
     email: str = "",
     *,
+    ifu_actif: bool = True,
     utilisateur_id: int | None = None,
 ) -> int:
     nom = nom.strip()
@@ -34,8 +35,8 @@ def ajouter_fournisseur(
     try:
         with transaction(conn):
             curseur = conn.execute(
-                "INSERT INTO fournisseurs (nom, telephone, email) VALUES (?, ?, ?)",
-                (nom, telephone.strip(), email.strip()),
+                "INSERT INTO fournisseurs (nom, telephone, email, ifu_actif) VALUES (?, ?, ?, ?)",
+                (nom, telephone.strip(), email.strip(), 1 if ifu_actif else 0),
             )
             journaliser_sans_commit(
                 conn, utilisateur_id, "ajout_fournisseur", f"Ajout du fournisseur « {nom} »"
@@ -52,6 +53,7 @@ def modifier_fournisseur(
     nom: str | None = None,
     telephone: str | None = None,
     email: str | None = None,
+    ifu_actif: bool | None = None,
     utilisateur_id: int | None = None,
 ) -> dict:
     champs = {}
@@ -64,6 +66,10 @@ def modifier_fournisseur(
         champs["telephone"] = telephone.strip()
     if email is not None:
         champs["email"] = email.strip()
+    if ifu_actif is not None:
+        # L'indicateur IFU décide du taux d'AIB sur les marchandises :
+        # actif → 1 % du HT, désactivé → 5 % (chantier K, issue #33).
+        champs["ifu_actif"] = 1 if ifu_actif else 0
     if not champs:
         raise ErreurPartenaire("Aucun champ à modifier.")
     assignments = ", ".join(f"{champ} = ?" for champ in champs)

@@ -8,7 +8,7 @@ import sqlite3
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 
 from .. import dependances, schemas
-from ...core import commandes
+from ...core import analyses, commandes
 
 routeur = APIRouter(prefix="/api", tags=["commandes"])
 
@@ -95,12 +95,24 @@ def receptionner(
     autorise: dict = Depends(dependances.exiger_permission("recevoir_commande")),
     conn: sqlite3.Connection = Depends(dependances.obtenir_connexion),
 ):
-    """Réceptionne une commande envoyée : les quantités réellement livrées entrent en stock."""
+    """Réceptionne une commande envoyée : les quantités réellement livrées entrent en stock.
+
+    Chantier K (issue #33), en une seule validation : prix public accepté de
+    tout compte qui a « recevoir_commande » ; prix d'achat et montant HT
+    appliqués seulement avec « voir_prix_achat » (ignorés sinon). TVA, AIB et
+    TTC sont calculés, enregistrés et renvoyés sous la clé « fiscal ».
+    """
     try:
-        return commandes.receptionner_commande(
-            conn, commande_id,
-            [ligne.model_dump() for ligne in demande.lignes],
-            utilisateur_id=autorise["id"],
+        return analyses.masquer_couts(
+            commandes.receptionner_commande(
+                conn, commande_id,
+                [ligne.model_dump() for ligne in demande.lignes],
+                utilisateur_id=autorise["id"],
+                appliquer_prix_achat=(
+                    "voir_prix_achat" in autorise.get("permissions", [])
+                ),
+            ),
+            permissions=autorise.get("permissions"),
         )
     except commandes.ErreurCommande as exc:
         raise HTTPException(

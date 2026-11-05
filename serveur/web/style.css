@@ -170,6 +170,7 @@ button:active { transform: scale(.98); }
 .saisie-quantite { width: 4.5rem; padding: .45rem; margin: 0; }
 .saisie-lot { width: 6rem; padding: .45rem; margin: 0; }
 .saisie-peremption { width: 8.5rem; padding: .45rem; margin: 0; }
+.saisie-prix { width: 6.5rem; padding: .45rem; margin: 0; }  /* prix d'achat / PP / HT (chantier K) */
 .champs-entree { display: flex; gap: .3rem; align-items: center; flex-wrap: wrap; }
 .champs-suggestion { display: flex; gap: .4rem; align-items: center; flex-wrap: wrap; margin-top: .3rem; }
 .suggestion-ligne { align-items: flex-start; }

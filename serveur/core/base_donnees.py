@@ -219,6 +219,13 @@ def _migrations(conn: sqlite3.Connection) -> None:
         conn.execute(
             "ALTER TABLE utilisateurs ADD COLUMN actif INTEGER NOT NULL DEFAULT 1"
         )
+    # Chantier K (issue #33) : indicateur IFU du fournisseur — actif par défaut
+    # (AIB marchandises à 1 %), désactivable par fiche (AIB à 5 %).
+    colonnes_fournisseurs = {ligne["name"] for ligne in conn.execute("PRAGMA table_info(fournisseurs)")}
+    if "ifu_actif" not in colonnes_fournisseurs:
+        conn.execute(
+            "ALTER TABLE fournisseurs ADD COLUMN ifu_actif INTEGER NOT NULL DEFAULT 1"
+        )
     # Le rôle « assistant » a été ajouté : si la contrainte CHECK des rôles est
     # l'ancienne (3 rôles), reconstruire la table (procédure SQLite standard).
     sql_table = conn.execute(

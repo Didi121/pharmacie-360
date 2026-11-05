@@ -13,7 +13,7 @@ from __future__ import annotations
 import sqlite3
 from datetime import date, datetime
 
-from . import config, horloge, securite
+from . import config, fiscalite, horloge, securite
 from .base_donnees import transaction
 from .securite import journaliser_sans_commit
 
@@ -676,11 +676,32 @@ def reapprovisionner(
     fournisseur_id: object = None,
     tva_taux: object = 0,
     dci: str = "",
+    prix_achat_min: object = None,
+    prix_vente_min: object = None,
+    montant_ht_min: object = None,
+    appliquer_prix_achat: bool = True,
 ) -> dict:
     """Ajoute du stock à un médicament (entrée directe) et renvoie l'article à jour.
 
     La quantité reçue va dans un LOT : numéro de lot et date de péremption
     sont obligatoires. Chaque entrée est journalisée avec sa traçabilité.
+
+    Chantier K (issue #33), en UNE seule validation :
+    - prix_achat_min (facultatif) : s'il est saisi, il met à jour le prix
+      d'achat du produit ET le prix_achat_min du lot reçu ;
+    - prix_vente_min (facultatif, prix public) : s'il est saisi, cette valeur
+      exacte est conservée ; vide avec un achat saisi → le serveur calcule
+      achat × 1,31 (arrondi au franc) ; sans achat → rien ne change ;
+    - montant_ht_min (facultatif) : le HT de la ligne ; s'il est vide, le
+      serveur calcule quantité × prix d'achat appliqué ;
+    - l'AIB (acompte sur impôt) et la TVA sont calculés et ENREGISTRÉS dans la
+      même transaction (table factures_fournisseurs), puis renvoyés sous la clé
+      « fiscal ».
+
+    appliquer_prix_achat=False (compte sans la permission « voir_prix_achat ») :
+    l'entrée reste possible (quantité, lot, péremption, prix public) mais le
+    prix d'achat et le montant HT envoyés sont ignorés : les prix d'achat ne
+    bougent pas, le HT est calculé à partir du prix d'achat existant.
     """
     if isinstance(quantite, bool) or not isinstance(quantite, int) or quantite <= 0:
         raise ErreurStock("La quantité à réapprovisionner doit être un entier strictement positif.")
@@ -694,18 +715,46 @@ def reapprovisionner(
     fournisseur = None
     if fournisseur_id not in (None, "", 0):
         fournisseur = _normaliser_fournisseur(fournisseur_id)
+    # Prix facultatifs : None = « ne pas toucher », une valeur = à appliquer.
+    if prix_achat_min is not None:
+        prix_achat_min = _entier_positif(prix_achat_min, "Le prix d'achat")
+    if prix_vente_min is not None:
+        prix_vente_min = _entier_positif(prix_vente_min, "Le prix de vente")
+    if montant_ht_min is not None:
+        montant_ht_min = _entier_positif(montant_ht_min, "Le montant HT")
+    if not appliquer_prix_achat:
+        # Sans la permission « voir_prix_achat », les coûts envoyés sont ignorés :
+        # l'entrée se fait quand même, les prix d'achat ne bougent pas.
+        prix_achat_min = None
+        montant_ht_min = None
+    # Prix appliqués à la ligne : l'achat saisi (ou l'existant), et la vente
+    # saisie — sinon recalculée × 1,31 si un achat est saisi — sinon l'existante.
+    achat_final = medicament["prix_achat_min"] if prix_achat_min is None else prix_achat_min
+    if prix_vente_min is not None:
+        vente_final = prix_vente_min
+    elif prix_achat_min is not None:
+        vente_final = prix_public(achat_final)
+    else:
+        vente_final = medicament["prix_vente_min"]
     with transaction(conn, immediate=True):
         # L'ancien stock est relu DANS la transaction (verrou déjà pris) : la
         # valeur journalisée (avant) est bien celle qui précède l'entrée.
         avant = _stock_total(conn, medicament_id)
         lot_id = trouver_ou_creer_lot(
             conn, medicament_id, lot, peremption,
-            prix_achat_min=medicament["prix_achat_min"],
+            prix_achat_min=achat_final,
         )
         conn.execute(
-            "UPDATE lots SET quantite = quantite + ? WHERE id = ?",
-            (quantite, lot_id),
+            "UPDATE lots SET quantite = quantite + ?, prix_achat_min = ? WHERE id = ?",
+            (quantite, achat_final, lot_id),
         )
+        # Les prix ne sont réécrits que s'ils ont été saisis (ou recalculés) :
+        # une entrée sans prix ne modifie pas la fiche produit.
+        if prix_achat_min is not None or prix_vente_min is not None:
+            conn.execute(
+                "UPDATE medicaments SET prix_achat_min = ?, prix_vente_min = ? WHERE id = ?",
+                (achat_final, vente_final, medicament_id),
+            )
         conn.execute(
             """
             UPDATE medicaments SET numero_lot = ?, date_peremption = ?,
@@ -716,6 +765,23 @@ def reapprovisionner(
             (lot, peremption, fournisseur, medicament_id),
         )
         apres = avant + quantite
+        # Facture fournisseur : HT saisi ou calculé (quantité × achat appliqué),
+        # puis TVA, AIB et TTC — le tout enregistré dans la même transaction.
+        montant_ht = quantite * achat_final if montant_ht_min is None else montant_ht_min
+        fournisseur_facture = fournisseur if fournisseur is not None else medicament["fournisseur_id"]
+        facture_id = fiscalite.creer_facture_sans_commit(
+            conn, commande_id=None, fournisseur_id=fournisseur_facture,
+            utilisateur_id=utilisateur_id,
+        )
+        montants = fiscalite.enregistrer_ligne_facture_sans_commit(
+            conn, facture_id=facture_id, medicament_id=medicament_id,
+            quantite=quantite, prix_achat_min=achat_final,
+            tva_taux_produit=medicament["tva_taux"], montant_ht_min=montant_ht,
+            ifu_actif=fiscalite.ifu_fournisseur_connu(conn, fournisseur_facture),
+        )
+        fiscalite.cloturer_facture_sans_commit(conn, facture_id, [montants])
+        # Le journal porte l'entrée de stock (avant/apres), les changements de
+        # prix (ancien → nouveau) et les montants fiscaux de la facture.
         details = f"+{quantite} pour « {medicament['nom']} » (stock {avant} → {apres})"
         if lot:
             details += f" (lot {lot})"
@@ -723,11 +789,30 @@ def reapprovisionner(
             details += f" (péremption {peremption})"
         if fournisseur is not None:
             details += f" (fournisseur n°{fournisseur})"
+        changements = []
+        if prix_achat_min is not None and prix_achat_min != medicament["prix_achat_min"]:
+            changements.append(
+                f"prix d'achat : {medicament['prix_achat_min']} → {achat_final}"
+            )
+        if vente_final != medicament["prix_vente_min"]:
+            changements.append(
+                f"prix de vente : {medicament['prix_vente_min']} → {vente_final}"
+            )
+        if changements:
+            details += " (" + "; ".join(changements) + ")"
+        if montant_ht > 0:
+            details += (
+                f" — facture fournisseur : HT {montants['montant_ht_min']}, "
+                f"TVA {montants['tva_min']}, AIB {montants['aib_min']}, "
+                f"TTC {montants['ttc_min']}"
+            )
         journaliser_sans_commit(
             conn, utilisateur_id, "reapprovisionnement", details,
             avant=avant, apres=apres,
         )
-    return obtenir_medicament(conn, medicament_id)
+    resultat = obtenir_medicament(conn, medicament_id)
+    resultat["fiscal"] = montants
+    return resultat
 
 
 def enregistrer_inventaire(
