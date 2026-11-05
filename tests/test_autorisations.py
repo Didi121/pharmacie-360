@@ -245,7 +245,10 @@ def test_cases_appliquees_au_pharmacien(client):
     assert client.post("/api/medicaments", headers=_entetes(jeton), json={
         "code": "X", "nom": "X", "prix_achat_min": 0, "prix_vente_min": 0}).status_code == 403
     assert client.post(f"/api/medicaments/{identifiant}/reapprovisionner",
-                       headers=_entetes(jeton), json={"quantite": 1}).status_code == 200
+                       headers=_entetes(jeton), json={
+                           "quantite": 1, "numero_lot": "LOT-A",
+                           "date_peremption": "2028-01-01",
+                       }).status_code == 200
     # modules explicites réduits : « ventes » retiré → 403 ; stock toujours lisible
     reponse = client.post("/api/auth/comptes/1/modules", headers=_entetes(jeton),
                           json={"modules": ["stock"]})

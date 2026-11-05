@@ -2,12 +2,18 @@
 
 Toutes les fonctions reçoivent la connexion SQLite en premier paramètre et ne
 dépendent d'aucune interface : elles sont donc testables telles quelles.
+
+Depuis le chantier B, le stock vit dans la table `lots` : le stock affiché
+d'un article est la SOMME des quantités de ses lots. La colonne
+medicaments.stock est conservée pour compatibilité mais n'est plus la
+référence (seule la migration initiale la lit).
 """
 from __future__ import annotations
 
 import sqlite3
 from datetime import datetime
 
+from . import horloge
 from .base_donnees import transaction
 from .securite import journaliser_sans_commit
 
@@ -23,9 +29,39 @@ class MedicamentIntrouvable(ErreurStock):
 # Les champs qu'on a le droit de modifier via modifier_medicament().
 CHAMPS_MODIFIABLES = frozenset({
     "code", "nom", "dosage", "forme", "prix_achat_min", "prix_vente_min",
-    "stock", "seuil_alerte", "fournisseur_id", "numero_lot", "date_peremption",
+    "seuil_alerte", "fournisseur_id", "numero_lot", "date_peremption",
     "controle", "tva_taux", "dci",
 })
+
+
+# Le stock affiché : la somme des quantités des lots de l'article.
+# L'alias intérieur « lots_ » évite tout conflit avec les jointures des requêtes
+# qui l'utilisent (suggestions, statistiques…).
+_MODELE_STOCK_LOTS = (
+    "COALESCE((SELECT SUM(lots_.quantite) FROM lots lots_ "
+    "WHERE lots_.medicament_id = {alias}.id), 0)"
+)
+
+
+def _stock_lots(alias: str = "medicaments") -> str:
+    """L'expression SQL du stock calculé d'un article (somme de ses lots)."""
+    return _MODELE_STOCK_LOTS.format(alias=alias)
+
+
+def _medicament_affiche(ligne: sqlite3.Row) -> dict:
+    """Une fiche article lue avec « stock_lots » : « stock » devient la somme des lots."""
+    medicament = dict(ligne)
+    medicament["stock"] = medicament.pop("stock_lots")
+    return medicament
+
+
+def _stock_total(conn: sqlite3.Connection, medicament_id: int) -> int:
+    """La quantité totale en stock d'un article (somme de ses lots)."""
+    ligne = conn.execute(
+        "SELECT COALESCE(SUM(quantite), 0) AS total FROM lots WHERE medicament_id = ?",
+        (medicament_id,),
+    ).fetchone()
+    return ligne["total"]
 
 
 def _entier_positif(valeur: object, libelle: str) -> int:
@@ -102,13 +138,17 @@ def valider_medicament(
 # --- Lecture --------------------------------------------------------------
 
 def obtenir_medicament(conn: sqlite3.Connection, medicament_id: int) -> dict:
-    """Renvoie le médicament, ou lève MedicamentIntrouvable."""
+    """Renvoie le médicament, ou lève MedicamentIntrouvable.
+
+    « stock » est la somme des quantités de ses lots (table `lots`).
+    """
     ligne = conn.execute(
-        "SELECT * FROM medicaments WHERE id = ?", (medicament_id,)
+        f"SELECT *, {_stock_lots()} AS stock_lots FROM medicaments WHERE id = ?",
+        (medicament_id,),
     ).fetchone()
     if ligne is None:
         raise MedicamentIntrouvable(f"Aucun médicament avec l'identifiant {medicament_id}.")
-    return dict(ligne)
+    return _medicament_affiche(ligne)
 
 
 def lister_medicaments(
@@ -126,12 +166,15 @@ def lister_medicaments(
         conditions.append("(nom LIKE ? OR code LIKE ? OR dosage LIKE ? OR forme LIKE ? OR dci LIKE ?)")
         parametres.extend([motif, motif, motif, motif, motif])
     if en_alerte:
-        conditions.append("stock <= seuil_alerte")
-    requete = "SELECT * FROM medicaments"
+        conditions.append(f"{_stock_lots()} <= seuil_alerte")
+    requete = f"SELECT *, {_stock_lots()} AS stock_lots FROM medicaments"
     if conditions:
         requete += " WHERE " + " AND ".join(conditions)
     requete += " ORDER BY nom COLLATE NOCASE"
-    return [dict(ligne) for ligne in conn.execute(requete, parametres)]
+    return [
+        _medicament_affiche(ligne)
+        for ligne in conn.execute(requete, parametres)
+    ]
 
 
 def lister_alertes(conn: sqlite3.Connection) -> list[dict]:
@@ -140,36 +183,237 @@ def lister_alertes(conn: sqlite3.Connection) -> list[dict]:
 
 
 def lister_peremptions(conn: sqlite3.Connection, *, horizon_jours: int = 90) -> list[dict]:
-    """Les médicaments périmés ou proches de la péremption (horizon en jours).
+    """Les lots périmés ou proches de la péremption (horizon en jours).
 
-    Seuls les articles avec une date de péremption connue sont examinés.
+    Chaque ligne est un LOT (avec sa quantité propre) ; « stock » reste le
+    stock total de l'article, comme partout ailleurs.
     """
-    # date() de SQLite accepte 'now' ; on compare en texte ISO (AAAA-MM-JJ trie correctement).
+    # Comparaison en texte ISO (AAAA-MM-JJ) sur le jour local de Porto-Novo.
+    jour = horloge.date_porto_novo()
     lignes = conn.execute(
-        """
-        SELECT *, julianday(date_peremption) - julianday(date('now')) AS jours_restants
-        FROM medicaments
-        WHERE date_peremption != ''
-          AND date_peremption <= date('now', ?)
-        ORDER BY date_peremption
+        f"""
+        SELECT m.id, m.nom, m.code, m.dosage, m.forme, m.seuil_alerte,
+               l.numero_lot, l.date_peremption, l.quantite,
+               {_stock_lots('m')} AS stock_lots,
+               julianday(l.date_peremption) - julianday(?) AS jours_restants
+        FROM lots l
+        JOIN medicaments m ON m.id = l.medicament_id
+        WHERE l.quantite > 0
+          AND l.date_peremption != ''
+          AND l.date_peremption <= date(?, ?)
+        ORDER BY l.date_peremption, m.nom COLLATE NOCASE
         """,
-        (f"+{horizon_jours} days",),
+        (jour, jour, f"+{horizon_jours} days"),
     ).fetchall()
-    return [dict(ligne) for ligne in lignes]
+    return [_medicament_affiche(ligne) for ligne in lignes]
 
 
 def valeur_stock_achat(conn: sqlite3.Connection) -> int:
     """La valeur totale du stock au prix d'achat courant, en unités mineures.
 
-    Chaque article est valorisé à son prix d'achat courant (prix_achat_min) :
-    c'est la même référence que les marges, qui figent ce prix au moment de la
-    vente. La valeur du stock reste donc cohérente avec les marges affichées
-    (prix d'achat courant par produit, pas de traçabilité de lot valorisée).
+    Chaque unité en lot est valorisée au prix d'achat courant de l'article
+    (prix_achat_min) : c'est la même référence que les marges, qui figent ce
+    prix au moment de la vente. Le prix d'achat propre du lot
+    (lots.prix_achat_min) reste disponible pour la traçabilité.
     """
     ligne = conn.execute(
-        "SELECT COALESCE(SUM(stock * prix_achat_min), 0) AS total FROM medicaments"
+        """
+        SELECT COALESCE(SUM(l.quantite * m.prix_achat_min), 0) AS total
+        FROM lots l JOIN medicaments m ON m.id = l.medicament_id
+        """
     ).fetchone()
     return ligne["total"]
+
+
+# --- Lots ----------------------------------------------------------------
+
+def _lots_fefo(conn: sqlite3.Connection, medicament_id: int, *, seulement_disponibles: bool) -> list[dict]:
+    """Les lots d'un article, du plus proche de la péremption au plus lointain.
+
+    Les lots sans date de péremption connue passent en dernier (on ne sait pas
+    quand ils périment) ; à date égale, le lot le plus ancien d'abord.
+    """
+    requete = """
+        SELECT id, numero_lot, date_peremption, quantite, prix_achat_min
+        FROM lots
+        WHERE medicament_id = ?
+    """
+    if seulement_disponibles:
+        requete += " AND quantite > 0"
+    requete += " ORDER BY (date_peremption = '') ASC, date_peremption ASC, id ASC"
+    return [dict(ligne) for ligne in conn.execute(requete, (medicament_id,))]
+
+
+def lister_lots(conn: sqlite3.Connection, medicament_id: int) -> list[dict]:
+    """Les lots d'un article (traçabilité), du plus proche de la péremption au plus lointain."""
+    obtenir_medicament(conn, medicament_id)  # vérifie que l'article existe
+    lignes = conn.execute(
+        """
+        SELECT l.id, l.medicament_id, l.numero_lot, l.date_peremption, l.quantite,
+               l.prix_achat_min, l.cree_le, m.nom, m.code
+        FROM lots l JOIN medicaments m ON m.id = l.medicament_id
+        WHERE l.medicament_id = ?
+        ORDER BY (l.date_peremption = '') ASC, l.date_peremption ASC, l.id ASC
+        """,
+        (medicament_id,),
+    ).fetchall()
+    return [dict(ligne) for ligne in lignes]
+
+
+def trouver_ou_creer_lot(
+    conn: sqlite3.Connection,
+    medicament_id: int,
+    numero_lot: str,
+    date_peremption: str,
+    prix_achat_min: int = 0,
+) -> int:
+    """Le lot existant (même numéro, même péremption) ou un nouveau lot.
+
+    Deux réceptions du même lot s'additionnent dans la même ligne ; un numéro
+    de lot différent (ou une autre péremption) crée bien un lot distinct.
+    """
+    ligne = conn.execute(
+        "SELECT id FROM lots WHERE medicament_id = ? AND numero_lot = ? AND date_peremption = ?",
+        (medicament_id, numero_lot, date_peremption),
+    ).fetchone()
+    if ligne is not None:
+        return ligne["id"]
+    try:
+        curseur = conn.execute(
+            """
+            INSERT INTO lots (medicament_id, numero_lot, date_peremption, quantite, prix_achat_min)
+            VALUES (?, ?, ?, 0, ?)
+            """,
+            (medicament_id, numero_lot, date_peremption, prix_achat_min),
+        )
+    except sqlite3.IntegrityError:
+        existant = conn.execute(
+            "SELECT id FROM lots WHERE medicament_id = ? AND numero_lot = ? AND date_peremption = ?",
+            (medicament_id, numero_lot, date_peremption),
+        ).fetchone()
+        if existant is None:
+            raise ErreurStock("Impossible de créer le lot.")
+        return existant["id"]
+    identifiant = curseur.lastrowid
+    if identifiant is None:
+        raise ErreurStock("Impossible de créer le lot.")
+    return int(identifiant)
+
+
+def _appliquer_ecart_lots(conn: sqlite3.Connection, medicament_id: int, ecart: int) -> None:
+    """Porte un écart (compté - théorique) sur les lots d'un article.
+
+    Ordre FEFO dans les deux sens : un écart positif s'ajoute au lot qui périme
+    en premier (un lot est créé s'il n'en existe aucun) ; un écart négatif
+    retire d'abord des lots qui périment en premier. Les lots vidés sont
+    supprimés (le stock affiché reste la somme des lots restants).
+    """
+    if ecart == 0:
+        return
+    if ecart > 0:
+        lots = _lots_fefo(conn, medicament_id, seulement_disponibles=False)
+        if not lots:
+            medicament = conn.execute(
+                "SELECT prix_achat_min FROM medicaments WHERE id = ?", (medicament_id,)
+            ).fetchone()
+            conn.execute(
+                """
+                INSERT INTO lots (medicament_id, numero_lot, date_peremption, quantite, prix_achat_min)
+                VALUES (?, '', '', ?, ?)
+                """,
+                (medicament_id, ecart, medicament["prix_achat_min"]),
+            )
+            return
+        conn.execute(
+            "UPDATE lots SET quantite = quantite + ? WHERE id = ?",
+            (ecart, lots[0]["id"]),
+        )
+        return
+    a_retirer = -ecart
+    for lot in _lots_fefo(conn, medicament_id, seulement_disponibles=True):
+        if a_retirer <= 0:
+            break
+        pris = min(lot["quantite"], a_retirer)
+        conn.execute(
+            "UPDATE lots SET quantite = quantite - ? WHERE id = ?",
+            (pris, lot["id"]),
+        )
+        a_retirer -= pris
+    if a_retirer > 0:
+        raise ErreurStock("Le stock total des lots est inférieur à l'ajustement demandé.")
+    conn.execute(
+        "DELETE FROM lots WHERE medicament_id = ? AND quantite = 0", (medicament_id,)
+    )
+
+
+def sortir_lots_fefo(
+    conn: sqlite3.Connection,
+    medicament_id: int,
+    quantite: int,
+    *,
+    nom: str,
+) -> None:
+    """Retire une quantité des lots d'un article, du lot qui périme en premier (FEFO).
+
+    Refuse de sortir un lot périmé (date connue et dépassée au jour de
+    l'horloge Africa/Porto-Novo) : la vente est refusée tant que le lot n'a
+    pas été écarté par un inventaire. Chaque écriture est gardée
+    (quantite >= ?) : le total ne peut jamais devenir négatif.
+    """
+    lots = _lots_fefo(conn, medicament_id, seulement_disponibles=True)
+    total = sum(lot["quantite"] for lot in lots)
+    restant = quantite
+    for lot in lots:
+        if restant <= 0:
+            break
+        if lot["date_peremption"] and lot["date_peremption"] < horloge.date_porto_novo():
+            raise ErreurStock(
+                f"Lot {lot['numero_lot']} de « {nom} » périmé (péremption "
+                f"{lot['date_peremption']}) : écartez-le par un inventaire avant de vendre."
+            )
+        pris = min(lot["quantite"], restant)
+        curseur = conn.execute(
+            "UPDATE lots SET quantite = quantite - ? WHERE id = ? AND quantite >= ?",
+            (pris, lot["id"], pris),
+        )
+        if curseur.rowcount != 1:
+            raise ErreurStock(
+                f"Stock insuffisant pour « {nom} » : {total} disponible(s)."
+            )
+        restant -= pris
+    if restant > 0:
+        raise ErreurStock(f"Stock insuffisant pour « {nom} » : {total} disponible(s).")
+    conn.execute(
+        "DELETE FROM lots WHERE medicament_id = ? AND quantite = 0", (medicament_id,)
+    )
+
+
+def restaurer_lot_fefo(conn: sqlite3.Connection, medicament_id: int, quantite: int, *, vente_id: int) -> None:
+    """Remet une quantité annulée dans le lot qui périme en premier.
+
+    L'historique des ventes fige les prix, pas les lots : sans trace du lot
+    d'origine de la ligne, le retour se fait sur le lot le plus proche de la
+    péremption — les unités remises sortiront en premier (choix conservateur :
+    la péremption n'est jamais sous-estimée). S'il ne reste aucun lot, un lot
+    de retour est créé.
+    """
+    lots = _lots_fefo(conn, medicament_id, seulement_disponibles=True)
+    if lots:
+        conn.execute(
+            "UPDATE lots SET quantite = quantite + ? WHERE id = ?",
+            (quantite, lots[0]["id"]),
+        )
+        return
+    medicament = conn.execute(
+        "SELECT prix_achat_min FROM medicaments WHERE id = ?", (medicament_id,)
+    ).fetchone()
+    conn.execute(
+        """
+        INSERT INTO lots (medicament_id, numero_lot, date_peremption, quantite, prix_achat_min)
+        VALUES (?, ?, '', ?, ?)
+        """,
+        (medicament_id, f"RETOUR-{vente_id}", quantite, medicament["prix_achat_min"]),
+    )
 
 
 # --- Écriture -------------------------------------------------------------
@@ -213,6 +457,22 @@ def ajouter_medicament(
                 """,
                 {**valeurs, "dosage": str(dosage).strip(), "forme": str(forme).strip()},
             )
+            # Le stock initial vit dans un lot (lot d'ouverture) : le stock
+            # affiché est la somme des lots, y compris pour un nouvel article.
+            if valeurs["stock"] > 0:
+                conn.execute(
+                    """
+                    INSERT INTO lots (medicament_id, numero_lot, date_peremption, quantite, prix_achat_min)
+                    VALUES (?, ?, ?, ?, ?)
+                    """,
+                    (
+                        curseur.lastrowid,
+                        valeurs["numero_lot"] or "OUVERTURE",
+                        valeurs["date_peremption"],
+                        valeurs["stock"],
+                        valeurs["prix_achat_min"],
+                    ),
+                )
             journaliser_sans_commit(
                 conn, utilisateur_id, "ajout_medicament",
                 f"Ajout de « {valeurs['nom']} » ({valeurs['code']})",
@@ -230,6 +490,10 @@ def modifier_medicament(
     **champs: object,
 ) -> dict:
     """Modifie uniquement les champs fournis ; renvoie le médicament à jour."""
+    if "stock" in champs:
+        raise ErreurStock(
+            "Le stock ne se règle que par l'inventaire, une entrée ou une vente."
+        )
     inconnus = set(champs) - CHAMPS_MODIFIABLES
     if inconnus:
         raise ErreurStock(f"Champ(s) inconnu(s) : {', '.join(sorted(inconnus))}.")
@@ -239,7 +503,7 @@ def modifier_medicament(
     fusion = {**medicament, **champs}
     valeurs = valider_medicament(
         fusion["code"], fusion["nom"], fusion["prix_achat_min"],
-        fusion["prix_vente_min"], fusion["stock"], fusion["seuil_alerte"],
+        fusion["prix_vente_min"], _stock_total(conn, medicament_id), fusion["seuil_alerte"],
         numero_lot=fusion.get("numero_lot", ""),
         date_peremption=fusion.get("date_peremption", ""),
         fournisseur_id=fusion.get("fournisseur_id"),
@@ -279,6 +543,8 @@ def supprimer_medicament(
     medicament = obtenir_medicament(conn, medicament_id)
     try:
         with transaction(conn):
+            # Les lots partent avec l'article (sinon la clé étrangère refuserait).
+            conn.execute("DELETE FROM lots WHERE medicament_id = ?", (medicament_id,))
             conn.execute("DELETE FROM medicaments WHERE id = ?", (medicament_id,))
             journaliser_sans_commit(
                 conn, utilisateur_id, "suppression_medicament",
@@ -304,39 +570,48 @@ def reapprovisionner(
     tva_taux: object = 0,
     dci: str = "",
 ) -> dict:
-    """Ajoute du stock à un médicament et renvoie le médicament à jour.
+    """Ajoute du stock à un médicament (entrée directe) et renvoie l'article à jour.
 
-    Les informations de traçabilité fournies (lot, péremption, fournisseur)
-    mettent à jour la fiche produit ; chaque réception est journalisée.
+    La quantité reçue va dans un LOT : numéro de lot et date de péremption
+    sont obligatoires. Chaque entrée est journalisée avec sa traçabilité.
     """
     if isinstance(quantite, bool) or not isinstance(quantite, int) or quantite <= 0:
         raise ErreurStock("La quantité à réapprovisionner doit être un entier strictement positif.")
     medicament = obtenir_medicament(conn, medicament_id)
-    champs: dict[str, object] = {}
-    if str(numero_lot).strip():
-        champs["numero_lot"] = str(numero_lot).strip()
-    if str(date_peremption).strip():
-        champs["date_peremption"] = _valider_date(date_peremption)
+    lot = str(numero_lot).strip()
+    if not lot:
+        raise ErreurStock("Le numéro de lot est obligatoire à l'entrée en stock.")
+    if not str(date_peremption).strip():
+        raise ErreurStock("La date de péremption est obligatoire à l'entrée en stock.")
+    peremption = _valider_date(date_peremption)
+    fournisseur = None
     if fournisseur_id not in (None, "", 0):
-        champs["fournisseur_id"] = _normaliser_fournisseur(fournisseur_id)
-    with transaction(conn):
-        conn.execute(
-            "UPDATE medicaments SET stock = stock + ?, modifie_le = datetime('now') WHERE id = ?",
-            (quantite, medicament_id),
+        fournisseur = _normaliser_fournisseur(fournisseur_id)
+    with transaction(conn, immediate=True):
+        lot_id = trouver_ou_creer_lot(
+            conn, medicament_id, lot, peremption,
+            prix_achat_min=medicament["prix_achat_min"],
         )
-        if champs:
-            assignments = ", ".join(f"{champ} = ?" for champ in champs)
-            conn.execute(
-                f"UPDATE medicaments SET {assignments}, modifie_le = datetime('now') WHERE id = ?",
-                (*champs.values(), medicament_id),
-            )
+        conn.execute(
+            "UPDATE lots SET quantite = quantite + ? WHERE id = ?",
+            (quantite, lot_id),
+        )
+        conn.execute(
+            """
+            UPDATE medicaments SET numero_lot = ?, date_peremption = ?,
+                   fournisseur_id = COALESCE(?, fournisseur_id),
+                   modifie_le = datetime('now')
+            WHERE id = ?
+            """,
+            (lot, peremption, fournisseur, medicament_id),
+        )
         details = f"+{quantite} pour « {medicament['nom']} »"
-        if "numero_lot" in champs:
-            details += f" (lot {champs['numero_lot']})"
-        if "date_peremption" in champs:
-            details += f" (péremption {champs['date_peremption']})"
-        if "fournisseur_id" in champs:
-            details += f" (fournisseur n°{champs['fournisseur_id']})"
+        if lot:
+            details += f" (lot {lot})"
+        if peremption:
+            details += f" (péremption {peremption})"
+        if fournisseur is not None:
+            details += f" (fournisseur n°{fournisseur})"
         journaliser_sans_commit(conn, utilisateur_id, "reapprovisionnement", details)
     return obtenir_medicament(conn, medicament_id)
 
@@ -368,10 +643,9 @@ def enregistrer_inventaire(
                 raise ErreurStock("Le stock compté doit être un entier positif ou nul.")
             medicament = obtenir_medicament(conn, medicament_id)
             ecart = stock_reel - medicament["stock"]
-            conn.execute(
-                "UPDATE medicaments SET stock = ?, modifie_le = datetime('now') WHERE id = ?",
-                (stock_reel, medicament_id),
-            )
+            # L'écart est porté sur les lots (ordre FEFO) : les quantités ne se
+            # règlent qu'ici, jamais par modification directe du produit.
+            _appliquer_ecart_lots(conn, medicament_id, ecart)
             journaliser_sans_commit(
                 conn, utilisateur_id, "inventaire",
                 f"« {medicament['nom']} » : compté {stock_reel}, écart {ecart:+d}",

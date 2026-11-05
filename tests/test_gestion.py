@@ -678,7 +678,10 @@ def test_permissions_par_operation(client):
     assert r.json()["permissions"] == ["entree_stock"]
     # l'entrée passe…
     assert client.post(f"/api/medicaments/{identifiant}/reapprovisionner",
-                       headers=_entetes(jeton_ven), json={"quantite": 5}).status_code == 200
+                       headers=_entetes(jeton_ven), json={
+                           "quantite": 5, "numero_lot": "LOT-E",
+                           "date_peremption": "2028-01-01",
+                       }).status_code == 200
     # …mais pas la modification ni la suppression (opérations distinctes)
     assert client.put(f"/api/medicaments/{identifiant}", headers=_entetes(jeton_ven),
                       json={"stock": 99}).status_code == 403

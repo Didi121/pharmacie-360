@@ -7,6 +7,26 @@
 
 ---
 
+## Séance du 2026-11-05 (issue #12) — Chantier B, PR 2/3 : lots et FEFO
+
+**Ce qui a été fait** :
+- Table `lots` (numéro, péremption, quantité, prix d'achat). Le stock affiché
+  d'un article est la somme de ses lots. Un stock réel déjà en base devient un
+  lot d'ouverture, jamais une remise à zéro.
+- Réception et entrée en stock : lot et date de péremption obligatoires. Un
+  nouveau lot n'écrase plus le précédent. `changer_statut(recue)` refuse :
+  seule `receptionner_commande` entre le stock.
+- Vente FEFO : le lot qui périme en premier sort d'abord, garde `quantite >= ?`.
+  Un lot périmé (jour Africa/Porto-Novo) refuse la vente. L'annulation remet
+  les unités dans un lot.
+- `modifier_medicament` ne touche plus au stock (inventaire, entrée ou vente).
+
+**Tests** : 198 verts, dont 6 dans `tests/test_lots.py`.
+
+**Prochaine étape** : B3, journal avant/après sur les mouvements de stock.
+
+---
+
 ## Séance du 2026-11-04 (issue #14) — Chantier D : horloge unique, facture interne, avoirs ✅
 
 **Ce qui a été fait** :

@@ -240,3 +240,13 @@ de l'utilisateur.
   détail de la vente et dans la notification d'annulation. **TVA non touchée** (la
   règle « 0 = 18 % » attend le chantier G) — *vérif : 18 tests bonus, suite complète
   verte, web vérifié en navigateur réel, captures avant/après dans `captures/`*
+
+## Évolution issue #12 — Chantier B, PR 2/3 : lots et FEFO (2026-11-05)
+
+- [x] **E32** **Table `lots` + FEFO** : le stock affiché est la somme des lots ;
+  un article qui a déjà un stock réel reçoit un **lot d'ouverture** (jamais remis
+  à zéro) ; une réception ou une entrée exige lot et péremption ; la vente sort
+  le lot qui périme en premier et **refuse un lot périmé** ; `changer_statut(recue)`
+  n'entre plus le stock (seul « réceptionner ») ; le stock ne se règle plus par
+  modification du produit, seulement par inventaire, entrée ou vente ; annulation
+  restaure un lot — *vérif : 6 tests bonus, 198 tests verts*

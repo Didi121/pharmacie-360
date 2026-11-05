@@ -63,7 +63,10 @@ def main() -> None:
             print("7. Alertes de stock (sirop sous le seuil) :",
                   [m["nom"] for m in alertes], "\n")
 
-            stock.reapprovisionner(conn, p2, 40, utilisateur_id=identifiant)
+            stock.reapprovisionner(
+                conn, p2, 40, utilisateur_id=identifiant,
+                numero_lot="LOT-DEMO", date_peremption="2028-12-31",
+            )
             print(f"8. Réapprovisionnement : +40 sirops → stock {stock.obtenir_medicament(conn, p2)['stock']}.\n")
 
             print("9. Statistiques :", ventes.statistiques(conn))
