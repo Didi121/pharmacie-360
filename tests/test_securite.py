@@ -66,17 +66,18 @@ def test_nom_utilisateur_duplique(conn, pharmacien):
         securite.creer_utilisateur(conn, "DR.TEST", "autrepass123", "vendeur")
 
 
-# SEC-09 : un jeton valide se décode avec le bon id et le bon rôle.
+# SEC-09 : un jeton valide se décode avec le bon id, le bon rôle et un jti.
 def test_jeton_creation_decodage(pharmacien):
-    jeton = securite.creer_jeton(pharmacien, "pharmacien")
+    jeton, jti = securite.creer_jeton(pharmacien, "pharmacien")
     contenu = securite.decoder_jeton(jeton)
     assert contenu["id"] == pharmacien
     assert contenu["role"] == "pharmacien"
+    assert contenu["jti"] == jti
 
 
 # SEC-10 : un jeton altéré est refusé.
 def test_jeton_modifie(pharmacien):
-    jeton = securite.creer_jeton(pharmacien, "pharmacien")
+    jeton, _jti = securite.creer_jeton(pharmacien, "pharmacien")
     with pytest.raises(securite.ErreurAuthentification):
         securite.decoder_jeton(jeton + "x")
 

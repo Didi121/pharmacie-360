@@ -19,6 +19,23 @@ CREATE TABLE IF NOT EXISTS utilisateurs (
     cree_le           TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
+-- Sessions révocables côté serveur (chantier C, issue #13) : chaque jeton
+-- délivré à la connexion porte un identifiant « jti » et une ligne ici.
+-- Le serveur peut ainsi révoquer un jeton volé ou copié : la ligne est marquée
+-- (revoquee_le) à la déconnexion, au changement/réinitialisation du mot de
+-- passe et à la désactivation du compte. expire_le = fin de vie du jeton ;
+-- derniere_activite = dernière requête (l'inactivité est jugée PAR LE SERVEUR).
+CREATE TABLE IF NOT EXISTS sessions (
+    id                INTEGER PRIMARY KEY AUTOINCREMENT,
+    utilisateur_id    INTEGER NOT NULL REFERENCES utilisateurs(id) ON DELETE CASCADE,
+    jti               TEXT NOT NULL UNIQUE,
+    expire_le         TEXT NOT NULL,                 -- UTC (datetime('now') + durée du jeton)
+    revoquee_le       TEXT NOT NULL DEFAULT '',      -- UTC, vide = session encore valable
+    derniere_activite TEXT NOT NULL DEFAULT (datetime('now')),
+    cree_le           TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_sessions_utilisateur ON sessions (utilisateur_id);
+
 CREATE TABLE IF NOT EXISTS fournisseurs (
     id        INTEGER PRIMARY KEY AUTOINCREMENT,
     nom       TEXT NOT NULL UNIQUE,

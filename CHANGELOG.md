@@ -22,6 +22,23 @@
   transaction du client de vente corrigée (tout ou rien, 2 tests bonus → 119 tests verts),
   documents remis en cohérence avec le code.
 
+### 0.12.0 — Sessions révocables côté serveur (2026-11-05, chantier C, issue #13)
+- **Table `sessions`** (`utilisateur_id`, `jti`, `expire_le`, `revoquee_le`,
+  `derniere_activite`) : chaque jeton délivré à la connexion porte un `jti` aléatoire
+  et sa ligne en base. Créée automatiquement au démarrage sur les bases existantes ;
+  les anciens jetons (sans `jti`) sont refusés → chacun se reconnecte une fois.
+- **Révocation** : la connexion ouvre la ligne (et clôture les sessions déjà expirées
+  du compte) ; le bouton « sortie » du web (nouvelle route `POST /api/auth/deconnexion`),
+  le changement de mot de passe, la réinitialisation et la désactivation du compte
+  révoquent les sessions concernées : un jeton copié cesse immédiatement de fonctionner.
+- **Inactivité contrôlée par le serveur** : chaque requête rafraîchit
+  `derniere_activite` ; un jti resté sans requête au-delà de `PHARMACIE_INACTIVITE`
+  (900 s = 15 min par défaut) est refusé (401). Le minuteur local du web (E6.3) est retiré.
+- **Jeton en `sessionStorage` côté web** : il disparaît à la fermeture de l'onglet au
+  lieu de survivre dans `localStorage` ; le terminal garde le sien en mémoire (inchangé).
+- **Vérifié** : 20 tests bonus (SEC-11 à SEC-24, API-18 à API-23), suite complète verte
+  (265 tests), captures avant/après en navigateur réel (Firefox headless) dans `captures/`.
+
 ### 0.11.0 — Horloge unique, facture interne, avoirs (2026-11-04)
 - **Horloge unique `Africa/Porto-Novo`** (`serveur/core/horloge.py`) : le jour de
   caisse, l'année des numéros, le rapport de caisse et les statistiques partagent la

@@ -55,6 +55,25 @@ Colonne "Vérifié" à cocher quand le test est écrit ET passe.
 | SEC-09 | `test_jeton_creation_decodage` | un jeton valide se décode | contient le bon id et le bon rôle | ✅ |
 | SEC-10 | `test_jeton_modifie` | un jeton altéré est refusé | `ErreurAuthentification` | ✅ |
 
+#### SEC — sessions révocables (`tests/test_sessions.py`, chantier C, issue #13)
+
+| ID | Test (fonction pytest) | Ce qui est vérifié | Résultat attendu | Vérifié |
+|---|---|---|---|---|
+| SEC-11 | `test_jetons_portent_des_jti_uniques` | chaque jeton porte un `jti` unique | deux jetons = deux `jti` différents | ✅ |
+| SEC-12 | `test_ouvrir_session_cree_la_ligne` | la connexion ouvre une ligne `sessions` | ligne avec le bon `utilisateur_id`, `expire_le` ≈ maintenant + 12 h, `revoquee_le` vide | ✅ |
+| SEC-13 | `test_valider_session_rafraichit_lactivite` | chaque requête met à jour `derniere_activite` | la valeur change | ✅ |
+| SEC-14 | `test_session_revoquee_refusee` | une session révoquée (déconnexion) est refusée | `ErreurAuthentification` « révoquée » | ✅ |
+| SEC-15 | `test_session_expiree_refusee` | une session dont l'échéance est passée est refusée | `ErreurAuthentification` « expirée » | ✅ |
+| SEC-16 | `test_session_inactive_refusee` | une session inactive au-delà du délai est refusée (contrôle serveur) | `ErreurAuthentification` « expirée » | ✅ |
+| SEC-17 | `test_session_recemment_active_acceptee` | une activité récente est acceptée | aucune erreur | ✅ |
+| SEC-18 | `test_session_inconnue_refusee` | un `jti` inconnu est refusé | `ErreurAuthentification` « inconnue » | ✅ |
+| SEC-19 | `test_revoquer_sessions_toutes_les_sessions_du_compte` | la révocation ferme toutes les sessions du compte, pas celles des autres | 2 révoquées, 1 intacte | ✅ |
+| SEC-20 | `test_revoquer_sessions_expirees_uniquement` | à la connexion, seules les sessions déjà expirées sont clôturées | 1 clôturée, 1 intacte | ✅ |
+| SEC-21 | `test_changement_mot_de_passe_revoque_les_sessions` | changer son mot de passe révoque toutes ses sessions | session refusée, nouveau mot de passe accepté | ✅ |
+| SEC-22 | `test_reinitialisation_mot_de_passe_revoque_les_sessions` | la réinitialisation révoque aussi les sessions | session refusée | ✅ |
+| SEC-23 | `test_desactivation_revoque_les_sessions` | désactiver un compte révoque ses sessions | session refusée | ✅ |
+| SEC-24 | `test_jeton_sans_jti_refuse` | un jeton émis avant la table `sessions` (sans `jti`) est refusé | `ErreurAuthentification` | ✅ |
+
 ### STO — stock (`tests/test_stock.py`, phase 1)
 
 | ID | Test | Ce qui est vérifié | Résultat attendu | Vérifié |
@@ -108,6 +127,12 @@ Colonne "Vérifié" à cocher quand le test est écrit ET passe.
 | API-15 | `test_historique_ventes_reserve_pharmacien` | accès à l'historique | vendeur → 403, pharmacien → 200 | ✅ |
 | API-16 | `test_alertes_endpoint` | article sous le seuil | présent dans `GET /api/alertes` | ✅ |
 | API-17 | `test_stats_endpoint` | chiffres du tableau de bord | cohérents avec la base | ✅ |
+| API-18 | `test_deconnexion_revoque_le_jeton` | la déconnexion révoque le jeton côté serveur | 200 puis 401 « révoquée », ligne `sessions` datée | ✅ |
+| API-19 | `test_changement_mot_de_passe_revoque_toutes_les_sessions` | changer son mot de passe révoque toutes les sessions du compte | les deux jetons → 401, reconnexion avec le nouveau mot de passe | ✅ |
+| API-20 | `test_desactivation_revoque_les_sessions` | désactiver un compte révoque ses sessions | jeton du compte désactivé → 401 | ✅ |
+| API-21 | `test_inactivite_refusee_par_le_serveur` | l'inactivité est jugée par le serveur | `derniere_activite` dépassée → 401 « expirée » | ✅ |
+| API-22 | `test_chaque_requete_rafraichit_derniere_activite` | chaque requête rafraîchit `derniere_activite` | la valeur change | ✅ |
+| API-23 | `test_connexion_cree_et_nettoie_les_sessions` | la connexion crée une ligne par jeton et clôture les expirées | 3 lignes, l'expirée clôturée, l'ancien jeton expiré → 401 | ✅ |
 
 ### ANA — Analyses et exports des ventes (issue #8, tests **automatiques**)
 
@@ -216,6 +241,7 @@ Colonne "Vérifié" à cocher quand le test est écrit ET passe.
 | WEB-05 | Caisse tactile | une vente complète se fait au doigt | ✅ |
 | WEB-06 | Mise en page étroite | aucun défilement horizontal, boutons larges | ✅ |
 | WEB-07 | Temps réel | une vente faite au terminal apparaît sur le web sans recharger la page | ✅ |
+| WEB-08 | Session côté serveur (chantier C) | le jeton est dans `sessionStorage` (pas `localStorage`) ; la déconnexion révoque la session ; un onglet rouvert redemande la connexion ; un jeton révoqué répond 401 | ✅ |
 
 ### IA — assistant (phase 5)
 
@@ -255,16 +281,16 @@ Colonne "Vérifié" à cocher quand le test est écrit ET passe.
 
 | Groupe | Automatiques | Manuels | Total | État |
 |---|---|---|---|---|
-| SEC | 10 | 0 | 10 | 10/10 ✅ |
+| SEC | 24 | 0 | 24 | 24/24 ✅ |
 | STO | 12 | 0 | 12 | 12/12 ✅ |
 | VEN | 10 | 0 | 10 | 10/10 ✅ |
-| API | 17 | 0 | 17 | 17/17 ✅ |
+| API | 23 | 0 | 23 | 23/23 ✅ |
 | ANA | 18 | 0 | 18 | 18/18 ✅ |
 | AUT | 17 | 0 | 17 | 17/17 ✅ |
 | TUI | 0 | 8 | 8 | 8/8 ✅ |
-| WEB | 0 | 7 | 7 | 7/7 ✅ |
+| WEB | 0 | 8 | 8 | 8/8 ✅ |
 | IA | 0 | 6 | 6 | 5/6 🔄 |
 | SYS | 0 | 6 | 6 | 4/6 🔄 |
-| **Total** | **84** | **27** | **111** | **108/111** |
+| **Total** | **104** | **28** | **132** | **129/132** |
 
-Mettre à jour cette ligne à chaque session : `108/111 tests vérifiés`.
+Mettre à jour cette ligne à chaque session : `129/132 tests vérifiés`.

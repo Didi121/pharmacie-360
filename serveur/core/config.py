@@ -30,6 +30,9 @@ DIVISIONS_MONNAIE = int(os.getenv("PHARMACIE_DIVISIONS", "1"))
 # ⚠ En production, PHARMACIE_SECRET doit être défini dans .env (long et aléatoire).
 SECRET = os.getenv("PHARMACIE_SECRET", "secret-de-developpement-a-changer")
 DUREE_JETON_S = int(os.getenv("PHARMACIE_DUREE_JETON", "43200"))  # 12 heures
+# Inactivité maximale d'une session (table `sessions`) : au-delà, le serveur
+# refuse le jeton même si sa signature et son expiration sont encore valables.
+DUREE_INACTIVITE_S = int(os.getenv("PHARMACIE_INACTIVITE", "900"))  # 15 minutes
 COUT_BCRYPT = int(os.getenv("PHARMACIE_COUT_BCRYPT", "12"))
 
 # --- Assistant IA (phase 5) ---

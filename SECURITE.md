@@ -33,6 +33,13 @@ jamais montrer `.env`.
    est fait pour être relu.
 7. **L'assistant IA** ne reçoit que ce que la liste blanche autorise : jamais de prix
    d'achat, jamais de données personnelles, jamais la base entière.
+8. **Les sessions sont révocables côté serveur** (table `sessions`, chantier C) :
+   chaque jeton porte un `jti` et sa ligne en base. Déconnexion, changement ou
+   réinitialisation de mot de passe, désactivation d'un compte → le jeton est
+   révoqué, même s'il a été copié. L'inactivité (15 min par défaut, réglable par
+   `PHARMACIE_INACTIVITE` dans `.env`) est jugée par le serveur : un jeton resté
+   sans requête est refusé. Côté web, le jeton vit en `sessionStorage` (il disparaît
+   à la fermeture de l'onglet) ; le terminal le garde en mémoire.
 
 ---
 

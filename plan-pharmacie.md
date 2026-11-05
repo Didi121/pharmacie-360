@@ -165,7 +165,7 @@ pharmacie/
 | Interface mobile | HTML/CSS/JS **sans framework** | Léger, zéro dépendance, chargé instantanément |
 | Base de données | **SQLite** (module stdlib) | Zéro installation, un seul fichier, largement suffisant pour une pharmacie |
 | Mots de passe | **bcrypt** | Hachage lent = résistant aux attaques par dictionnaire |
-| Sessions | **PyJWT** (jetons signés) | Connexion valide N heures sans stocker de session serveur |
+| Sessions | **PyJWT** (jetons signés) + table **`sessions`** côté serveur | Chaque jeton porte un `jti` dont la ligne en base permet révocation et contrôle d'inactivité |
 | Appels HTTP | **httpx** | Client moderne, synchrone + asynchrone |
 | Configuration | `python-dotenv` + fichier `.env` | Secrets jamais versionnés dans git |
 | Tests | **pytest** (+ TestClient FastAPI) | Garantit la robustesse à chaque évolution |
@@ -284,6 +284,7 @@ Tous les échanges passent par **JSON** sur HTTP(S). Authentification par en-tê
 |---|---|---|---|
 | GET | `/health` | public | État du serveur (alias de `/api/sante` pour les outils de surveillance) |
 | POST | `/api/auth/connexion` | public | Connexion → renvoie un jeton (protégée contre la force brute : 429) |
+| POST | `/api/auth/deconnexion` | connecté | Déconnexion → révoque la session courante côté serveur |
 | POST | `/api/auth/comptes` | permission `gerer_acces` | Créer un compte utilisateur |
 | GET | `/api/auth/comptes` | permission `gerer_acces` | Lister les comptes (jamais les mots de passe) |
 | POST | `/api/auth/mot_de_passe` | connecté | Changer SON mot de passe |
@@ -332,7 +333,7 @@ Les données de santé imposent une discipline stricte :
 | Menace | Parade |
 |---|---|
 | Vol de mot de passe | hachage **bcrypt** ; jamais stocké en clair |
-| Session volée | jetons **JWT signés** avec expiration (12 h) et secret dans `.env` |
+| Session volée | jetons **JWT signés** avec expiration (12 h), secret dans `.env`, **table `sessions`** : chaque jeton porte un `jti` révocable à la déconnexion / au changement de mot de passe / à la désactivation, et l'inactivité est jugée par le serveur (`derniere_activite`, 15 min) ; le jeton web vit en `sessionStorage` (il meurt avec l'onglet) |
 | Accès non autorisé | **rôles** : `pharmacien` / `assistant` / `vendeur` / `caissier` avec des préréglages de modules et de permissions, remplacés par des listes explicites cochables par compte (appliquées à tous les rôles) ; une seule permission d'administration : `gerer_acces` |
 | Espionnage réseau | **HTTPS** partout (assuré par Tailscale à distance) |
 | Intrusion silencieuse | **journal d'audit** : qui a fait quoi, quand |
@@ -455,6 +456,20 @@ l'utilisateur) et la phase 6 est en cours (voir `suivi-progression.md` : **39/45
 §2, §6, §9 et §10.
 
 ## 14. Évolutions du plan (consignées au fil de l'eau)
+
+- **2026-11-05 (issue #13, chantier C)** — Sessions révocables côté serveur :
+  **table `sessions`** (`utilisateur_id`, `jti`, `expire_le`, `revoquee_le`,
+  `derniere_activite`), créée automatiquement au démarrage sur les bases existantes
+  (retro-compatibilité : chacun se reconnecte une fois, les anciens jetons sans `jti`
+  étant refusés). Chaque jeton porte un **`jti`** ; **la connexion** ouvre la ligne (et
+  clôture les sessions déjà expirées du compte), **le changement de mot de passe, la
+  réinitialisation, la désactivation du compte et la déconnexion** (`POST
+  /api/auth/deconnexion`) la **révoquent**. **L'inactivité est contrôlée par le serveur** :
+  chaque requête rafraîchit `derniere_activite` et un jti resté sans requête au-delà de
+  `PHARMACIE_INACTIVITE` (900 s = 15 min par défaut) est rejeté — le minuteur local du
+  web (E6.3) est retiré. Le jeton web passe de `localStorage` à **`sessionStorage`**
+  (il disparaît à la fermeture de l'onglet) ; le terminal garde le sien en mémoire,
+  inchangé.
 
 - **2026-11-04 (issue #14, chantier D)** — Horloge unique, facture honnête, avoirs :
   (1) **une seule horloge `Africa/Porto-Novo`** (`serveur/core/horloge.py`, UTC+1 sans
