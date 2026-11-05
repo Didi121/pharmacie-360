@@ -53,8 +53,14 @@ app = FastAPI(
 
 @app.get("/api/sante")
 def sante() -> dict:
-    """État du serveur + profil monnaie que tous les clients utilisent pour afficher les prix."""
-    return {"etat": "ok", "monnaie": config.profil_monnaie()}
+    """État du serveur + profils monnaie et fiscalité que tous les clients
+    utilisent pour afficher les prix et les taux (l'AIB exact est toujours
+    calculé côté serveur)."""
+    return {
+        "etat": "ok",
+        "monnaie": config.profil_monnaie(),
+        "fiscalite": config.profil_fiscalite(),
+    }
 
 
 @app.get("/health")

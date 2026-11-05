@@ -29,6 +29,9 @@ class ErreurAnalyse(Exception):
 # au pharmacien) : c'est une permission, pas un test sur le rôle.
 CHAMPS_COUTS: frozenset[str] = frozenset({
     "prix_achat_min", "marge_min", "marge_jour_min", "valeur_stock_achat_min",
+    # Chantier K : le bloc « fiscal » d'une entrée/réception (HT, TVA, AIB, TTC
+    # de la facture fournisseur) est un coût d'achat comme les autres.
+    "fiscal",
 })
 
 

@@ -114,7 +114,13 @@ def reapprovisionner(
     autorise: dict = Depends(dependances.exiger_permission("entree_stock")),
     conn: sqlite3.Connection = Depends(dependances.obtenir_connexion),
 ):
-    """Entrée de stock : quantité reçue + traçabilité (lot, péremption, fournisseur)."""
+    """Entrée de stock : quantité reçue + traçabilité (lot, péremption, fournisseur).
+
+    Chantier K (issue #33), en une seule validation : le prix public est
+    accepté de tout compte qui a « entree_stock » ; le prix d'achat et le
+    montant HT ne s'appliquent qu'avec la permission « voir_prix_achat »
+    (sans elle, ils sont ignorés : les prix d'achat ne bougent pas).
+    """
     try:
         return analyses.masquer_couts(
             stock.reapprovisionner(
@@ -123,6 +129,12 @@ def reapprovisionner(
                 numero_lot=demande.numero_lot,
                 date_peremption=demande.date_peremption,
                 fournisseur_id=demande.fournisseur_id,
+                prix_achat_min=demande.prix_achat_min,
+                prix_vente_min=demande.prix_vente_min,
+                montant_ht_min=demande.montant_ht_min,
+                appliquer_prix_achat=(
+                    "voir_prix_achat" in autorise.get("permissions", [])
+                ),
             ),
             permissions=autorise.get("permissions"),
         )

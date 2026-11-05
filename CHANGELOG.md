@@ -9,6 +9,28 @@
 
 ## À venir (non publié)
 
+### 0.15.0 — Réception/entrée : prix d'achat, prix public, AIB (2026-11-05, chantier K, issue #33)
+- **Une seule validation** : entrée (`POST /medicaments/{id}/reapprovisionner`) et
+  réception (`POST /commandes/{id}/receptionner`) appliquent stock + prix + journal
+  + facture fournisseur dans UNE transaction (pas de brouillon ni de confirmation).
+- **Prix sur chaque ligne reçue** : `prix_achat_min` et `prix_vente_min` facultatifs.
+  Achat saisi → met à jour le produit ET le `prix_achat_min` du lot reçu ; prix
+  public saisi → valeur exacte conservée ; PP vide + achat saisi → achat × 1,31
+  (arrondi au franc). Journal : ancien → nouveau prix en plus de l'entrée de stock.
+- **Permissions** : prix public toujours saisissable (web et terminal) pour qui a
+  `entree_stock` / `recevoir_commande` ; prix d'achat et HT seulement avec
+  `voir_prix_achat` (sans elle, le serveur les ignore : l'entrée réussit, les prix
+  d'achat ne bougent pas).
+- **AIB paramétrable** : taux en configuration (`PHARMACIE_AIB_MARCHANDISES_IFU`
+  = 1 %, `PHARMACIE_AIB_PRESTATIONS_IFU` = 3 %, `PHARMACIE_AIB_SANS_IFU` = 5 %),
+  exposés via `/api/sante`. Chaque entrée/réception enregistre HT (saisi ou calculé
+  quantité × achat), TVA (taux du produit, -1 = exonéré), AIB (selon l'indicateur
+  **IFU actif** du fournisseur, case sur sa fiche, défaut actif → 1 %) et TTC dans
+  la même transaction (tables `factures_fournisseurs` + `lignes_facture_fournisseur`,
+  montants entiers FCFA). Net à payer = TTC − AIB (retenue à la source).
+- **Vérifié** : API-34 à API-47 + TUI-12/TUI-13 (tests automatiques), captures
+  avant/après en navigateur réel dans `captures/`.
+
 ### 0.14.0 — Registre des stupéfiants, append-only (2026-11-05, chantier F, issue #16)
 - **Classification réglementaire à trois listes** : le booléen `controle` est
   remplacé par le champ `liste` (« 1 » = délivrance sur ordonnance, « 2 » = délivrance

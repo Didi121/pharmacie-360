@@ -85,10 +85,19 @@ class DemandeModificationMedicament(BaseModel):
 
 
 class DemandeReapprovisionnement(BaseModel):
+    """Entrée de stock : quantité + traçabilité + prix facultatifs (chantier K).
+
+    prix_achat_min / prix_vente_min / montant_ht_min : absents = « ne pas
+    toucher » (le serveur calcule vente = achat × 1,31 si l'achat est saisi
+    sans vente, et HT = quantité × achat si le HT n'est pas saisi).
+    """
     quantite: int = Field(gt=0)
     numero_lot: str = Field(default="", max_length=100)
     date_peremption: str = Field(default="", max_length=10)
     fournisseur_id: int | None = Field(default=None, gt=0)
+    prix_achat_min: int | None = Field(default=None, ge=0)
+    prix_vente_min: int | None = Field(default=None, ge=0)
+    montant_ht_min: int | None = Field(default=None, ge=0)
 
 
 class DemandeOrdonnance(BaseModel):
@@ -139,12 +148,14 @@ class DemandeFournisseur(BaseModel):
     nom: str = Field(min_length=1, max_length=128)
     telephone: str = Field(default="", max_length=32)
     email: str = Field(default="", max_length=128)
+    ifu_actif: bool = True
 
 
 class DemandeModificationFournisseur(BaseModel):
     nom: str | None = Field(default=None, min_length=1, max_length=128)
     telephone: str | None = Field(default=None, max_length=32)
     email: str | None = Field(default=None, max_length=128)
+    ifu_actif: bool | None = Field(default=None)
 
 
 class DemandeClient(BaseModel):
@@ -167,10 +178,14 @@ class DemandeStatutCommande(BaseModel):
 
 
 class LigneReception(BaseModel):
+    """Une ligne (un lot) de réception, avec les prix facultatifs du chantier K."""
     medicament_id: int = Field(gt=0)
     quantite: int = Field(gt=0)
     numero_lot: str = Field(default="", max_length=100)
     date_peremption: str = Field(default="", max_length=10)
+    prix_achat_min: int | None = Field(default=None, ge=0)
+    prix_vente_min: int | None = Field(default=None, ge=0)
+    montant_ht_min: int | None = Field(default=None, ge=0)
 
 
 class DemandeReception(BaseModel):

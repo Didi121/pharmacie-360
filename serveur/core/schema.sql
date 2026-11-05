@@ -41,6 +41,7 @@ CREATE TABLE IF NOT EXISTS fournisseurs (
     nom       TEXT NOT NULL UNIQUE,
     telephone TEXT NOT NULL DEFAULT '',
     email     TEXT NOT NULL DEFAULT '',
+    ifu_actif INTEGER NOT NULL DEFAULT 1 CHECK (ifu_actif IN (0, 1)),  -- IFU actif → AIB 1 % sur les marchandises ; désactivé → 5 %
     cree_le   TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
@@ -135,6 +136,41 @@ CREATE TABLE IF NOT EXISTS compteurs (
     cle    TEXT PRIMARY KEY,
     valeur INTEGER NOT NULL DEFAULT 0
 );
+
+-- Factures fournisseurs (chantier K, issue #33) : chaque entrée en stock ou
+-- réception de commande enregistre, DANS LA MÊME transaction que le stock et
+-- les prix, les montants fiscaux de la facture fournisseur : HT, TVA, AIB
+-- (acompte sur impôt) et TTC. Montants entiers FCFA, jamais de flottants.
+-- Le « net à payer » au fournisseur se lit TTC − AIB (l'AIB est retenu à la
+-- source par l'acheteur et reversé à l'administration).
+-- Comme le registre officiel : fournisseur_id et medicament_id sont de simples
+-- entiers SANS clé étrangère — supprimer une fiche fournisseur ou un produit
+-- ne change jamais une facture déjà enregistrée (le journal garde les noms).
+CREATE TABLE IF NOT EXISTS factures_fournisseurs (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    commande_id     INTEGER,                 -- la commande réceptionnée ; NULL pour une entrée directe
+    fournisseur_id  INTEGER,
+    utilisateur_id  INTEGER REFERENCES utilisateurs(id) ON DELETE SET NULL,
+    montant_ht_min  INTEGER NOT NULL DEFAULT 0,
+    tva_min         INTEGER NOT NULL DEFAULT 0,
+    aib_min         INTEGER NOT NULL DEFAULT 0,
+    ttc_min         INTEGER NOT NULL DEFAULT 0,
+    cree_le         TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS lignes_facture_fournisseur (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    facture_id      INTEGER NOT NULL REFERENCES factures_fournisseurs(id) ON DELETE CASCADE,
+    medicament_id   INTEGER NOT NULL,
+    quantite        INTEGER NOT NULL CHECK (quantite > 0),
+    prix_achat_min  INTEGER NOT NULL DEFAULT 0,  -- le prix d'achat appliqué à la ligne
+    montant_ht_min  INTEGER NOT NULL DEFAULT 0,
+    tva_min         INTEGER NOT NULL DEFAULT 0,
+    aib_min         INTEGER NOT NULL DEFAULT 0,
+    ttc_min         INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS idx_lignes_facture_fournisseur
+    ON lignes_facture_fournisseur (facture_id);
 
 -- Lots de réception : le stock affiché d'un article est la SOMME des
 -- quantités de ses lots. medicaments.stock n'est plus la référence.

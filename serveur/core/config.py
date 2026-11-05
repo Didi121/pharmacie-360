@@ -55,6 +55,25 @@ AVOIR_PREFIXE = "A"
 # le surcharger (champ tva_taux, 0 = taux global).
 TVA_TAUX = float(os.getenv("PHARMACIE_TVA", "0.18"))
 
+# Le même taux de TVA en pour cent ENTIER (18 par défaut), pour calculer la TVA
+# des factures fournisseurs sans jamais de flottant monétaire : TVA = arrondi au
+# franc de HT × TVA_TAUX_POURCENT / 100.
+TVA_TAUX_POURCENT = int(round(TVA_TAUX * 100))
+
+# --- AIB (Acompte sur Impôt assis sur les Bénéfices, chantier K, issue #33) ---
+# Sur les factures FOURNISSEURS (réception / entrée), l'AIB se calcule et se
+# totalise. Les taux vivent ici, en pour cent ENTIERS, modifiables par variables
+# d'environnement sans toucher à la logique (comme PHARMACIE_TVA) :
+#   - PHARMACIE_AIB_MARCHANDISES_IFU (défaut 1) : 1 % du HT pour les marchandises
+#     d'un fournisseur dont l'IFU est actif ;
+#   - PHARMACIE_AIB_PRESTATIONS_IFU (défaut 3) : 3 % du HT pour les prestations
+#     d'un fournisseur avec IFU (réservé à un usage futur, rien n'entre en stock) ;
+#   - PHARMACIE_AIB_SANS_IFU (défaut 5) : 5 % du HT quand l'IFU est absent/désactivé.
+# AIB = arrondi au franc de HT × taux / 100 (entiers FCFA, jamais de flottant).
+AIB_MARCHANDISES_IFU_POURCENT = int(os.getenv("PHARMACIE_AIB_MARCHANDISES_IFU", "1"))
+AIB_PRESTATIONS_IFU_POURCENT = int(os.getenv("PHARMACIE_AIB_PRESTATIONS_IFU", "3"))
+AIB_SANS_IFU_POURCENT = int(os.getenv("PHARMACIE_AIB_SANS_IFU", "5"))
+
 # Coefficient du prix public des médicaments : PPV = arrondi(achat × 1,31).
 # Stocké en fraction entière (131 / 100) : jamais de flottant sur un montant.
 COEFFICIENT_PRIX_PUBLIC_NUMERATEUR = 131
@@ -81,4 +100,16 @@ def profil_monnaie() -> dict:
             "numerateur": COEFFICIENT_PRIX_PUBLIC_NUMERATEUR,
             "denominateur": COEFFICIENT_PRIX_PUBLIC_DENOMINATEUR,
         },
+    }
+
+
+def profil_fiscalite() -> dict:
+    """Les taux fiscaux des factures fournisseurs (via /api/sante), en pour cent
+    entiers : le web et le terminal peuvent afficher le taux applicable (l'AIB
+    exact reste calculé CÔTÉ SERVEUR, jamais côté client)."""
+    return {
+        "tva_pourcent": TVA_TAUX_POURCENT,
+        "aib_marchandises_ifu_pourcent": AIB_MARCHANDISES_IFU_POURCENT,
+        "aib_prestations_ifu_pourcent": AIB_PRESTATIONS_IFU_POURCENT,
+        "aib_sans_ifu_pourcent": AIB_SANS_IFU_POURCENT,
     }

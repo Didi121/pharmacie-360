@@ -8,9 +8,10 @@ from __future__ import annotations
 
 import sqlite3
 
+from . import fiscalite
 from .base_donnees import transaction
 from .securite import journaliser_sans_commit
-from .stock import _stock_lots, _stock_total, _valider_date, trouver_ou_creer_lot
+from .stock import _stock_lots, _stock_total, _valider_date, prix_public, trouver_ou_creer_lot
 
 STATUTS: tuple[str, ...] = ("brouillon", "envoyee", "recue")
 
@@ -203,21 +204,39 @@ def supprimer_commande(
         )
 
 
+def _entier_prix(valeur: object, libelle: str) -> int:
+    """Refuse tout ce qui n'est pas un entier positif ou nul (prix d'une ligne)."""
+    if isinstance(valeur, bool) or not isinstance(valeur, int) or valeur < 0:
+        raise ErreurCommande(f"{libelle} doit être un entier positif ou nul.")
+    return valeur
+
+
 def receptionner_commande(
     conn: sqlite3.Connection,
     commande_id: int,
     lignes: list[dict],
     *,
     utilisateur_id: int | None = None,
+    appliquer_prix_achat: bool = True,
 ) -> dict:
     """Réceptionne une commande émise : les quantités RÉELLEMENT livrées entrent en stock.
 
     lignes : liste de {"medicament_id": int, "quantite": int, "numero_lot": str,
-    "date_peremption": str}. Le numéro de lot ET la date de péremption sont
-    obligatoires sur chaque ligne : chaque réception crée (ou complète) un lot
-    dédié — un nouveau lot n'écrase plus jamais le lot précédent. envoye_le
-    n'est pas réécrit. Chaque réception est journalisée avec le numéro de
-    commande et la traçabilité (lot + péremption).
+    "date_peremption": str} + champs facultatifs du chantier K (issue #33) :
+    "prix_achat_min", "prix_vente_min" (prix public), "montant_ht_min". Le
+    numéro de lot ET la date de péremption sont obligatoires sur chaque ligne :
+    chaque réception crée (ou complète) un lot dédié — un nouveau lot n'écrase
+    plus jamais le lot précédent. envoye_le n'est pas réécrit. Chaque réception
+    est journalisée avec le numéro de commande et la traçabilité (lot + péremption).
+
+    En UNE seule validation : le prix d'achat saisi met à jour le produit et le
+    prix_achat_min du lot ; le prix public saisi est conservé exactement (vide +
+    achat saisi → achat × 1,31) ; le montant HT saisi (ou calculé quantité ×
+    achat appliqué) donne TVA, AIB (selon l'IFU du fournisseur de la commande)
+    et TTC, enregistrés dans la même transaction (table factures_fournisseurs).
+
+    appliquer_prix_achat=False (compte sans « voir_prix_achat ») : la réception
+    reste possible mais les prix d'achat et le HT envoyés sont ignorés.
     """
     commande = obtenir_commande(conn, commande_id)
     if commande["statut"] != "envoyee":
@@ -225,15 +244,51 @@ def receptionner_commande(
     if not lignes:
         raise ErreurCommande("La réception est vide.")
     medicaments_commande = {l["medicament_id"] for l in commande["lignes"]}
+    # Prix facultatifs validés AVANT la transaction (tout ou rien) ; sans la
+    # permission « voir_prix_achat », l'achat et le HT envoyés sont ignorés.
+    lignes_preparees: list[dict] = []
+    for ligne in lignes:
+        try:
+            medicament_id = int(ligne["medicament_id"])
+            quantite = int(ligne["quantite"])
+        except (KeyError, TypeError, ValueError) as exc:
+            raise ErreurCommande(
+                "Chaque ligne doit contenir medicament_id et quantite (entiers)."
+            ) from exc
+        prix_achat = ligne.get("prix_achat_min")
+        prix_vente = ligne.get("prix_vente_min")
+        montant_ht = ligne.get("montant_ht_min")
+        if prix_achat is not None:
+            prix_achat = _entier_prix(prix_achat, "Le prix d'achat")
+        if prix_vente is not None:
+            prix_vente = _entier_prix(prix_vente, "Le prix de vente")
+        if montant_ht is not None:
+            montant_ht = _entier_prix(montant_ht, "Le montant HT")
+        if not appliquer_prix_achat:
+            prix_achat = None
+            montant_ht = None
+        lignes_preparees.append({
+            "medicament_id": medicament_id,
+            "quantite": quantite,
+            "numero_lot": str(ligne.get("numero_lot", "")).strip(),
+            "date_peremption": str(ligne.get("date_peremption", "")).strip(),
+            "prix_achat_min": prix_achat,
+            "prix_vente_min": prix_vente,
+            "montant_ht_min": montant_ht,
+        })
+    # L'AIB suit l'IFU du fournisseur de la COMMANDE (la facture est la sienne).
+    ifu_actif = fiscalite.ifu_fournisseur_connu(conn, commande["fournisseur_id"])
+    montants_lignes: list[dict] = []
     with transaction(conn, immediate=True):
-        for ligne in lignes:
-            try:
-                medicament_id = int(ligne["medicament_id"])
-                quantite = int(ligne["quantite"])
-            except (KeyError, TypeError, ValueError) as exc:
-                raise ErreurCommande(
-                    "Chaque ligne doit contenir medicament_id et quantite (entiers)."
-                ) from exc
+        # La facture fournisseur de la réception : une seule pour toute la
+        # commande, ses lignes sont ajoutées au fil des lots reçus.
+        facture_id = fiscalite.creer_facture_sans_commit(
+            conn, commande_id=commande_id, fournisseur_id=commande["fournisseur_id"],
+            utilisateur_id=utilisateur_id,
+        )
+        for ligne in lignes_preparees:
+            medicament_id = ligne["medicament_id"]
+            quantite = ligne["quantite"]
             if medicament_id not in medicaments_commande:
                 raise ErreurCommande(
                     f"L'article n°{medicament_id} ne fait pas partie de la commande n°{commande_id}."
@@ -243,8 +298,8 @@ def receptionner_commande(
             medicament = conn.execute(
                 "SELECT * FROM medicaments WHERE id = ?", (medicament_id,)
             ).fetchone()
-            lot = str(ligne.get("numero_lot", "")).strip()
-            peremption = str(ligne.get("date_peremption", "")).strip()
+            lot = ligne["numero_lot"]
+            peremption = ligne["date_peremption"]
             if not lot:
                 raise ErreurCommande(
                     f"Ligne « {medicament['nom']} » : le numéro de lot est obligatoire."
@@ -254,6 +309,19 @@ def receptionner_commande(
                     f"Ligne « {medicament['nom']} » : la date de péremption est obligatoire."
                 )
             peremption = _valider_date(peremption)
+            # Prix appliqués à la ligne : l'achat saisi (ou l'existant), et la
+            # vente saisie — sinon recalculée × 1,31 si un achat est saisi.
+            achat_final = (
+                medicament["prix_achat_min"]
+                if ligne["prix_achat_min"] is None
+                else ligne["prix_achat_min"]
+            )
+            if ligne["prix_vente_min"] is not None:
+                vente_final = ligne["prix_vente_min"]
+            elif ligne["prix_achat_min"] is not None:
+                vente_final = prix_public(achat_final)
+            else:
+                vente_final = medicament["prix_vente_min"]
             # L'ancien stock est relu DANS la transaction (verrou déjà pris) :
             # la valeur journalisée (avant) précède bien la ligne de réception.
             avant = _stock_total(conn, medicament_id)
@@ -261,12 +329,17 @@ def receptionner_commande(
             # nouveau lot si ce numéro n'existe pas encore pour l'article).
             lot_id = trouver_ou_creer_lot(
                 conn, medicament_id, lot, peremption,
-                prix_achat_min=medicament["prix_achat_min"],
+                prix_achat_min=achat_final,
             )
             conn.execute(
-                "UPDATE lots SET quantite = quantite + ? WHERE id = ?",
-                (quantite, lot_id),
+                "UPDATE lots SET quantite = quantite + ?, prix_achat_min = ? WHERE id = ?",
+                (quantite, achat_final, lot_id),
             )
+            if ligne["prix_achat_min"] is not None or ligne["prix_vente_min"] is not None:
+                conn.execute(
+                    "UPDATE medicaments SET prix_achat_min = ?, prix_vente_min = ? WHERE id = ?",
+                    (achat_final, vente_final, medicament_id),
+                )
             conn.execute(
                 """
                 UPDATE medicaments SET numero_lot = ?, date_peremption = ?,
@@ -276,10 +349,46 @@ def receptionner_commande(
                 (lot, peremption, medicament_id),
             )
             apres = avant + quantite
+            # Facture fournisseur : HT saisi ou calculé (quantité × achat appliqué),
+            # puis TVA, AIB et TTC enregistrés dans la même transaction.
+            montant_ht = (
+                quantite * achat_final
+                if ligne["montant_ht_min"] is None
+                else ligne["montant_ht_min"]
+            )
+            montants = fiscalite.enregistrer_ligne_facture_sans_commit(
+                conn, facture_id=facture_id, medicament_id=medicament_id,
+                quantite=quantite, prix_achat_min=achat_final,
+                tva_taux_produit=medicament["tva_taux"], montant_ht_min=montant_ht,
+                ifu_actif=ifu_actif,
+            )
+            montants_lignes.append(montants)
+            # Le journal porte la réception (avant/apres), les changements de
+            # prix (ancien → nouveau) et les montants fiscaux de la ligne.
             details = (
                 f"Réception commande n°{commande_id} : +{quantite} pour « {medicament['nom']} »"
                 f" (stock {avant} → {apres}, lot {lot}, péremption {peremption})"
             )
+            changements = []
+            if (
+                ligne["prix_achat_min"] is not None
+                and ligne["prix_achat_min"] != medicament["prix_achat_min"]
+            ):
+                changements.append(
+                    f"prix d'achat : {medicament['prix_achat_min']} → {achat_final}"
+                )
+            if vente_final != medicament["prix_vente_min"]:
+                changements.append(
+                    f"prix de vente : {medicament['prix_vente_min']} → {vente_final}"
+                )
+            if changements:
+                details += " (" + "; ".join(changements) + ")"
+            if montant_ht > 0:
+                details += (
+                    f" — facture fournisseur : HT {montants['montant_ht_min']}, "
+                    f"TVA {montants['tva_min']}, AIB {montants['aib_min']}, "
+                    f"TTC {montants['ttc_min']}"
+                )
             journaliser_sans_commit(
                 conn, utilisateur_id, "reception_commande", details,
                 avant=avant, apres=apres,
@@ -290,4 +399,7 @@ def receptionner_commande(
             "UPDATE commandes SET statut = 'recue' WHERE id = ?",
             (commande_id,),
         )
-    return obtenir_commande(conn, commande_id)
+        totaux = fiscalite.cloturer_facture_sans_commit(conn, facture_id, montants_lignes)
+    resultat = obtenir_commande(conn, commande_id)
+    resultat["fiscal"] = totaux
+    return resultat

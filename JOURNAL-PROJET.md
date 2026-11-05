@@ -7,6 +7,51 @@
 
 ---
 
+## Séance du 2026-11-05 (issue #33) — Chantier K : réception et entrée — prix d'achat, prix public, AIB
+
+**Ce qui a été fait** :
+- **Une seule validation** : entrée (`POST /medicaments/{id}/reapprovisionner`) et
+  réception (`POST /commandes/{id}/receptionner`) appliquent stock + prix + journal
+  + facture fournisseur dans UNE transaction — aucun brouillon ni second clic
+  (l'inventaire en deux temps reste tel quel).
+- **Prix sur chaque ligne reçue** : `prix_achat_min`, `prix_vente_min` (prix public)
+  et `montant_ht_min` facultatifs. Achat saisi → met à jour le produit ET le
+  `prix_achat_min` du lot reçu ; PP saisi → valeur exacte conservée ; PP vide +
+  achat saisi → achat × 1,31 (arrondi au franc, calcul entier existant) ; rien de
+  saisi → rien ne change. Journal : ancien → nouveau prix (détails) en plus de
+  l'entrée de stock (avant/apres).
+- **Permissions** : le prix public est TOUJOURS saisissable pour qui a
+  `entree_stock` / `recevoir_commande` (web et terminal) ; l'achat et le HT ne
+  s'appliquent qu'avec `voir_prix_achat` — sans elle, le serveur les IGNORE
+  (l'entrée réussit, les prix d'achat ne bougent pas, le bloc « fiscal » ne part pas).
+- **AIB paramétrable** : taux en configuration (`PHARMACIE_AIB_MARCHANDISES_IFU`
+  = 1 %, `PHARMACIE_AIB_PRESTATIONS_IFU` = 3 %, `PHARMACIE_AIB_SANS_IFU` = 5 %),
+  exposés via `/api/sante`. Sur chaque entrée/réception : HT saisi ou calculé
+  (quantité × achat appliqué), TVA au taux du produit (18 % global, -1 = exonéré),
+  AIB selon l'indicateur **IFU actif** du fournisseur (case sur sa fiche web,
+  défaut actif → 1 %), TTC — le tout ENREGISTRÉ dans la même transaction (tables
+  `factures_fournisseurs` + `lignes_facture_fournisseur`, montants entiers FCFA,
+  jamais de flottant ; net à payer = TTC − AIB, l'AIB est retenu à la source).
+
+**Décisions prises** :
+- Les taux vivent en pour cent ENTIERS dans la configuration (pas de flottant
+  monétaire) ; la TVA globale reste `PHARMACIE_TVA` (0.18), convertie en 18 pour
+  les calculs des factures fournisseurs.
+- Sans `voir_prix_achat`, les champs de coût envoyés par un client sont ignorés
+  (pas refusés) : conforme à « les prix ne bougent pas » et aux écrans qui les
+  masquent ; le prix public, lui, reste accepté.
+- Chaque entrée et chaque réception crée sa facture fournisseur (même à HT nul) :
+  la table reflète fidèlement chaque opération de réception.
+
+**Tests** : 17 nouveaux (`tests/test_reception_prix_aib.py` : API-34 à API-47 +
+TUI-12/TUI-13), suite complète à vérifier, captures avant/après en navigateur réel
+prévues dans `captures/`.
+
+**Prochaine étape** : revue de la PR (chantier K), puis chantier suivant à la
+demande de l'utilisateur.
+
+---
+
 ## Séance du 2026-11-05 (issue #16) — Chantier F : registre des stupéfiants, append-only ✅
 
 **Ce qui a été fait** :

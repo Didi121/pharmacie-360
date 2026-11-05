@@ -76,7 +76,7 @@
 
       <div id="vue-entrees" class="vue-interne cache">
         <h2>📥 Entrées en stock</h2>
-        <p class="sous-titre">Réception de marchandise : fournisseur, quantité reçue, n° de lot et péremption par article.</p>
+        <p class="sous-titre">Réception de marchandise : fournisseur, quantité reçue, n° de lot, péremption — prix public toujours saisissable, prix d'achat et HT avec « voir_prix_achat ». Une seule validation : le stock, les prix et l'AIB entrent ensemble.</p>
         <select id="entree-fournisseur"><option value="">Fournisseur de la réception…</option></select>
         <input id="recherche-entrees" type="search" placeholder="Rechercher un article…">
         <ul id="liste-entrees" class="liste"></ul>
@@ -130,6 +130,7 @@
           <input id="f-nom" placeholder="Nom" required>
           <input id="f-tel" placeholder="Téléphone">
           <input id="f-email" placeholder="Email">
+          <label><input id="f-ifu" type="checkbox" checked> IFU actif (AIB 1 % sur les marchandises — décoché : 5 %)</label>
           <button type="submit" class="principal" id="bouton-fournisseur">➕ Ajouter le fournisseur</button>
         </form>
         <ul id="liste-fournisseurs" class="liste"></ul>

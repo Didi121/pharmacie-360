@@ -19,6 +19,9 @@ const etat = {
     code: "XOF", symbole: "FCFA", divisions: 1,
     coefficient_prix_public: { numerateur: 131, denominateur: 100 },
   },
+  // Les taux fiscaux des factures fournisseurs (affichage ; le calcul exact
+  // de l'AIB reste côté serveur — chantier K, issue #33).
+  fiscalite: { tva_pourcent: 18, aib_marchandises_ifu_pourcent: 1, aib_sans_ifu_pourcent: 5 },
   panier: [], // [{ medicament_id, nom, prix_vente_min, stock, quantite }]
 };
 
@@ -176,6 +179,7 @@ async function verifierServeur() {
   try {
     const sante = await api("/sante");
     if (sante && sante.monnaie) etat.monnaie = { ...etat.monnaie, ...sante.monnaie };
+    if (sante && sante.fiscalite) etat.fiscalite = { ...etat.fiscalite, ...sante.fiscalite };
     $("etat-serveur").textContent = "Serveur joignable ✓";
   } catch (erreur) {
     $("etat-serveur").textContent = "❌ " + erreur.message;
@@ -317,6 +321,29 @@ async function chargerStock() {
 }
 
 // --- Entrées en stock (réception de marchandise, module « entrees ») -------
+// Chantier K (issue #33) : le prix public (PP) est TOUJOURS saisissable ;
+// le prix d'achat et le montant HT ne s'affichent qu'avec « voir_prix_achat ».
+// Un champ vide = ne pas toucher (PP vide + achat saisi → le serveur calcule
+// achat × 1,31 ; HT vide → quantité × prix d'achat appliqué). L'AIB, la TVA
+// et le TTC sont calculés côté serveur et affichés après la validation.
+function htmlChampsEntree(medicament) {
+  return (
+    "<div class='champs-entree'>" +
+    "<input class='saisie-quantite' type='number' min='1' value='1' data-quantite-entree='" + medicament.id + "'>" +
+    "<input class='saisie-lot' placeholder='N° lot' data-lot-entree='" + medicament.id + "' value='" + echapper(medicament.numero_lot || "") + "'>" +
+    "<input class='saisie-peremption' type='date' data-peremption-entree='" + medicament.id + "' value='" + medicament.date_peremption + "'>" +
+    (peutVoirCouts()
+      ? "<input class='saisie-prix' type='number' min='0' placeholder='Achat (FCFA)' data-achat-entree='" + medicament.id + "'>"
+      : "") +
+    "<input class='saisie-prix' type='number' min='0' placeholder='PP (FCFA)' data-pp-entree='" + medicament.id + "'>" +
+    (peutVoirCouts()
+      ? "<input class='saisie-prix' type='number' min='0' placeholder='HT (FCFA)' data-ht-entree='" + medicament.id + "'>"
+      : "") +
+    "<button class='bouton-ajouter' data-entrer='" + medicament.id + "' title=\"Valider l'entrée\">➕</button>" +
+    "</div>"
+  );
+}
+
 async function chargerEntrees() {
   const recherche = $("recherche-entrees").value.trim();
   try {
@@ -333,12 +360,7 @@ async function chargerEntrees() {
       (m.fournisseur_nom ? " · fournisseur : " + echapper(m.fournisseur_nom) : "") +
       (m.numero_lot ? " · lot " + echapper(m.numero_lot) : "") +
       (m.date_peremption ? " · péremption " + m.date_peremption : "") + "</div></div>" +
-      "<div class='champs-entree'>" +
-      "<input class='saisie-quantite' type='number' min='1' value='1' data-quantite-entree='" + m.id + "'>" +
-      "<input class='saisie-lot' placeholder='N° lot' data-lot-entree='" + m.id + "' value='" + echapper(m.numero_lot || "") + "'>" +
-      "<input class='saisie-peremption' type='date' data-peremption-entree='" + m.id + "' value='" + m.date_peremption + "'>" +
-      "<button class='bouton-ajouter' data-entrer='" + m.id + "' title=\"Valider l'entrée\">➕</button>" +
-      "</div>" +
+      htmlChampsEntree(m) +
       "</li>"
     )).join("");
     if (medicaments.length === 0) {
@@ -347,6 +369,16 @@ async function chargerEntrees() {
   } catch (erreur) {
     afficherToast(erreur.message, true);
   }
+}
+
+// Le résumé fiscal d'une entrée/réception, affiché après la validation.
+function formaterFiscal(fiscal) {
+  if (!fiscal || typeof fiscal.montant_ht_min !== "number") return "";
+  return " — HT " + formaterPrix(fiscal.montant_ht_min) +
+    " · TVA " + formaterPrix(fiscal.tva_min) +
+    " · AIB " + formaterPrix(fiscal.aib_min) +
+    " · TTC " + formaterPrix(fiscal.ttc_min) +
+    " (net à payer " + formaterPrix(fiscal.net_a_payer_min) + ")";
 }
 
 async function entrerStock(identifiant) {
@@ -366,13 +398,27 @@ async function entrerStock(identifiant) {
   if ($("entree-fournisseur").value) {
     corps.fournisseur_id = parseInt($("entree-fournisseur").value, 10);
   }
+  // Les prix sont facultatifs : champ vide (ou masqué) = ne pas envoyer.
+  const achat = prixSaisiVersMineures(
+    document.querySelector('[data-achat-entree="' + identifiant + '"]')?.value || ""
+  );
+  if (achat !== null) corps.prix_achat_min = achat;
+  const pp = prixSaisiVersMineures(
+    document.querySelector('[data-pp-entree="' + identifiant + '"]')?.value || ""
+  );
+  if (pp !== null) corps.prix_vente_min = pp;
+  const ht = prixSaisiVersMineures(
+    document.querySelector('[data-ht-entree="' + identifiant + '"]')?.value || ""
+  );
+  if (ht !== null) corps.montant_ht_min = ht;
   try {
-    await api("/medicaments/" + identifiant + "/reapprovisionner", {
+    const reponse = await api("/medicaments/" + identifiant + "/reapprovisionner", {
       method: "POST",
       body: JSON.stringify(corps),
     });
     afficherToast("Entrée de stock : +" + quantite + " ✓"
-      + (corps.numero_lot ? " (lot " + corps.numero_lot + ")" : ""));
+      + (corps.numero_lot ? " (lot " + corps.numero_lot + ")" : "")
+      + formaterFiscal(reponse.fiscal));
     chargerEntrees();
   } catch (erreur) {
     afficherToast(erreur.message, true);
@@ -656,8 +702,12 @@ async function chargerFournisseurs() {
     const fournisseurs = await api("/fournisseurs");
     chargerFournisseurs.cache = fournisseurs;
     $("liste-fournisseurs").innerHTML = fournisseurs.map((f) => (
-      "<li><div class='infos'><div class='nom'>" + echapper(f.nom) + "</div>" +
+      "<li><div class='infos'><div class='nom'>" + echapper(f.nom) +
+      (f.ifu_actif ? "" : " (IFU désactivé)") + "</div>" +
       "<div class='detail'>" + echapper(f.telephone) + (f.email ? " · " + echapper(f.email) : "") +
+      " · AIB " + (f.ifu_actif
+        ? etat.fiscalite.aib_marchandises_ifu_pourcent + " %"
+        : etat.fiscalite.aib_sans_ifu_pourcent + " %") +
       "</div></div>" +
       "<button data-editer-fournisseur='" + f.id + "'>✏️</button>" +
       "<button data-supprimer-fournisseur='" + f.id + "'>🗑</button></li>"
@@ -679,6 +729,7 @@ function editerFournisseur(identifiant) {
   $("f-nom").value = fournisseur.nom;
   $("f-tel").value = fournisseur.telephone || "";
   $("f-email").value = fournisseur.email || "";
+  $("f-ifu").checked = fournisseur.ifu_actif !== 0;
 }
 
 async function enregistrerFournisseur(evenement) {
@@ -687,6 +738,7 @@ async function enregistrerFournisseur(evenement) {
     nom: $("f-nom").value.trim(),
     telephone: $("f-tel").value.trim(),
     email: $("f-email").value.trim(),
+    ifu_actif: $("f-ifu").checked,
   };
   try {
     if (fournisseurEnEdition === null) {
@@ -700,6 +752,7 @@ async function enregistrerFournisseur(evenement) {
     $("mode-fournisseur").textContent = "Nouveau fournisseur";
     $("bouton-fournisseur").textContent = "➕ Ajouter le fournisseur";
     $("f-nom").value = ""; $("f-tel").value = ""; $("f-email").value = "";
+    $("f-ifu").checked = true;
     chargerFournisseurs();
   } catch (erreur) {
     afficherToast(erreur.message, true);
@@ -840,14 +893,23 @@ async function chargerDetailCommande(identifiant) {
 
 // --- Réception guidée (quantités réelles + lot/péremption, un ou plusieurs lots) --
 function htmlLigneLot(valeurs) {
-  // Une ligne de lot : quantité + n° de lot + péremption. Chaque lot reçu
-  // devient une ligne distincte envoyée au backend (un lot par ligne).
+  // Une ligne de lot : quantité + n° de lot + péremption + prix facultatifs
+  // (chantier K). Chaque lot reçu devient une ligne distincte envoyée au
+  // backend (un lot par ligne). Le prix public est TOUJOURS saisissable ;
+  // l'achat et le HT seulement avec « voir_prix_achat ».
   valeurs = valeurs || {};
   return (
     "<div class='lot-reception' data-lot-reception>" +
     "<input class='saisie-quantite' type='number' min='1' value='" + (valeurs.quantite || "") + "' data-quantite-reception>" +
     "<input class='saisie-lot' placeholder='N° lot' value='" + echapper(valeurs.numero_lot || "") + "' data-champ-lot-reception>" +
     "<input class='saisie-peremption' type='date' value='" + (valeurs.date_peremption || "") + "' data-peremption-reception>" +
+    (peutVoirCouts()
+      ? "<input class='saisie-prix' type='number' min='0' placeholder='Achat (FCFA)' data-achat-reception>"
+      : "") +
+    "<input class='saisie-prix' type='number' min='0' placeholder='PP (FCFA)' data-pp-reception>" +
+    (peutVoirCouts()
+      ? "<input class='saisie-prix' type='number' min='0' placeholder='HT (FCFA)' data-ht-reception>"
+      : "") +
     "</div>"
   );
 }
@@ -881,7 +943,9 @@ async function ouvrirReception(identifiant) {
       "<div class='carte' id='reception-formulaire'>" +
       "<h3>📥 Réception de la commande n° " + c.id + " — " + echapper(c.fournisseur_nom) + "</h3>" +
       "<p class='sous-titre'>Saisir la quantité réellement livrée, le lot et la péremption. " +
-      "Un article reçu en plusieurs lots : « + Ajouter un lot ».</p>" +
+      "Un article reçu en plusieurs lots : « + Ajouter un lot ». Prix facultatifs : " +
+      "le prix public (PP) est toujours saisissable, l'achat et le montant HT avec " +
+      "« voir_prix_achat » ; TVA, AIB et TTC sont calculés à la validation.</p>" +
       "<label>Remplir depuis un CSV (code;quantite;lot;peremption) — plusieurs lignes du même code créent plusieurs lots : " +
       "<input type='file' id='fichier-reception' accept='.csv,text/csv'></label>" +
       c.lignes.map((l) => (
@@ -905,6 +969,7 @@ async function validerReception(identifiant) {
   // Une ligne envoyée PAR LOT : le backend traite chaque lot séparément.
   // Une ligne de lot entièrement vide est ignorée ; un lot rempli exige une
   // quantité > 0. Un total différent du commandé avertit, sans bloquer.
+  // Les prix facultatifs (achat, PP, HT) suivent chaque lot : vide = non envoyé.
   const lignes = [];
   let ecart = false;
   for (const bloc of document.querySelectorAll("[data-ligne-reception]")) {
@@ -914,19 +979,26 @@ async function validerReception(identifiant) {
       const quantiteTexte = lotBloc.querySelector("[data-quantite-reception]").value.trim();
       const lot = lotBloc.querySelector("[data-champ-lot-reception]").value.trim();
       const peremption = lotBloc.querySelector("[data-peremption-reception]").value;
-      if (!quantiteTexte && !lot && !peremption) continue;  // ligne de lot inutilisée
+      const achat = prixSaisiVersMineures(lotBloc.querySelector("[data-achat-reception]")?.value || "");
+      const pp = prixSaisiVersMineures(lotBloc.querySelector("[data-pp-reception]")?.value || "");
+      const ht = prixSaisiVersMineures(lotBloc.querySelector("[data-ht-reception]")?.value || "");
+      if (!quantiteTexte && !lot && !peremption && achat === null && pp === null && ht === null) continue;  // ligne de lot inutilisée
       const quantite = parseInt(quantiteTexte, 10);
       if (!quantite || quantite <= 0) {
         afficherToast("Quantité invalide pour un lot (chaque lot reçu doit être > 0).", true);
         return;
       }
       total += quantite;
-      lignes.push({
+      const ligne = {
         medicament_id: parseInt(bloc.dataset.medicament, 10),
         quantite,
         numero_lot: lot,
         date_peremption: peremption,
-      });
+      };
+      if (achat !== null) ligne.prix_achat_min = achat;
+      if (pp !== null) ligne.prix_vente_min = pp;
+      if (ht !== null) ligne.montant_ht_min = ht;
+      lignes.push(ligne);
     }
     if (total !== commande) ecart = true;
   }
@@ -935,12 +1007,13 @@ async function validerReception(identifiant) {
     return;
   }
   try {
-    await api("/commandes/" + identifiant + "/receptionner", {
+    const reponse = await api("/commandes/" + identifiant + "/receptionner", {
       method: "POST",
       body: JSON.stringify({ lignes }),
     });
-    afficherToast("Réception enregistrée — stock entré ✓" +
-      (ecart ? " (quantité différente du commandé : avertissement non bloquant)" : ""));
+    afficherToast("Réception enregistrée — stock entré ✓"
+      + (ecart ? " (quantité différente du commandé : avertissement non bloquant)" : "")
+      + formaterFiscal(reponse.fiscal));
     $("reception-commande").innerHTML = "";
     chargerCommandes();
   } catch (erreur) {

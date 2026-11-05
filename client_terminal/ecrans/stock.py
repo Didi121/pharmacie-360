@@ -28,18 +28,27 @@ class EcranStock(Screen):
             with Horizontal():
                 yield Input(placeholder="Rechercher (nom, code…)", id="recherche")
                 yield Button("↻ Rafraîchir", id="rafraichir")
-            if self.app.api.role == "pharmacien":
+            if "entree_stock" in getattr(self.app.api, "permissions", []):
                 # Entrée de stock (réception) : sélectionner une ligne, saisir
-                # la quantité reçue + traçabilité (lot, péremption).
+                # la quantité reçue + traçabilité (lot, péremption) + prix
+                # facultatifs (chantier K). Le prix public est TOUJOURS
+                # saisissable ; l'achat et le HT seulement avec
+                # « voir_prix_achat ». Champ vide = ne pas toucher.
                 with Horizontal():
                     yield Input(value="1", placeholder="Quantité reçue", id="quantite", restrict="[0-9]*")
                     yield Input(placeholder="N° lot", id="lot")
                     yield Input(placeholder="Péremption AAAA-MM-JJ", id="peremption")
+                    if "voir_prix_achat" in self.app.api.permissions:
+                        yield Input(placeholder="Prix d'achat (FCFA)", id="achat", restrict="[0-9]*")
+                    yield Input(placeholder="Prix public (FCFA)", id="prix-vente", restrict="[0-9]*")
+                    if "voir_prix_achat" in self.app.api.permissions:
+                        yield Input(placeholder="Montant HT (FCFA)", id="montant-ht", restrict="[0-9]*")
                     yield Button("➕ Entrée", id="entree")
                 # Multi-lots : une entrée par lot ; répéter pour le même article.
                 yield Static(
                     "Multi-lots : une entrée par lot — répéter pour recevoir "
-                    "plusieurs lots du même article.",
+                    "plusieurs lots du même article. Prix vide = inchangé ; "
+                    "PP vide + achat saisi → achat × 1,31.",
                     id="aide-lots",
                 )
             yield DataTable(id="tableau")
@@ -71,7 +80,7 @@ class EcranStock(Screen):
 
     def _entrer_stock(self) -> None:
         """Entrée de stock : ajoute la quantité reçue à l'article sélectionné,
-        avec la traçabilité (lot, péremption) si saisie."""
+        avec la traçabilité (lot, péremption) et les prix facultatifs si saisis."""
         if self.selection is None:
             self.app.notify("Sélectionnez d'abord une ligne du tableau.", severity="warning")
             return
@@ -88,18 +97,47 @@ class EcranStock(Screen):
             peremption = self.query_one("#peremption", Input).value.strip()
         except NoMatches:
             lot, peremption = "", ""
+        # Prix facultatifs (chantier K) : champ vide ou absent = ne pas envoyer.
+        achat, prix_vente, montant_ht = None, None, None
+        for identifiant, destination in (
+            ("achat", "achat"), ("prix-vente", "prix_vente"), ("montant-ht", "montant_ht"),
+        ):
+            try:
+                texte = self.query_one(f"#{identifiant}", Input).value.strip()
+            except NoMatches:
+                texte = ""
+            if not texte:
+                continue
+            try:
+                valeur = int(texte)
+            except ValueError:
+                continue  # champ non numérique : ignoré (saisie incomplète)
+            if valeur < 0:
+                self.app.notify("Les prix doivent être des entiers positifs ou nuls.", severity="error")
+                return
+            if destination == "achat":
+                achat = valeur
+            elif destination == "prix_vente":
+                prix_vente = valeur
+            else:
+                montant_ht = valeur
         self._envoyer_entree(
             int(self.selection), quantite, lot, peremption,
             self.query_one("#recherche", Input).value,
+            prix_achat_min=achat, prix_vente_min=prix_vente, montant_ht_min=montant_ht,
         )
 
     @work
     async def _envoyer_entree(
-        self, medicament_id: int, quantite: int, lot: str, peremption: str, recherche: str
+        self, medicament_id: int, quantite: int, lot: str, peremption: str,
+        recherche: str, prix_achat_min: int | None = None,
+        prix_vente_min: int | None = None, montant_ht_min: int | None = None,
     ) -> None:
         try:
             medicament = await self.app.api.reapprovisionner(
-                medicament_id, quantite, numero_lot=lot, date_peremption=peremption
+                medicament_id, quantite, numero_lot=lot, date_peremption=peremption,
+                prix_achat_min=prix_achat_min, prix_vente_min=prix_vente_min,
+                montant_ht_min=montant_ht_min,
             )
         except ErreurApi as exc:
             self.app.notify(f"❌ {exc}", severity="error")
@@ -107,12 +145,25 @@ class EcranStock(Screen):
         message = f"Entrée : +{quantite} pour « {medicament['nom']} » ✓"
         if lot:
             message += f" (lot {lot})"
+        # Résumé fiscal de la facture fournisseur (chantier K) : HT, TVA, AIB,
+        # TTC — présent uniquement pour les comptes qui voient les coûts.
+        fiscal = medicament.get("fiscal")
+        if fiscal:
+            message += (
+                f" — HT {fiscal['montant_ht_min']}, TVA {fiscal['tva_min']}, "
+                f"AIB {fiscal['aib_min']}, TTC {fiscal['ttc_min']}"
+            )
         self.app.notify(message, severity="information")
-        # Les champs lot/péremption se vident : le lot suivant du même article
+        # Les champs lot/péremption/prix se vident : le lot suivant du même article
         # se saisit immédiatement, sans risque de re-soumettre le lot précédent
         # par mégarde (le même numéro compléterait le même lot, silencieusement).
         self.query_one("#lot", Input).value = ""
         self.query_one("#peremption", Input).value = ""
+        for identifiant in ("achat", "prix-vente", "montant-ht"):
+            try:
+                self.query_one(f"#{identifiant}", Input).value = ""
+            except NoMatches:
+                pass
         self.charger(recherche)
 
     @work(exclusive=True)

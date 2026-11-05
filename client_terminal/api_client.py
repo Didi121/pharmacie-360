@@ -92,16 +92,28 @@ class ClientApi:
     async def reapprovisionner(
         self, medicament_id: int, quantite: int,
         numero_lot: str = "", date_peremption: str = "", fournisseur_id: int | None = None,
+        prix_achat_min: int | None = None, prix_vente_min: int | None = None,
+        montant_ht_min: int | None = None,
     ) -> dict:
-        """Entrée de stock : quantité reçue + traçabilité (lot, péremption, fournisseur)."""
+        """Entrée de stock : quantité reçue + traçabilité (lot, péremption,
+        fournisseur) + prix facultatifs (chantier K : None = ne pas envoyer).
+        La réponse porte « fiscal » (HT, TVA, AIB, TTC) pour les comptes
+        autorisés à voir les coûts."""
+        corps: dict = {
+            "quantite": quantite,
+            "numero_lot": numero_lot,
+            "date_peremption": date_peremption,
+            "fournisseur_id": fournisseur_id,
+        }
+        if prix_achat_min is not None:
+            corps["prix_achat_min"] = prix_achat_min
+        if prix_vente_min is not None:
+            corps["prix_vente_min"] = prix_vente_min
+        if montant_ht_min is not None:
+            corps["montant_ht_min"] = montant_ht_min
         return await self._requete(
             "POST", f"/api/medicaments/{medicament_id}/reapprovisionner",
-            json={
-                "quantite": quantite,
-                "numero_lot": numero_lot,
-                "date_peremption": date_peremption,
-                "fournisseur_id": fournisseur_id,
-            },
+            json=corps,
             headers=self._entetes(),
         )
 
