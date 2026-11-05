@@ -17,7 +17,7 @@ from fastapi.staticfiles import StaticFiles
 from .api.routes import analyses as routes_analyses
 from .api.routes import assistant as routes_assistant
 from .api.routes import auth, commandes as routes_commandes, journal, partenaires, stock, ventes
-from .core import base_donnees, config
+from .core import base_donnees, config, grossistes
 
 
 @asynccontextmanager
@@ -35,6 +35,9 @@ async def duree_de_vie(_app: FastAPI):
     if len(config.SECRET) < 32:
         raise RuntimeError("PHARMACIE_SECRET trop court (32 caractères minimum).")
     base_donnees.initialiser_base()
+    # Les grossistes répartiteurs du Bénin (ABMed) sont insérés s'ils manquent :
+    # jamais de doublon, jamais d'écrasement d'une fiche existante.
+    grossistes.initialiser_grossistes()
     yield
 
 
