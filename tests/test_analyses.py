@@ -18,6 +18,38 @@ def _poser_date_vente(conn, vente_id: int, jour: str) -> None:
     conn.commit()
 
 
+# --- Masquage des coûts (permission « voir_prix_achat », issue #15) ---------
+
+def test_masquer_couts_recursif():
+    """Sans la permission, les coûts disparaissent de toute la structure."""
+    donnees = {
+        "prix_achat_min": 150,
+        "marge_jour_min": 300,
+        "valeur_stock_achat_min": 7500,
+        "totaux": {"total_min": 600, "marge_min": 300},
+        "lignes": [{"nom": "Paracétamol", "prix_achat_min": 150, "prix_unitaire_min": 300}],
+        "nb_ventes": 3,
+    }
+    assert analyses.masquer_couts(donnees) == {
+        "totaux": {"total_min": 600},
+        "lignes": [{"nom": "Paracétamol", "prix_unitaire_min": 300}],
+        "nb_ventes": 3,
+    }
+
+
+def test_masquer_couts_conserve_avec_la_permission():
+    """Avec « voir_prix_achat », la réponse repart inchangée."""
+    donnees = {
+        "prix_achat_min": 150,
+        "totaux": {"total_min": 600, "marge_min": 300},
+        "lignes": [{"prix_achat_min": 150, "prix_unitaire_min": 300}],
+    }
+    assert analyses.masquer_couts(donnees, permissions=["voir_prix_achat"]) == donnees
+    # Les valeurs simples traversent sans être modifiées.
+    assert analyses.masquer_couts(42) == 42
+    assert analyses.masquer_couts("texte") == "texte"
+
+
 # --- Ventes : totaux et filtres --------------------------------------------
 
 def test_analyser_ventes_totaux(conn, pharmacien, vendeur, paracetamol):
@@ -212,6 +244,20 @@ def test_exporter_ventes_csv(conn, pharmacien, paracetamol):
     assert champs[10] == "momo"
     assert champs[11] == "REF-123"
     assert champs[12] == "validee"
+
+
+def test_exporter_ventes_csv_masque_la_marge_sans_permission(conn, pharmacien, paracetamol):
+    """Sans « voir_prix_achat », la colonne marge de l'export est vide."""
+    ventes.enregistrer_vente(
+        conn, [{"medicament_id": paracetamol, "quantite": 2}], pharmacien,
+    )
+    texte = analyses.exporter_ventes_csv(conn, voir_prix_achat=False)
+    champs = texte.strip().split("\r\n")[1].split(";")
+    assert champs[8] == "600"                      # le total reste présent
+    assert champs[9] == ""                         # la marge est masquée
+    # Par défaut (comportement historique), la marge est présente.
+    champs = analyses.exporter_ventes_csv(conn).strip().split("\r\n")[1].split(";")
+    assert champs[9] == "300"
 
 
 def test_exporter_ventes_csv_respecte_les_filtres(conn, pharmacien, vendeur, paracetamol):

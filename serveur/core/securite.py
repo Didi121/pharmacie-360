@@ -62,6 +62,7 @@ PERMISSIONS_DISPONIBLES: tuple[str, ...] = (
     "ajouter_fournisseur", "modifier_fournisseur", "supprimer_fournisseur",
     "creer_commande", "envoyer_commande", "recevoir_commande",
     "gerer_produits_controles",   # vente de stupéfiants/psychotropes
+    "voir_prix_achat",            # lecture des coûts (achat, marge, valeur du stock)
 )
 PERMISSIONS_PAR_ROLE: dict[str, tuple[str, ...]] = {
     "pharmacien": PERMISSIONS_DISPONIBLES,

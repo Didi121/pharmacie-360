@@ -15,10 +15,14 @@ routeur = APIRouter(prefix="/api", tags=["assistant"])
 @routeur.post("/assistant/chat")
 async def discuter(
     demande: schemas.DemandeQuestion,
-    _utilisateur: dict = Depends(dependances.utilisateur_courant),
+    _utilisateur: dict = Depends(dependances.exiger_module("chat")),
     conn: sqlite3.Connection = Depends(dependances.obtenir_connexion),
 ):
-    """Répond à une question, avec un contexte strictement limité (liste blanche)."""
+    """Répond à une question, avec un contexte strictement limité (liste blanche).
+
+    Le module « chat » est requis : la discussion avec le modèle suit la coche
+    du compte, comme les autres écrans.
+    """
     contexte = assistant.construire_contexte(conn)
     modele = assistant.creer_assistant()
     try:
