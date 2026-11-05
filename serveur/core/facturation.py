@@ -19,19 +19,19 @@ from . import config
 def _prochain_numero(conn: sqlite3.Connection, cle: str, prefixe: str, annee: str) -> str:
     """Réserve la valeur suivante d'un compteur annuel et renvoie le numéro complet.
 
-    Une seule requête « insert ou mise à jour » : la réservation est atomique,
-    deux ventes simultanées ne peuvent pas recevoir le même numéro.
+    L'incrément est atomique : un seul UPDATE ... RETURNING, sans lire la valeur
+    d'abord. Deux caisses qui facturent en même temps ne peuvent donc pas
+    recevoir le même numéro (l'ancien lire-puis-écrire le permettait : chacune
+    lisait la même valeur avant d'écrire).
     """
+    # La clé n'existe peut-être pas encore : on la crée sans écraser une valeur
+    # existante (INSERT OR IGNORE), puis on incrémente en une seule opération.
+    conn.execute("INSERT OR IGNORE INTO compteurs (cle, valeur) VALUES (?, 0)", (cle,))
     ligne = conn.execute(
-        "SELECT valeur FROM compteurs WHERE cle = ?", (cle,)
+        "UPDATE compteurs SET valeur = valeur + 1 WHERE cle = ? RETURNING valeur",
+        (cle,),
     ).fetchone()
-    valeur = (ligne["valeur"] if ligne else 0) + 1
-    conn.execute(
-        "INSERT INTO compteurs (cle, valeur) VALUES (?, ?) "
-        "ON CONFLICT(cle) DO UPDATE SET valeur = excluded.valeur",
-        (cle, valeur),
-    )
-    return f"{prefixe}-{annee}-{valeur:09d}"
+    return f"{prefixe}-{annee}-{ligne['valeur']:09d}"
 
 
 def prochain_numero_facture(conn: sqlite3.Connection, annee: str) -> str:

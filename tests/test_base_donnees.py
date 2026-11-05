@@ -7,6 +7,8 @@
 """
 import sqlite3
 
+import pytest
+
 from serveur.core import base_donnees
 
 
@@ -52,3 +54,28 @@ def test_migration_cree_la_table_des_avoirs(tmp_path):
         assert "avoirs" in tables
     finally:
         conn.close()
+
+
+def test_transaction_immediate_prend_le_verrou_des_l_ouverture(conn):
+    """immediate=True démarre la transaction dès BEGIN IMMEDIATE, avant toute écriture.
+
+    Avec une transaction DEFERRED (comportement par défaut de sqlite3), la
+    transaction ne devient visible qu'à la première écriture : une seconde
+    caisse pouvait lire un stock pendant qu'une vente le préparait. BEGIN
+    IMMEDIATE prend le verrou d'écriture tout de suite.
+    """
+    assert not conn.in_transaction
+    with base_donnees.transaction(conn, immediate=True):
+        # Aucune écriture n'a encore eu lieu, mais la transaction est ouverte.
+        assert conn.in_transaction
+    assert not conn.in_transaction
+
+
+def test_transaction_immediate_annule_tout_en_cas_d_erreur(conn):
+    """Comme la transaction ordinaire : une erreur dans le bloc annule tout."""
+    conn.execute("CREATE TABLE temporaire (valeur INTEGER)")
+    with pytest.raises(RuntimeError, match="panne"):
+        with base_donnees.transaction(conn, immediate=True):
+            conn.execute("INSERT INTO temporaire (valeur) VALUES (1)")
+            raise RuntimeError("panne")
+    assert conn.execute("SELECT COUNT(*) AS n FROM temporaire").fetchone()["n"] == 0
