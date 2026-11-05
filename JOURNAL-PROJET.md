@@ -7,6 +7,20 @@
 
 ---
 
+## Séance du 2026-11-05 — Coefficient 1,31 du prix public
+
+**Ce qui a été fait** :
+- Prix public des médicaments : `PPV = arrondi(prix d'achat × 1,31)`, calcul
+  entier `(achat × 131 + 50) // 100`. Un prix de vente à 0 avec un achat
+  renseigné est calculé automatiquement. Un prix de vente saisi est conservé
+  (parapharmacie). Modifier l'achat sans toucher à la vente recalcule le public.
+- Web et terminal : le prix public se remplit au fil de la saisie de l'achat
+  (× 1,31). Le coefficient est exposé par `/api/sante`.
+
+**Prochaine étape** : B3, journal avant/après sur les mouvements de stock.
+
+---
+
 ## Séance du 2026-11-05 (issue #12) — Chantier B, PR 2/3 : lots et FEFO
 
 **Ce qui a été fait** :

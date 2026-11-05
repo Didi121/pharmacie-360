@@ -12,7 +12,10 @@ const etat = {
   role: localStorage.getItem("pharmacie_role") || "",
   modules: JSON.parse(localStorage.getItem("pharmacie_modules") || "[]"),
   permissions: JSON.parse(localStorage.getItem("pharmacie_permissions") || "[]"),
-  monnaie: { code: "XOF", symbole: "FCFA", divisions: 1 },
+  monnaie: {
+    code: "XOF", symbole: "FCFA", divisions: 1,
+    coefficient_prix_public: { numerateur: 131, denominateur: 100 },
+  },
   panier: [], // [{ medicament_id, nom, prix_vente_min, stock, quantite }]
 };
 
@@ -154,7 +157,8 @@ setInterval(rafraichirVueActive, 10000);
 // --- Connexion / déconnexion -------------------------------------------
 async function verifierServeur() {
   try {
-    await api("/sante");
+    const sante = await api("/sante");
+    if (sante && sante.monnaie) etat.monnaie = { ...etat.monnaie, ...sante.monnaie };
     $("etat-serveur").textContent = "Serveur joignable ✓";
   } catch (erreur) {
     $("etat-serveur").textContent = "❌ " + erreur.message;
@@ -402,6 +406,25 @@ function prixSaisiVersMineures(valeur) {
   return Math.round(nombre * (etat.monnaie.divisions || 1));
 }
 
+function prixPublicDepuisAchat(achatMin) {
+  const coeff = etat.monnaie.coefficient_prix_public || { numerateur: 131, denominateur: 100 };
+  const num = coeff.numerateur || 131;
+  const den = coeff.denominateur || 100;
+  if (!achatMin || achatMin <= 0) return 0;
+  return Math.floor((achatMin * num + Math.floor(den / 2)) / den);
+}
+
+let prixVenteSaisiALaMain = false;
+
+function appliquerPrixPublicDepuisAchat() {
+  if (prixVenteSaisiALaMain) return;
+  const achat = prixSaisiVersMineures($("p-prix-achat").value);
+  if (achat === null) return;
+  const publicMin = prixPublicDepuisAchat(achat);
+  const divisions = etat.monnaie.divisions || 1;
+  $("p-prix-vente").value = publicMin ? String(publicMin / divisions) : "";
+}
+
 async function chargerFournisseursPourFormulaire() {
   try {
     const fournisseurs = await api("/fournisseurs");
@@ -444,6 +467,7 @@ async function chargerProduits() {
 
 function viderFormulaireProduit() {
   produitEnEdition = null;
+  prixVenteSaisiALaMain = false;
   $("mode-produits").textContent = "Nouveau produit";
   $("bouton-produit").textContent = "➕ Ajouter le produit";
   $("bouton-annuler-produit").classList.add("cache");
@@ -469,6 +493,7 @@ function editerProduit(identifiant) {
   $("p-forme").value = produit.forme || "";
   $("p-prix-achat").value = (produit.prix_achat_min / (etat.monnaie.divisions || 1)).toString();
   $("p-prix-vente").value = (produit.prix_vente_min / (etat.monnaie.divisions || 1)).toString();
+  prixVenteSaisiALaMain = true;
   $("p-stock").value = produit.stock;
   $("p-seuil").value = produit.seuil_alerte;
   $("p-fournisseur").value = produit.fournisseur_id ? String(produit.fournisseur_id) : "";
@@ -1417,6 +1442,8 @@ $("recherche-stock").addEventListener("input", chargerStock);
 $("recherche-entrees").addEventListener("input", chargerEntrees);
 $("bouton-inventaire").addEventListener("click", enregistrerInventaire);
 $("formulaire-produit").addEventListener("submit", enregistrerProduit);
+$("p-prix-achat").addEventListener("input", appliquerPrixPublicDepuisAchat);
+$("p-prix-vente").addEventListener("input", () => { prixVenteSaisiALaMain = true; });
 $("bouton-annuler-produit").addEventListener("click", viderFormulaireProduit);
 $("formulaire-fournisseur").addEventListener("submit", enregistrerFournisseur);
 $("bouton-export-ventes").addEventListener("click", exporterVentes);

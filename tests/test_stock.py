@@ -4,6 +4,38 @@ import pytest
 from serveur.core import stock, ventes
 
 
+# Prix public : arrondi au franc de l'achat × 1,31 (calcul entier).
+def test_prix_public_coefficient_131():
+    assert stock.prix_public(0) == 0
+    assert stock.prix_public(100) == 131
+    assert stock.prix_public(1000) == 1310
+    assert stock.prix_public(1) == 1          # (131 + 50) // 100
+    assert stock.prix_public(2) == 3          # (262 + 50) // 100
+
+
+def test_ajout_sans_prix_vente_calcule_le_public(conn, pharmacien):
+    identifiant = stock.ajouter_medicament(
+        conn, code="PPV-1", nom="Amoxi", prix_achat_min=1000, prix_vente_min=0,
+        utilisateur_id=pharmacien,
+    )
+    assert stock.obtenir_medicament(conn, identifiant)["prix_vente_min"] == 1310
+
+
+def test_ajout_prix_vente_explicite_conserve(conn, pharmacien):
+    identifiant = stock.ajouter_medicament(
+        conn, code="PPV-2", nom="Para", prix_achat_min=150, prix_vente_min=300,
+        utilisateur_id=pharmacien,
+    )
+    assert stock.obtenir_medicament(conn, identifiant)["prix_vente_min"] == 300
+
+
+def test_modifier_achat_recalcule_le_public(conn, pharmacien, paracetamol):
+    medicament = stock.modifier_medicament(
+        conn, paracetamol, prix_achat_min=1000, utilisateur_id=pharmacien
+    )
+    assert medicament["prix_vente_min"] == 1310
+
+
 # STO-01 : ajouter puis relire un médicament, tous les champs sont corrects.
 def test_ajout_et_obtention(conn, pharmacien):
     identifiant = stock.ajouter_medicament(

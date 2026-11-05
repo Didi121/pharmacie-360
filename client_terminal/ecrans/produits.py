@@ -29,7 +29,7 @@ class EcranProduits(Screen):
                 yield Input(placeholder="Nom", id="p-nom")
             with Horizontal():
                 yield Input(placeholder="Prix d'achat", id="p-achat", restrict="[0-9]*")
-                yield Input(placeholder="Prix de vente", id="p-vente", restrict="[0-9]*")
+                yield Input(placeholder="Prix public (× 1,31)", id="p-vente", restrict="[0-9]*")
             with Horizontal():
                 yield Input(placeholder="Stock initial", id="p-stock", restrict="[0-9]*")
                 yield Input(placeholder="Seuil d'alerte", id="p-seuil", restrict="[0-9]*")
@@ -70,6 +70,20 @@ class EcranProduits(Screen):
             self.app.pop_screen()
 
     # --- Formulaire -------------------------------------------------------
+
+    def on_input_changed(self, event: Input.Changed) -> None:
+        """Le prix public se calcule tout seul (achat × 1,31) tant qu'il n'est pas saisi."""
+        if event.input.id != "p-achat":
+            return
+        try:
+            vente = self.query_one("#p-vente", Input)
+        except NoMatches:
+            return
+        try:
+            achat = int(event.value.strip() or 0)
+        except ValueError:
+            return
+        vente.value = str((achat * 131 + 50) // 100) if achat > 0 else ""
 
     def _champs_formulaire(self) -> dict:
         try:

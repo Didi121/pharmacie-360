@@ -52,6 +52,11 @@ AVOIR_PREFIXE = "A"
 # le surcharger (champ tva_taux, 0 = taux global).
 TVA_TAUX = float(os.getenv("PHARMACIE_TVA", "0.18"))
 
+# Coefficient du prix public des médicaments : PPV = arrondi(achat × 1,31).
+# Stocké en fraction entière (131 / 100) : jamais de flottant sur un montant.
+COEFFICIENT_PRIX_PUBLIC_NUMERATEUR = 131
+COEFFICIENT_PRIX_PUBLIC_DENOMINATEUR = 100
+
 # --- Mode d'exécution ---
 # « dev » (défaut) tolère le secret par défaut ; « prod » REFUSE de démarrer
 # sans PHARMACIE_SECRET explicite (≥ 32 caractères).
@@ -69,4 +74,8 @@ def profil_monnaie() -> dict:
         "code": CODE_MONNAIE,
         "symbole": SYMBOLE_MONNAIE,
         "divisions": DIVISIONS_MONNAIE,
+        "coefficient_prix_public": {
+            "numerateur": COEFFICIENT_PRIX_PUBLIC_NUMERATEUR,
+            "denominateur": COEFFICIENT_PRIX_PUBLIC_DENOMINATEUR,
+        },
     }
