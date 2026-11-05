@@ -13,7 +13,9 @@ Ce qui est extrait de la base publique :
 - nom         = dénomination officielle
 - forme       = forme pharmaceutique (comprimé, pommade…)
 - dosage      = dosage de la première substance active
-- prix_vente  = prix TTC français converti en FCFA (1 EUR ≈ 655,957) — valeurs de TEST
+- prix_achat et prix_vente = 0 (jamais le prix public français)
+- stock       = 0 (rien n'est entré tant qu'une réception réelle n'a pas eu lieu)
+- tva_taux    = -1 (médicament exonéré ; seul un taux saisi ensuite est taxé)
 - controle    = détecté automatiquement si la composition contient une substance
                 contrôlée connue (morphine, tramadol, benzodiazépines…)
 
@@ -45,26 +47,28 @@ DCI_RECHERCHEES = {
     "CLOTRIMAZOLE", "ECONAZOLE", "DOXYCYCLINE", "CIPROFLOXACINE",
 }
 
-EURO_EN_FCFA = 655.957
-
-
 def lire_tableau(chemin: Path, encodage: str) -> list[list[str]]:
     with chemin.open(encoding=encodage, errors="replace") as fichier:
         return [ligne for ligne in csv.reader(fichier, delimiter="\t") if ligne]
 
 
-def prix_eur_vers_fcfa(texte: str) -> int | None:
-    """Convertit « 25,36 » (EUR TTC) en unités mineures FCFA, ou None si absent."""
-    texte = (texte or "").strip().replace(",", ".")
-    if not texte:
-        return None
-    try:
-        euros = float(texte)
-    except ValueError:
-        return None
-    if euros <= 0:
-        return None
-    return round(euros * EURO_EN_FCFA)
+def est_controlee(substance: str) -> bool:
+    """Vrai si la substance est dans la liste courte des produits contrôlés."""
+    return substance.upper() in SUBSTANCES_CONTROLEES
+
+
+def ligne_import(med: dict) -> tuple:
+    """Une ligne SQL : stock 0, aucun prix, TVA exonérée.
+
+    Le prix français de la BDPM n'est pas un prix du Bénin. Le stock n'entre
+    qu'avec une réception réelle. -1 signifie exonéré, pas « appliquer 18 % ».
+    """
+    return (
+        med["code"], med["nom"], med["dosage"], med["forme"],
+        0, 0, 0, 5, None, "", "",
+        1 if med["controle"] else 0,
+        -1, ", ".join(med["substances"])[:500],
+    )
 
 
 def main() -> int:
@@ -87,14 +91,14 @@ def main() -> int:
             "surveillance": (ligne[11].strip().lower() if len(ligne) > 11 else ""),
         }
 
-    # CIS_CIP : CIS → liste de (CIP13, prix TTC)
-    presentations: dict[str, list[tuple[str, int | None]]] = {}
+    # CIS_CIP : CIS → codes CIP13 (le prix français n'est pas repris)
+    presentations: dict[str, list[str]] = {}
     for ligne in lire_tableau(dossier / "CIS_CIP_bdpm.txt", "utf-8"):
         if len(ligne) < 11:
             continue
-        cis, cip13, prix = ligne[0], ligne[6].strip(), prix_eur_vers_fcfa(ligne[10])
+        cis, cip13 = ligne[0], ligne[6].strip()
         if cip13:
-            presentations.setdefault(cis, []).append((cip13, prix))
+            presentations.setdefault(cis, []).append(cip13)
 
     # CIS_COMPO : CIS → substances actives
     compositions: dict[str, list[tuple[str, str]]] = {}
@@ -112,17 +116,15 @@ def main() -> int:
         if not substances or specialite["etat_commercialisation"] != "Commercialisée":
             continue
         codes = presentations.get(cis, [])
-        code_avec_prix = next((c for c in codes if c[1]), None) or (codes[0] if codes else None)
-        if code_avec_prix is None or code_avec_prix[0] in vus:
+        if not codes or codes[0] in vus:
             continue
-        vus.add(code_avec_prix[0])
-        controles = [s[0] for s in substances if s[0].upper() in SUBSTANCES_CONTROLEES]
+        vus.add(codes[0])
+        controles = [s[0] for s in substances if est_controlee(s[0])]
         entree = {
-            "code": code_avec_prix[0],
+            "code": codes[0],
             "nom": specialite["nom"],
             "forme": specialite["forme"],
             "dosage": substances[0][1],
-            "prix_vente_min": code_avec_prix[1] or 0,
             "controle": bool(controles),
             "substances": [s[0] for s in substances[:3]],
         }
@@ -147,11 +149,7 @@ def main() -> int:
             ligne["code"] for ligne in conn.execute("SELECT code FROM medicaments").fetchall()
         }
         nouveaux = [
-            (
-                med["code"], med["nom"], med["dosage"], med["forme"], 0,
-                med["prix_vente_min"], 20, 5, None, "", "", 1 if med["controle"] else 0,
-                0, ", ".join(med["substances"])[:500],
-            )
+            ligne_import(med)
             for med in selection
             if med["code"] not in existants
         ]
