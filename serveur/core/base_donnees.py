@@ -71,6 +71,13 @@ CREATE TABLE utilisateurs_nouvelle (
 
 def _migrations(conn: sqlite3.Connection) -> None:
     """Migrations légères : ajoute les colonnes manquantes aux bases existantes."""
+    # Chantier B, PR 3 : le journal garde l'ancienne et la nouvelle quantité de
+    # stock (avant/apres) pour chaque écriture qui fait bouger le stock.
+    colonnes_journal = {ligne["name"] for ligne in conn.execute("PRAGMA table_info(journal)")}
+    if "avant" not in colonnes_journal:
+        conn.execute("ALTER TABLE journal ADD COLUMN avant INTEGER")
+    if "apres" not in colonnes_journal:
+        conn.execute("ALTER TABLE journal ADD COLUMN apres INTEGER")
     colonnes = {ligne["name"] for ligne in conn.execute("PRAGMA table_info(utilisateurs)")}
     if "peut_encaisser" not in colonnes:
         conn.execute(

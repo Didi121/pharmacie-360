@@ -118,6 +118,7 @@ def enregistrer_vente(
             (utilisateur_id, client_id, total_min, mode_paiement, reference_paiement.strip()),
         )
         vente_id = curseur.lastrowid
+        sorties: list[dict] = []
         for medicament, quantite in detail:
             conn.execute(
                 """
@@ -131,19 +132,35 @@ def enregistrer_vente(
             # Sortie FEFO : le lot qui périme en premier sort d'abord.
             # Un lot périmé refuse la vente tant qu'il n'est pas écarté.
             try:
-                stock.sortir_lots_fefo(
+                lots_consommes = stock.sortir_lots_fefo(
                     conn, medicament["id"], quantite, nom=medicament["nom"]
                 )
             except stock.ErreurStock as exc:
                 raise ErreurVente(str(exc)) from exc
+            sorties.append({
+                "nom": medicament["nom"],
+                "quantite": quantite,
+                "avant": medicament["stock"],
+                "apres": medicament["stock"] - quantite,
+                "lots": lots_consommes,
+            })
         numero_facture = facturation.creer_facture_sans_commit(
             conn, vente_id, horloge.annee_porto_novo()
         )
-        journaliser_sans_commit(
-            conn, utilisateur_id, "vente",
-            f"Vente n°{vente_id} : {len(detail)} article(s), total {total_min}, "
-            f"paiement {mode_paiement}, facture {numero_facture}",
-        )
+        # Le journal détaille le stock AVANT/APRÈS ligne par ligne (comme
+        # old_values/new_values d'officine-erp), avec le lot sorti (FEFO), le
+        # paiement et le numéro de facture. Une seule entrée par ligne vendue.
+        for sortie in sorties:
+            lots_libelle = ", ".join(
+                lot["numero_lot"] or "sans n°" for lot in sortie["lots"]
+            )
+            journaliser_sans_commit(
+                conn, utilisateur_id, "vente",
+                f"Vente n°{vente_id} : « {sortie['nom']} » {sortie['quantite']} sortie(s) "
+                f"(stock {sortie['avant']} → {sortie['apres']}, lot {lots_libelle}), "
+                f"paiement {mode_paiement}, facture {numero_facture}",
+                avant=sortie["avant"], apres=sortie["apres"],
+            )
 
     return obtenir_vente(conn, vente_id)
 
@@ -297,10 +314,11 @@ def rapport_caisse(conn: sqlite3.Connection) -> dict:
     en heure locale (horloge unique Africa/Porto-Novo, dates stockées en UTC).
     Les ventes annulées ne comptent pas dans les encaissements ; les
     annulations du jour sont données à part (nombre et montant remboursé) pour
-    rapprocher le tiroir-caisse à la fermeture. Le montant remboursé s'appuie
-    sur le texte exact de l'entrée d'audit écrite par annuler_vente() (couplage
-    couvert par test_rapport_caisse_annulations) : le journal date l'annulation,
-    la table des ventes porte le montant.
+    rapprocher le tiroir-caisse à la fermeture. Le montant remboursé se lit
+    dans la table des AVOIRS (chaque annulation crée un avoir lié à la
+    facture) : plus aucune comparaison de texte — le journal garde quand même
+    le texte exact « Annulation de la vente n°… (stock restauré) » écrit par
+    annuler_vente(), pour l'audit.
     """
     jour = horloge.date_porto_novo()
     modificateur = horloge.modificateur_jour_local()
@@ -323,20 +341,23 @@ def rapport_caisse(conn: sqlite3.Connection) -> dict:
                 "nombre": ligne["nombre"],
                 "total_min": ligne["total_min"],
             }
+    # Les annulations du jour = les avoirs créés aujourd'hui (un par vente
+    # annulée) ; le montant remboursé est le total de la vente annulée, relu
+    # sur la table des ventes via la facture — jamais sur le texte du journal.
     nb_annulations = conn.execute(
         """
-        SELECT COUNT(*) AS n FROM journal
-        WHERE action = 'annulation_vente' AND date(cree_le, ?) = ?
+        SELECT COUNT(*) AS n FROM avoirs
+        WHERE date(cree_le, ?) = ?
         """,
         (modificateur, jour),
     ).fetchone()["n"]
     rembourse = conn.execute(
         """
         SELECT COALESCE(SUM(v.total_min), 0) AS total_min
-        FROM journal j
-        JOIN ventes v
-          ON j.details = 'Annulation de la vente n°' || v.id || ' (stock restauré)'
-        WHERE j.action = 'annulation_vente' AND date(j.cree_le, ?) = ?
+        FROM avoirs a
+        JOIN factures f ON f.id = a.facture_id
+        JOIN ventes v ON v.id = f.vente_id
+        WHERE date(a.cree_le, ?) = ?
         """,
         (modificateur, jour),
     ).fetchone()["total_min"]
@@ -363,10 +384,9 @@ def annuler_vente(
     statut « annulee » et l'entrée d'audit tracent l'opération. Un avoir
     A-AAAA-NNNNNNNNN est créé et lié à la facture — son numéro ne réutilise
     jamais celui de la facture (séquence distincte, année de l'horloge
-    Africa/Porto-Novo).
-    ⚠ Le texte exact de l'entrée d'audit ci-dessous est relu par
-    rapport_caisse() pour totaliser les remboursements du jour
-    (test_rapport_caisse_annulations).
+    Africa/Porto-Novo). Le texte exact de l'entrée d'audit ci-dessous reste
+    tel quel (l'audit est infalsifiable) ; le rapport de caisse lit désormais
+    le remboursement dans la table des avoirs, pas dans ce texte.
     """
     vente = conn.execute("SELECT * FROM ventes WHERE id = ?", (vente_id,)).fetchone()
     if vente is None:
