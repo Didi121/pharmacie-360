@@ -13,7 +13,7 @@ from __future__ import annotations
 import sqlite3
 from datetime import datetime
 
-from . import horloge
+from . import config, horloge
 from .base_donnees import transaction
 from .securite import journaliser_sans_commit
 
@@ -62,6 +62,18 @@ def _stock_total(conn: sqlite3.Connection, medicament_id: int) -> int:
         (medicament_id,),
     ).fetchone()
     return ligne["total"]
+
+
+def prix_public(prix_achat_min: int) -> int:
+    """Prix public de vente : arrondi au franc du prix d'achat × 1,31.
+
+    Calcul entier : (achat × 131 + 50) // 100. Un achat à 0 FCFA reste à 0.
+    """
+    if prix_achat_min <= 0:
+        return 0
+    numerateur = config.COEFFICIENT_PRIX_PUBLIC_NUMERATEUR
+    denominateur = config.COEFFICIENT_PRIX_PUBLIC_DENOMINATEUR
+    return (prix_achat_min * numerateur + denominateur // 2) // denominateur
 
 
 def _entier_positif(valeur: object, libelle: str) -> int:
@@ -119,11 +131,15 @@ def valider_medicament(
         raise ErreurStock("Le code est obligatoire.")
     if not str(nom).strip():
         raise ErreurStock("Le nom est obligatoire.")
+    achat = _entier_positif(prix_achat_min, "Le prix d'achat")
+    vente = _entier_positif(prix_vente_min, "Le prix de vente")
+    if vente == 0 and achat > 0:
+        vente = prix_public(achat)
     return {
         "code": str(code).strip(),
         "nom": str(nom).strip(),
-        "prix_achat_min": _entier_positif(prix_achat_min, "Le prix d'achat"),
-        "prix_vente_min": _entier_positif(prix_vente_min, "Le prix de vente"),
+        "prix_achat_min": achat,
+        "prix_vente_min": vente,
         "stock": _entier_positif(stock, "Le stock"),
         "seuil_alerte": _entier_positif(seuil_alerte, "Le seuil d'alerte"),
         "numero_lot": str(numero_lot).strip(),
@@ -501,6 +517,9 @@ def modifier_medicament(
         raise ErreurStock("Aucun champ à modifier.")
     medicament = obtenir_medicament(conn, medicament_id)
     fusion = {**medicament, **champs}
+    # Un nouvel achat sans prix de vente saisi recalcule le prix public (× 1,31).
+    if "prix_achat_min" in champs and "prix_vente_min" not in champs:
+        fusion["prix_vente_min"] = 0
     valeurs = valider_medicament(
         fusion["code"], fusion["nom"], fusion["prix_achat_min"],
         fusion["prix_vente_min"], _stock_total(conn, medicament_id), fusion["seuil_alerte"],
@@ -517,6 +536,13 @@ def modifier_medicament(
         changements.append(f"prix de vente : {medicament['prix_vente_min']} → {champs['prix_vente_min']}")
     if "prix_achat_min" in champs and champs["prix_achat_min"] != medicament["prix_achat_min"]:
         changements.append(f"prix d'achat : {medicament['prix_achat_min']} → {champs['prix_achat_min']}")
+    if (
+        "prix_vente_min" not in champs
+        and valeurs["prix_vente_min"] != medicament["prix_vente_min"]
+    ):
+        changements.append(
+            f"prix de vente : {medicament['prix_vente_min']} → {valeurs['prix_vente_min']}"
+        )
     fusion.update(valeurs)
     assignments = ", ".join(f"{champ} = :{champ}" for champ in CHAMPS_MODIFIABLES)
     with transaction(conn):

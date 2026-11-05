@@ -250,3 +250,10 @@ de l'utilisateur.
   n'entre plus le stock (seul « réceptionner ») ; le stock ne se règle plus par
   modification du produit, seulement par inventaire, entrée ou vente ; annulation
   restaure un lot — *vérif : 6 tests bonus, 198 tests verts*
+
+## Coefficient du prix public (2026-11-05)
+
+- [x] **E33** **Prix public × 1,31** : `prix_public()` calcule l'arrondi au franc
+  de l'achat × 1,31 (entiers, 131/100). Saisie d'achat sans prix de vente → PPV
+  calculé. Prix de vente explicite conservé. Web et terminal proposent le public
+  au fil de la saisie — *vérif : tests `test_prix_public_*` verts*

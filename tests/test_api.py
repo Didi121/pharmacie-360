@@ -74,7 +74,12 @@ def test_sante(client):
     assert reponse.status_code == 200
     corps = reponse.json()
     assert corps["etat"] == "ok"
-    assert corps["monnaie"] == {"code": "XOF", "symbole": "FCFA", "divisions": 1}
+    assert corps["monnaie"]["code"] == "XOF"
+    assert corps["monnaie"]["symbole"] == "FCFA"
+    assert corps["monnaie"]["divisions"] == 1
+    assert corps["monnaie"]["coefficient_prix_public"] == {
+        "numerateur": 131, "denominateur": 100,
+    }
     # /health : alias pour les outils de surveillance (même contenu).
     alias = client.get("/health")
     assert alias.status_code == 200
