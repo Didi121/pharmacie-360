@@ -11,9 +11,9 @@ référence (seule la migration initiale la lit).
 from __future__ import annotations
 
 import sqlite3
-from datetime import datetime
+from datetime import date, datetime
 
-from . import config, horloge
+from . import config, horloge, securite
 from .base_donnees import transaction
 from .securite import journaliser_sans_commit
 
@@ -24,6 +24,13 @@ class ErreurStock(Exception):
 
 class MedicamentIntrouvable(ErreurStock):
     """Le médicament demandé n'existe pas."""
+
+
+# Règle du chantier B : un lot ne se sert plus à 30 jours ou moins de sa
+# péremption (en plus du lot déjà périmé), jour de référence = horloge
+# Africa/Porto-Novo. La règle vit dans la sortie de stock partagée
+# (sortir_lots_fefo) : web et terminal passent tous les deux par elle.
+SEUIL_SORTIE_JOURS = 30
 
 
 # Les champs qu'on a le droit de modifier via modifier_medicament().
@@ -198,11 +205,13 @@ def lister_alertes(conn: sqlite3.Connection) -> list[dict]:
     return lister_medicaments(conn, en_alerte=True)
 
 
-def lister_peremptions(conn: sqlite3.Connection, *, horizon_jours: int = 90) -> list[dict]:
-    """Les lots périmés ou proches de la péremption (horizon en jours).
+def lister_peremptions(conn: sqlite3.Connection, *, horizon_jours: int = 180) -> list[dict]:
+    """Les lots périmés ou proches de la péremption (horizon en jours, 180 par défaut).
 
     Chaque ligne est un LOT (avec sa quantité propre) ; « stock » reste le
-    stock total de l'article, comme partout ailleurs.
+    stock total de l'article, comme partout ailleurs. Le tableau de bord suit
+    ainsi les péremptions à venir jusqu'à 6 mois (180 jours) avant la date,
+    avec le lot concerné.
     """
     # Comparaison en texte ISO (AAAA-MM-JJ) sur le jour local de Porto-Novo.
     jour = horloge.date_porto_novo()
@@ -316,16 +325,19 @@ def trouver_ou_creer_lot(
     return int(identifiant)
 
 
-def _appliquer_ecart_lots(conn: sqlite3.Connection, medicament_id: int, ecart: int) -> None:
+def _appliquer_ecart_lots(conn: sqlite3.Connection, medicament_id: int, ecart: int) -> list[str]:
     """Porte un écart (compté - théorique) sur les lots d'un article.
 
     Ordre FEFO dans les deux sens : un écart positif s'ajoute au lot qui périme
     en premier (un lot est créé s'il n'en existe aucun) ; un écart négatif
     retire d'abord des lots qui périment en premier. Les lots vidés sont
     supprimés (le stock affiché reste la somme des lots restants).
+
+    Renvoie les numéros des lots concernés ("" = lot créé sans numéro), pour
+    journaliser la traçabilité demandée par le chantier B.
     """
     if ecart == 0:
-        return
+        return []
     if ecart > 0:
         lots = _lots_fefo(conn, medicament_id, seulement_disponibles=False)
         if not lots:
@@ -339,13 +351,14 @@ def _appliquer_ecart_lots(conn: sqlite3.Connection, medicament_id: int, ecart: i
                 """,
                 (medicament_id, ecart, medicament["prix_achat_min"]),
             )
-            return
+            return [""]
         conn.execute(
             "UPDATE lots SET quantite = quantite + ? WHERE id = ?",
             (ecart, lots[0]["id"]),
         )
-        return
+        return [lots[0]["numero_lot"]]
     a_retirer = -ecart
+    touches: list[str] = []
     for lot in _lots_fefo(conn, medicament_id, seulement_disponibles=True):
         if a_retirer <= 0:
             break
@@ -354,12 +367,39 @@ def _appliquer_ecart_lots(conn: sqlite3.Connection, medicament_id: int, ecart: i
             "UPDATE lots SET quantite = quantite - ? WHERE id = ?",
             (pris, lot["id"]),
         )
+        touches.append(lot["numero_lot"])
         a_retirer -= pris
     if a_retirer > 0:
         raise ErreurStock("Le stock total des lots est inférieur à l'ajustement demandé.")
     conn.execute(
         "DELETE FROM lots WHERE medicament_id = ? AND quantite = 0", (medicament_id,)
     )
+    return touches
+
+
+def _verifier_peremption_servable(lot: dict, nom: str) -> None:
+    """Refuse de servir un lot périmé, ou à SEUIL_SORTIE_JOURS jours ou moins de sa péremption.
+
+    Jour de référence : l'horloge Africa/Porto-Novo (jour local de caisse).
+    Les lots sans date de péremption connue ne sont jamais refusés.
+    """
+    if not lot["date_peremption"]:
+        return
+    aujourd_hui = horloge.date_porto_novo()
+    if lot["date_peremption"] <= aujourd_hui:
+        raise ErreurStock(
+            f"Lot {lot['numero_lot']} de « {nom} » périmé (péremption "
+            f"{lot['date_peremption']}) : écartez-le par un inventaire avant de vendre."
+        )
+    jours_restants = (
+        date.fromisoformat(lot["date_peremption"]) - date.fromisoformat(aujourd_hui)
+    ).days
+    if jours_restants <= SEUIL_SORTIE_JOURS:
+        raise ErreurStock(
+            f"Lot {lot['numero_lot']} de « {nom} » : péremption le "
+            f"{lot['date_peremption']}, dans {jours_restants} jour(s) — vente refusée "
+            f"à {SEUIL_SORTIE_JOURS} jours ou moins de la péremption."
+        )
 
 
 def sortir_lots_fefo(
@@ -368,25 +408,26 @@ def sortir_lots_fefo(
     quantite: int,
     *,
     nom: str,
-) -> None:
+) -> list[dict]:
     """Retire une quantité des lots d'un article, du lot qui périme en premier (FEFO).
 
-    Refuse de sortir un lot périmé (date connue et dépassée au jour de
-    l'horloge Africa/Porto-Novo) : la vente est refusée tant que le lot n'a
-    pas été écarté par un inventaire. Chaque écriture est gardée
-    (quantite >= ?) : le total ne peut jamais devenir négatif.
+    Refuse de servir un lot périmé ou dont la péremption est à
+    SEUIL_SORTIE_JOURS jours ou moins (horloge Africa/Porto-Novo) : la vente
+    est refusée tant que le lot n'a pas été écarté par un inventaire. Chaque
+    écriture est gardée (quantite >= ?) : le total ne peut jamais devenir
+    négatif.
+
+    Renvoie les lots réellement consommés ({"numero_lot", "quantite"}) pour que
+    l'appelant journalise la traçabilité (numéros de lot concernés).
     """
     lots = _lots_fefo(conn, medicament_id, seulement_disponibles=True)
     total = sum(lot["quantite"] for lot in lots)
     restant = quantite
+    consommes: list[dict] = []
     for lot in lots:
         if restant <= 0:
             break
-        if lot["date_peremption"] and lot["date_peremption"] < horloge.date_porto_novo():
-            raise ErreurStock(
-                f"Lot {lot['numero_lot']} de « {nom} » périmé (péremption "
-                f"{lot['date_peremption']}) : écartez-le par un inventaire avant de vendre."
-            )
+        _verifier_peremption_servable(lot, nom)
         pris = min(lot["quantite"], restant)
         curseur = conn.execute(
             "UPDATE lots SET quantite = quantite - ? WHERE id = ? AND quantite >= ?",
@@ -396,12 +437,14 @@ def sortir_lots_fefo(
             raise ErreurStock(
                 f"Stock insuffisant pour « {nom} » : {total} disponible(s)."
             )
+        consommes.append({"numero_lot": lot["numero_lot"], "quantite": pris})
         restant -= pris
     if restant > 0:
         raise ErreurStock(f"Stock insuffisant pour « {nom} » : {total} disponible(s).")
     conn.execute(
         "DELETE FROM lots WHERE medicament_id = ? AND quantite = 0", (medicament_id,)
     )
+    return consommes
 
 
 def restaurer_lot_fefo(conn: sqlite3.Connection, medicament_id: int, quantite: int, *, vente_id: int) -> None:
@@ -614,6 +657,9 @@ def reapprovisionner(
     if fournisseur_id not in (None, "", 0):
         fournisseur = _normaliser_fournisseur(fournisseur_id)
     with transaction(conn, immediate=True):
+        # L'ancien stock est relu DANS la transaction (verrou déjà pris) : la
+        # valeur journalisée (avant) est bien celle qui précède l'entrée.
+        avant = _stock_total(conn, medicament_id)
         lot_id = trouver_ou_creer_lot(
             conn, medicament_id, lot, peremption,
             prix_achat_min=medicament["prix_achat_min"],
@@ -631,14 +677,18 @@ def reapprovisionner(
             """,
             (lot, peremption, fournisseur, medicament_id),
         )
-        details = f"+{quantite} pour « {medicament['nom']} »"
+        apres = avant + quantite
+        details = f"+{quantite} pour « {medicament['nom']} » (stock {avant} → {apres})"
         if lot:
             details += f" (lot {lot})"
         if peremption:
             details += f" (péremption {peremption})"
         if fournisseur is not None:
             details += f" (fournisseur n°{fournisseur})"
-        journaliser_sans_commit(conn, utilisateur_id, "reapprovisionnement", details)
+        journaliser_sans_commit(
+            conn, utilisateur_id, "reapprovisionnement", details,
+            avant=avant, apres=apres,
+        )
     return obtenir_medicament(conn, medicament_id)
 
 
@@ -647,16 +697,33 @@ def enregistrer_inventaire(
     ajustements: list[dict],
     *,
     utilisateur_id: int | None = None,
-) -> list[dict]:
-    """Applique les stocks comptés lors d'un inventaire et renvoie les écarts.
+    autorise_controles: bool | None = None,
+) -> dict:
+    """Enregistre le comptage d'un inventaire EN BROUILLON : rien n'est appliqué au stock.
 
     ajustements : liste de {"medicament_id": int, "stock_reel": int}.
-    Chaque écart (compté - théorique) est journalisé dans l'audit.
+    La saisie n'a AUCUN effet sur le stock : seule valider_inventaire() (compte
+    avec la permission « inventaire ») applique ensuite les quantités comptées.
+    Les écarts renvoyés sont indicatifs (compté - théorique au moment de la
+    saisie) pour l'affichage ; ceux réellement appliqués sont calculés et
+    journalisés à la validation. Une ligne contrôlée (controle = 1) est refusée
+    sans la permission « gerer_produits_controles ».
     """
     if not ajustements:
         raise ErreurStock("L'inventaire est vide.")
-    resultats: list[dict] = []
+    if autorise_controles is None:
+        autorise_controles = (
+            utilisateur_id is not None
+            and "gerer_produits_controles"
+            in securite.permissions_utilisateur(conn, utilisateur_id)
+        )
     with transaction(conn):
+        curseur = conn.execute(
+            "INSERT INTO inventaires (utilisateur_id) VALUES (?)",
+            (utilisateur_id,),
+        )
+        inventaire_id = curseur.lastrowid
+        lignes: list[dict] = []
         for ajustement in ajustements:
             try:
                 medicament_id = int(ajustement["medicament_id"])
@@ -668,19 +735,117 @@ def enregistrer_inventaire(
             if isinstance(stock_reel, bool) or stock_reel < 0:
                 raise ErreurStock("Le stock compté doit être un entier positif ou nul.")
             medicament = obtenir_medicament(conn, medicament_id)
-            ecart = stock_reel - medicament["stock"]
-            # L'écart est porté sur les lots (ordre FEFO) : les quantités ne se
-            # règlent qu'ici, jamais par modification directe du produit.
-            _appliquer_ecart_lots(conn, medicament_id, ecart)
-            journaliser_sans_commit(
-                conn, utilisateur_id, "inventaire",
-                f"« {medicament['nom']} » : compté {stock_reel}, écart {ecart:+d}",
+            # Règle réglementaire (issue #12) : compter un produit contrôlé est
+            # une opération réservée aux comptes habilités, dès la saisie.
+            if medicament["controle"] and not autorise_controles:
+                raise ErreurStock(
+                    f"« {medicament['nom']} » est un produit contrôlé : "
+                    "l'inventaire de cette ligne exige la permission "
+                    "« gerer_produits_controles »."
+                )
+            conn.execute(
+                "INSERT INTO lignes_inventaire (inventaire_id, medicament_id, stock_reel)"
+                " VALUES (?, ?, ?)",
+                (inventaire_id, medicament_id, stock_reel),
             )
-            resultats.append({
+            lignes.append({
                 "medicament_id": medicament_id,
                 "nom": medicament["nom"],
                 "avant": medicament["stock"],
                 "apres": stock_reel,
+                "ecart": stock_reel - medicament["stock"],
+            })
+    return {"id": inventaire_id, "statut": "brouillon", "lignes": lignes}
+
+
+def valider_inventaire(
+    conn: sqlite3.Connection,
+    inventaire_id: int,
+    *,
+    utilisateur_id: int | None = None,
+    autorise_controles: bool = False,
+) -> dict:
+    """Valide un inventaire en brouillon : applique les quantités comptées, de façon tracée.
+
+    La permission « inventaire » est exigée par la route (403 sinon) ; ici,
+    la validation applique chaque ligne et journalise, PAR LIGNE MODIFIÉE,
+    l'ancienne et la nouvelle quantité (colonnes avant/apres du journal),
+    l'opérateur (utilisateur_id), la date de l'horloge Africa/Porto-Novo et le
+    numéro de lot concerné. Une ligne contrôlée (controle = 1) est refusée sans
+    la permission « gerer_produits_controles » ; un inventaire déjà validé est
+    refusé. Tout ou rien : si une ligne est refusée, rien n'est appliqué.
+    """
+    inventaire = conn.execute(
+        "SELECT * FROM inventaires WHERE id = ?", (inventaire_id,)
+    ).fetchone()
+    if inventaire is None:
+        raise ErreurStock(f"Aucun inventaire avec l'identifiant {inventaire_id}.")
+    if inventaire["statut"] == "valide":
+        raise ErreurStock("Cet inventaire est déjà validé.")
+    lignes = conn.execute(
+        """
+        SELECT l.medicament_id, l.stock_reel
+        FROM lignes_inventaire l
+        WHERE l.inventaire_id = ?
+        """,
+        (inventaire_id,),
+    ).fetchall()
+    if not lignes:
+        raise ErreurStock("L'inventaire est vide.")
+    # Premier passage : vérifier TOUTES les lignes (article connu, règle des
+    # produits contrôlés) avant d'appliquer la moindre écriture.
+    pour_lignes: list[tuple[int, int]] = []
+    for ligne in lignes:
+        medicament = obtenir_medicament(conn, ligne["medicament_id"])
+        if medicament["controle"] and not autorise_controles:
+            raise ErreurStock(
+                f"« {medicament['nom']} » est un produit contrôlé : "
+                "la validation de cette ligne exige la permission "
+                "« gerer_produits_controles »."
+            )
+        pour_lignes.append((ligne["medicament_id"], ligne["stock_reel"]))
+    resultats: list[dict] = []
+    with transaction(conn, immediate=True):
+        # Garde : le passage à « valide » est la première écriture de la
+        # transaction (WHERE statut = 'brouillon', rowcount == 1). Deux
+        # validations concurrentes ne peuvent plus s'appliquer deux fois :
+        # la seconde trouve le statut déjà changé et est refusée.
+        curseur = conn.execute(
+            "UPDATE inventaires SET statut = 'valide', valide_le = datetime('now')"
+            " WHERE id = ? AND statut = 'brouillon'",
+            (inventaire_id,),
+        )
+        if curseur.rowcount != 1:
+            raise ErreurStock("Cet inventaire est déjà validé.")
+        for medicament_id, stock_reel in pour_lignes:
+            # Le stock « avant » est relu DANS la transaction (verrou déjà
+            # pris) : la valeur journalisée est bien celle qui précède l'écart.
+            medicament = obtenir_medicament(conn, medicament_id)
+            avant = medicament["stock"]
+            ecart = stock_reel - avant
+            # L'écart est porté sur les lots (ordre FEFO) : les quantités ne se
+            # règlent qu'ici, jamais par modification directe du produit.
+            lots_concernes = _appliquer_ecart_lots(conn, medicament_id, ecart)
+            lot_libelle = (
+                ", ".join(numero or "nouveau lot" for numero in lots_concernes)
+                if lots_concernes
+                else "aucun lot"
+            )
+            # La date tracée est celle de l'horloge unique Africa/Porto-Novo
+            # (la colonne cree_le reste en UTC, convention du schéma).
+            maintenant = horloge.heure_porto_novo().strftime("%Y-%m-%d %H:%M")
+            journaliser_sans_commit(
+                conn, utilisateur_id, "inventaire",
+                f"« {medicament['nom']} » : stock {avant} → {stock_reel} "
+                f"(compté {stock_reel}, écart {ecart:+d}, lot {lot_libelle}) "
+                f"— {maintenant} (Africa/Porto-Novo)",
+                avant=avant, apres=stock_reel,
+            )
+            resultats.append({
+                "medicament_id": medicament_id,
+                "nom": medicament["nom"],
+                "avant": avant,
+                "apres": stock_reel,
                 "ecart": ecart,
             })
-    return resultats
+    return {"id": inventaire_id, "statut": "valide", "lignes": resultats}

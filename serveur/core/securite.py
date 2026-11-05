@@ -606,7 +606,7 @@ def lister_journal(
         conditions.append("j.action = ?")
         parametres.append(action.strip())
     requete = """
-        SELECT j.id, j.action, j.details, j.cree_le,
+        SELECT j.id, j.action, j.details, j.avant, j.apres, j.cree_le,
                COALESCE(u.nom_utilisateur, '—') AS auteur
         FROM journal j
         LEFT JOIN utilisateurs u ON u.id = j.utilisateur_id
@@ -626,11 +626,20 @@ def journaliser_sans_commit(
     utilisateur_id: int | None,
     action: str,
     details: str = "",
+    *,
+    avant: int | None = None,
+    apres: int | None = None,
 ) -> None:
-    """Ajoute une entrée d'audit SANS valider : à utiliser au milieu d'une transaction."""
+    """Ajoute une entrée d'audit SANS valider : à utiliser au milieu d'une transaction.
+
+    avant/apres : l'ancienne et la nouvelle quantité de stock quand l'action
+    fait bouger le stock (vente, entrée, réception, inventaire) — None sinon.
+    Ces colonnes sont protégées par le trigger append-only comme tout le reste.
+    """
     conn.execute(
-        "INSERT INTO journal (utilisateur_id, action, details) VALUES (?, ?, ?)",
-        (utilisateur_id, action, details),
+        "INSERT INTO journal (utilisateur_id, action, details, avant, apres)"
+        " VALUES (?, ?, ?, ?, ?)",
+        (utilisateur_id, action, details, avant, apres),
     )
 
 
@@ -639,7 +648,12 @@ def journaliser(
     utilisateur_id: int | None,
     action: str,
     details: str = "",
+    *,
+    avant: int | None = None,
+    apres: int | None = None,
 ) -> None:
     """Ajoute une entrée d'audit et valide l'écriture."""
     with transaction(conn):
-        journaliser_sans_commit(conn, utilisateur_id, action, details)
+        journaliser_sans_commit(
+            conn, utilisateur_id, action, details, avant=avant, apres=apres
+        )

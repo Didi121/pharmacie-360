@@ -10,7 +10,7 @@ import sqlite3
 
 from .base_donnees import transaction
 from .securite import journaliser_sans_commit
-from .stock import _stock_lots, _valider_date, trouver_ou_creer_lot
+from .stock import _stock_lots, _stock_total, _valider_date, trouver_ou_creer_lot
 
 STATUTS: tuple[str, ...] = ("brouillon", "envoyee", "recue")
 
@@ -254,6 +254,9 @@ def receptionner_commande(
                     f"Ligne « {medicament['nom']} » : la date de péremption est obligatoire."
                 )
             peremption = _valider_date(peremption)
+            # L'ancien stock est relu DANS la transaction (verrou déjà pris) :
+            # la valeur journalisée (avant) précède bien la ligne de réception.
+            avant = _stock_total(conn, medicament_id)
             # La quantité reçue entre dans un LOT (le lot de la réception, ou un
             # nouveau lot si ce numéro n'existe pas encore pour l'article).
             lot_id = trouver_ou_creer_lot(
@@ -272,11 +275,15 @@ def receptionner_commande(
                 """,
                 (lot, peremption, medicament_id),
             )
+            apres = avant + quantite
             details = (
                 f"Réception commande n°{commande_id} : +{quantite} pour « {medicament['nom']} »"
-                f" (lot {lot}, péremption {peremption})"
+                f" (stock {avant} → {apres}, lot {lot}, péremption {peremption})"
             )
-            journaliser_sans_commit(conn, utilisateur_id, "reception_commande", details)
+            journaliser_sans_commit(
+                conn, utilisateur_id, "reception_commande", details,
+                avant=avant, apres=apres,
+            )
         # La commande passe « recue » sans réécrire envoye_le (l'heure d'envoi
         # reste celle du passage à « envoyee »).
         conn.execute(

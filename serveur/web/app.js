@@ -357,9 +357,13 @@ async function entrerStock(identifiant) {
   }
 }
 
-// --- Inventaire (comptage + écarts, permission « inventaire ») ---------------
+// --- Inventaire (comptage en brouillon → validation tracée, permission « inventaire ») --
+let inventaireBrouillon = null;   // identifiant du comptage en attente de validation
+
 async function chargerInventaire() {
   $("resultat-inventaire").textContent = "";
+  inventaireBrouillon = null;
+  $("bouton-valider-inventaire").style.display = "none";
   try {
     const medicaments = await api("/medicaments");
     $("liste-inventaire").innerHTML = medicaments.map((m) => (
@@ -392,14 +396,42 @@ async function enregistrerInventaire() {
     return;
   }
   try {
-    const ecarts = await api("/inventaire", {
+    const brouillon = await api("/inventaire", {
       method: "POST",
       body: JSON.stringify({ ajustements }),
     });
-    const lignes = ecarts.map((e) => e.nom + " : écart " + (e.ecart >= 0 ? "+" : "") + e.ecart).join(" · ");
-    afficherToast("Inventaire enregistré ✓");
-    $("resultat-inventaire").textContent = "Écarts journalisés : " + lignes;
-    chargerInventaire();
+    inventaireBrouillon = brouillon.id;
+    const lignes = brouillon.lignes
+      .map((e) => e.nom + " : écart " + (e.ecart >= 0 ? "+" : "") + e.ecart)
+      .join(" · ");
+    $("resultat-inventaire").textContent =
+      "Comptage enregistré (brouillon, rien d'appliqué) — écarts : " + lignes;
+    $("bouton-valider-inventaire").style.display = "";
+    afficherToast("Comptage enregistré (brouillon) ✓");
+  } catch (erreur) {
+    afficherToast(erreur.message, true);
+  }
+}
+
+async function validerInventaire() {
+  if (!inventaireBrouillon) {
+    afficherToast("Aucun comptage en attente de validation.", true);
+    return;
+  }
+  try {
+    const resultat = await api("/inventaire/" + inventaireBrouillon + "/valider", {
+      method: "POST",
+      body: "{}",
+    });
+    const lignes = resultat.lignes
+      .map((e) => e.nom + " : " + e.avant + " → " + e.apres)
+      .join(" · ");
+    // La liste est rafraîchie (stocks théoriques à jour), puis les écarts
+    // appliqués restent affichés sous la liste.
+    await chargerInventaire();
+    $("resultat-inventaire").textContent =
+      "Inventaire validé — journal avant/après : " + lignes;
+    afficherToast("Inventaire validé ✓ (écarts tracés au journal)");
   } catch (erreur) {
     afficherToast(erreur.message, true);
   }
@@ -1475,6 +1507,7 @@ $("bouton-deconnexion").addEventListener("click", deconnecter);
 $("recherche-stock").addEventListener("input", chargerStock);
 $("recherche-entrees").addEventListener("input", chargerEntrees);
 $("bouton-inventaire").addEventListener("click", enregistrerInventaire);
+$("bouton-valider-inventaire").addEventListener("click", validerInventaire);
 $("formulaire-produit").addEventListener("submit", enregistrerProduit);
 $("p-prix-achat").addEventListener("input", appliquerPrixPublicDepuisAchat);
 $("p-prix-vente").addEventListener("input", () => { prixVenteSaisiALaMain = true; });

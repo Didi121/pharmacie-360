@@ -63,7 +63,7 @@
         <p id="message-tableau" class="sous-titre"></p>
         <h3>🔔 Alertes de stock</h3>
         <ul id="liste-alertes" class="liste"></ul>
-        <h3>⏳ Péremptions (90 jours)</h3>
+        <h3>⏳ Péremptions (180 jours)</h3>
         <ul id="liste-peremptions" class="liste"></ul>
       </div>
 
@@ -83,9 +83,10 @@
 
       <div id="vue-inventaire" class="vue-interne cache">
         <h2>📋 Inventaire</h2>
-        <p class="sous-titre">Compter le stock réel, puis enregistrer : les écarts seront journalisés.</p>
+        <p class="sous-titre">Compter le stock réel, puis enregistrer le comptage (brouillon) et le valider : les écarts seront appliqués et journalisés.</p>
         <ul id="liste-inventaire" class="liste"></ul>
-        <button id="bouton-inventaire" class="principal">Enregistrer l'inventaire</button>
+        <button id="bouton-inventaire" class="principal">Enregistrer le comptage (brouillon)</button>
+        <button id="bouton-valider-inventaire" class="principal" style="display:none">Valider l'inventaire</button>
         <p id="resultat-inventaire" class="sous-titre"></p>
       </div>
 

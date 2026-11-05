@@ -134,17 +134,40 @@ CREATE INDEX IF NOT EXISTS idx_lots_medicament ON lots (medicament_id);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_lots_unique
     ON lots (medicament_id, numero_lot, date_peremption);
 
+-- Inventaires : le comptage est saisi en BROUILLON (aucun effet sur le
+-- stock), puis une validation explicite applique les quantités comptées
+-- ligne par ligne et trace chaque écart dans le journal (avant/apres).
+CREATE TABLE IF NOT EXISTS inventaires (
+    id             INTEGER PRIMARY KEY AUTOINCREMENT,
+    utilisateur_id INTEGER REFERENCES utilisateurs(id) ON DELETE SET NULL,
+    statut         TEXT NOT NULL DEFAULT 'brouillon'
+                   CHECK (statut IN ('brouillon', 'valide')),
+    cree_le        TEXT NOT NULL DEFAULT (datetime('now')),
+    valide_le      TEXT NOT NULL DEFAULT ''
+);
+
+CREATE TABLE IF NOT EXISTS lignes_inventaire (
+    id             INTEGER PRIMARY KEY AUTOINCREMENT,
+    inventaire_id  INTEGER NOT NULL REFERENCES inventaires(id) ON DELETE CASCADE,
+    medicament_id  INTEGER NOT NULL REFERENCES medicaments(id),
+    stock_reel     INTEGER NOT NULL CHECK (stock_reel >= 0)
+);
+
 CREATE TABLE IF NOT EXISTS journal (                 -- piste d'audit
     id             INTEGER PRIMARY KEY AUTOINCREMENT,
     utilisateur_id INTEGER REFERENCES utilisateurs(id) ON DELETE SET NULL,
     action         TEXT NOT NULL,
     details        TEXT NOT NULL DEFAULT '',
+    avant          INTEGER,                            -- ancienne quantité de stock (NULL si non pertinent)
+    apres          INTEGER,                            -- nouvelle quantité de stock (NULL si non pertinent)
     cree_le        TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
 -- Append-only : l'audit ne peut être ni modifié ni effacé (même en SQL direct).
 -- Seule exception : le SET NULL automatique de utilisateur_id (suppression d'un
--- compte, intégrité référentielle) — tout le reste est infalsifiable.
+-- compte, intégrité référentielle) — tout le reste est infalsifiable, y compris
+-- les valeurs avant/apres. « IS NOT » compare NULL comme une valeur : passer
+-- une colonne de NULL à un nombre (ou l'inverse) est bien intercepté.
 DROP TRIGGER IF EXISTS journal_append_only_update;
 CREATE TRIGGER journal_append_only_update
 BEFORE UPDATE ON journal
@@ -152,6 +175,8 @@ WHEN OLD.id != NEW.id
   OR OLD.action != NEW.action
   OR OLD.details != NEW.details
   OR OLD.cree_le != NEW.cree_le
+  OR OLD.avant IS NOT NEW.avant
+  OR OLD.apres IS NOT NEW.apres
   OR (NEW.utilisateur_id IS NOT NULL AND OLD.utilisateur_id != NEW.utilisateur_id)
 BEGIN
     SELECT RAISE(ABORT, 'journal : append-only (UPDATE interdit)');

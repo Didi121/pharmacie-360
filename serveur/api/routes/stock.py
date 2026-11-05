@@ -142,11 +142,46 @@ def inventaire(
     autorise: dict = Depends(dependances.exiger_permission("inventaire")),
     conn: sqlite3.Connection = Depends(dependances.obtenir_connexion),
 ):
-    """Enregistre un inventaire : stocks comptés + écarts (réservé aux pharmaciens)."""
+    """Enregistre le comptage d'un inventaire en BROUILLON (aucun effet sur le stock).
+
+    Les écarts renvoyés sont indicatifs ; la validation
+    (POST /inventaire/{id}/valider) applique ensuite les quantités comptées
+    et trace chaque écart dans le journal avant/après.
+    """
     ajustements = [ligne.model_dump() for ligne in demande.ajustements]
     try:
         return stock.enregistrer_inventaire(
-            conn, ajustements, utilisateur_id=autorise["id"]
+            conn, ajustements,
+            utilisateur_id=autorise["id"],
+            autorise_controles=(
+                "gerer_produits_controles" in autorise.get("permissions", [])
+            ),
+        )
+    except stock.ErreurStock as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)
+        ) from exc
+
+
+@routeur.post("/inventaire/{inventaire_id}/valider")
+def valider_inventaire(
+    inventaire_id: int,
+    autorise: dict = Depends(dependances.exiger_permission("inventaire")),
+    conn: sqlite3.Connection = Depends(dependances.obtenir_connexion),
+):
+    """Valide un inventaire en brouillon : applique le stock compté et journalise chaque écart.
+
+    Réservé aux comptes qui ont la permission « inventaire » (403 sinon).
+    Chaque ligne modifiée est tracée : ancienne/nouvelle quantité, opérateur,
+    date (horloge Africa/Porto-Novo) et numéro de lot concerné.
+    """
+    try:
+        return stock.valider_inventaire(
+            conn, inventaire_id,
+            utilisateur_id=autorise["id"],
+            autorise_controles=(
+                "gerer_produits_controles" in autorise.get("permissions", [])
+            ),
         )
     except stock.ErreurStock as exc:
         raise HTTPException(

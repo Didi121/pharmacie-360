@@ -156,32 +156,78 @@ def test_creation_compte_caissier_par_pharmacien(client):
 
 # --- Module inventaire ----------------------------------------------------
 
-def test_inventaire_enregistre_les_ecarts(client):
+def test_inventaire_brouillon_puis_validation(client):
+    """Le comptage en brouillon n'applique rien ; la validation met le stock à jour."""
     _creer("ph", "pharmacien")
     jeton = _jeton(client, "ph")
     identifiant = _ajouter_med(client, jeton)
+    # 1) Saisie du comptage : brouillon, aucun effet sur le stock.
     reponse = client.post("/api/inventaire", headers=_entetes(jeton), json={
         "ajustements": [{"medicament_id": identifiant, "stock_reel": 7}]})
     assert reponse.status_code == 201
-    resultat = reponse.json()[0]
-    assert resultat["avant"] == 10
-    assert resultat["apres"] == 7
-    assert resultat["ecart"] == -3
+    brouillon = reponse.json()
+    assert brouillon["statut"] == "brouillon"
+    assert brouillon["lignes"][0]["avant"] == 10
+    assert brouillon["lignes"][0]["apres"] == 7
+    assert brouillon["lignes"][0]["ecart"] == -3
+    liste = client.get("/api/medicaments", headers=_entetes(jeton)).json()
+    assert liste[0]["stock"] == 10    # rien n'a été appliqué
+    # 2) Validation : le stock compté est appliqué, les écarts renvoyés.
+    valide = client.post(
+        f"/api/inventaire/{brouillon['id']}/valider",
+        headers=_entetes(jeton), json={},
+    )
+    assert valide.status_code == 200
+    resultat = valide.json()
+    assert resultat["statut"] == "valide"
+    assert resultat["lignes"][0]["avant"] == 10
+    assert resultat["lignes"][0]["apres"] == 7
+    assert resultat["lignes"][0]["ecart"] == -3
     liste = client.get("/api/medicaments", headers=_entetes(jeton)).json()
     assert liste[0]["stock"] == 7
 
 
-def test_inventaire_journalise(client):
+def test_inventaire_validation_refuse_sans_permission(client):
+    """Un compte sans la permission « inventaire » reçoit 403 à la validation."""
+    _creer("ph", "pharmacien")
+    _creer("caisse", "caissier")
+    jeton_ph = _jeton(client, "ph")
+    identifiant = _ajouter_med(client, jeton_ph)
+    brouillon = client.post("/api/inventaire", headers=_entetes(jeton_ph), json={
+        "ajustements": [{"medicament_id": identifiant, "stock_reel": 7}]}).json()
+    jeton_caissier = _jeton(client, "caisse")
+    refus = client.post(
+        f"/api/inventaire/{brouillon['id']}/valider",
+        headers=_entetes(jeton_caissier), json={},
+    )
+    assert refus.status_code == 403
+
+
+def test_inventaire_journalise_avant_apres_a_la_validation(client):
+    """La validation trace l'ancienne et la nouvelle quantité dans le journal."""
     _creer("ph", "pharmacien")
     jeton = _jeton(client, "ph")
     identifiant = _ajouter_med(client, jeton)
-    client.post("/api/inventaire", headers=_entetes(jeton), json={
-        "ajustements": [{"medicament_id": identifiant, "stock_reel": 9}]})
+    brouillon = client.post("/api/inventaire", headers=_entetes(jeton), json={
+        "ajustements": [{"medicament_id": identifiant, "stock_reel": 9}]}).json()
+    conn = base_donnees.connexion()
+    try:
+        # Le brouillon n'a RIEN journalisé.
+        assert conn.execute(
+            "SELECT COUNT(*) AS n FROM journal WHERE action = 'inventaire'"
+        ).fetchone()["n"] == 0
+    finally:
+        conn.close()
+    client.post(f"/api/inventaire/{brouillon['id']}/valider",
+                headers=_entetes(jeton), json={})
     conn = base_donnees.connexion()
     try:
         entree = conn.execute("SELECT * FROM journal WHERE action = 'inventaire'").fetchone()
         assert entree is not None
         assert "écart" in entree["details"]
+        assert entree["avant"] == 10
+        assert entree["apres"] == 9
+        assert "OUVERTURE" in entree["details"]   # le n° de lot concerné
     finally:
         conn.close()
 
