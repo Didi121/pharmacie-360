@@ -28,13 +28,18 @@ def enregistrer(
     )
     lignes = [ligne.model_dump() for ligne in demande.lignes]
     try:
-        return ventes.enregistrer_vente(
+        resultat = ventes.enregistrer_vente(
             conn, lignes, utilisateur_id=utilisateur["id"],
             client_nom=demande.client_nom,
             client_telephone=demande.client_telephone,
             mode_paiement=demande.mode_paiement,
             reference_paiement=demande.reference_paiement,
             autorise_controles=autorise_controles,
+        )
+        # Le comptoir encaisse sans voir les coûts : marge et prix d'achat ne
+        # partent que vers les comptes qui ont la permission « voir_prix_achat ».
+        return analyses.masquer_couts(
+            resultat, permissions=utilisateur.get("permissions", [])
         )
     except ventes.ErreurControle as exc:
         raise HTTPException(
@@ -48,26 +53,37 @@ def enregistrer(
 
 @routeur.get("/ventes")
 def historique(
-    _autorise: dict = Depends(dependances.exiger_module("ventes")),
+    utilisateur: dict = Depends(dependances.exiger_module("ventes")),
     conn: sqlite3.Connection = Depends(dependances.obtenir_connexion),
 ):
-    """L'historique des ventes (réservé aux pharmaciens)."""
-    return ventes.lister_ventes(conn)
+    """L'historique des ventes (réservé aux pharmaciens).
+
+    La marge ne part que vers les comptes qui ont la permission
+    « voir_prix_achat ».
+    """
+    return analyses.masquer_couts(
+        ventes.lister_ventes(conn), permissions=utilisateur.get("permissions")
+    )
 
 
 @routeur.get("/ventes/{vente_id}")
 def detail(
     vente_id: int,
-    _autorise: dict = Depends(dependances.exiger_module("ventes")),
+    utilisateur: dict = Depends(dependances.exiger_module("ventes")),
     conn: sqlite3.Connection = Depends(dependances.obtenir_connexion),
 ):
-    """Le détail complet d'une vente, avec facture et client."""
+    """Le détail complet d'une vente, avec facture et client.
+
+    Marge et prix d'achat des lignes masqués sans la permission
+    « voir_prix_achat ».
+    """
     try:
-        return ventes.obtenir_vente(conn, vente_id)
+        resultat = ventes.obtenir_vente(conn, vente_id)
     except ventes.ErreurVente as exc:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)
         ) from exc
+    return analyses.masquer_couts(resultat, permissions=utilisateur.get("permissions"))
 
 
 @routeur.post("/ventes/{vente_id}/annuler")
@@ -78,13 +94,14 @@ def annuler(
 ):
     """Annule une vente (retour) : un avoir est créé, le stock est restauré, l'historique reste tracé."""
     try:
-        return ventes.annuler_vente(
+        resultat = ventes.annuler_vente(
             conn, vente_id, utilisateur_id=autorise["id"]
         )
     except ventes.ErreurVente as exc:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)
         ) from exc
+    return analyses.masquer_couts(resultat, permissions=autorise.get("permissions"))
 
 
 @routeur.get("/export/ventes")
@@ -95,7 +112,7 @@ def export_csv(
     client_id: int = 0,
     mode_paiement: str = "",
     utilisateur_id: int = 0,
-    _autorise: dict = Depends(dependances.exiger_module("ventes")),
+    utilisateur: dict = Depends(dependances.exiger_module("ventes")),
     conn: sqlite3.Connection = Depends(dependances.obtenir_connexion),
 ):
     """Export CSV enrichi des ventes, avec les mêmes filtres que l'analyse.
@@ -108,6 +125,7 @@ def export_csv(
         contenu = analyses.exporter_ventes_csv(
             conn, debut=debut, fin=fin, produit_id=produit_id, client_id=client_id,
             mode_paiement=mode_paiement, utilisateur_id=utilisateur_id,
+            voir_prix_achat="voir_prix_achat" in utilisateur.get("permissions", []),
         )
     except analyses.ErreurAnalyse as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
@@ -120,11 +138,17 @@ def export_csv(
 
 @routeur.get("/stats")
 def stats(
-    _autorise: dict = Depends(dependances.exiger_module("tableau")),
+    utilisateur: dict = Depends(dependances.exiger_module("tableau")),
     conn: sqlite3.Connection = Depends(dependances.obtenir_connexion),
 ):
-    """Les chiffres du tableau de bord (réservé aux pharmaciens)."""
-    return ventes.statistiques(conn)
+    """Les chiffres du tableau de bord (réservé aux pharmaciens).
+
+    Marge et valeur du stock ne partent que vers les comptes qui ont la
+    permission « voir_prix_achat ».
+    """
+    return analyses.masquer_couts(
+        ventes.statistiques(conn), permissions=utilisateur.get("permissions")
+    )
 
 
 @routeur.get("/rapport-caisse")

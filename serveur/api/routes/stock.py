@@ -6,7 +6,7 @@ import sqlite3
 from fastapi import APIRouter, Depends, HTTPException, status
 
 from .. import dependances, schemas
-from ...core import stock
+from ...core import analyses, stock
 
 routeur = APIRouter(prefix="/api", tags=["stock"])
 
@@ -15,29 +15,43 @@ routeur = APIRouter(prefix="/api", tags=["stock"])
 def lister(
     recherche: str = "",
     en_alerte: bool = False,
-    _utilisateur: dict = Depends(dependances.utilisateur_courant),
+    utilisateur: dict = Depends(dependances.exiger_module("stock")),
     conn: sqlite3.Connection = Depends(dependances.obtenir_connexion),
 ):
-    """Liste les médicaments (recherche et filtre « en alerte » facultatifs)."""
-    return stock.lister_medicaments(conn, recherche=recherche, en_alerte=en_alerte)
+    """Liste les médicaments (recherche et filtre « en alerte » facultatifs).
+
+    Le module « stock » est requis (comptoir inclus) ; le prix d'achat ne part
+    que vers les comptes qui ont la permission « voir_prix_achat ».
+    """
+    liste = stock.lister_medicaments(conn, recherche=recherche, en_alerte=en_alerte)
+    return analyses.masquer_couts(liste, permissions=utilisateur.get("permissions"))
 
 
 @routeur.get("/alertes")
 def alertes(
-    _utilisateur: dict = Depends(dependances.utilisateur_courant),
+    utilisateur: dict = Depends(dependances.utilisateur_courant),
     conn: sqlite3.Connection = Depends(dependances.obtenir_connexion),
 ):
-    """Les médicaments au seuil d'alerte ou en dessous."""
-    return stock.lister_alertes(conn)
+    """Les médicaments au seuil d'alerte ou en dessous (prix d'achat masqué
+    sans la permission « voir_prix_achat »)."""
+    return analyses.masquer_couts(
+        stock.lister_alertes(conn), permissions=utilisateur.get("permissions")
+    )
 
 
 @routeur.get("/peremptions")
 def peremptions(
-    _utilisateur: dict = Depends(dependances.utilisateur_courant),
+    utilisateur: dict = Depends(dependances.utilisateur_courant),
     conn: sqlite3.Connection = Depends(dependances.obtenir_connexion),
 ):
-    """Les médicaments périmés ou proches de la péremption (90 jours)."""
-    return stock.lister_peremptions(conn)
+    """Les médicaments périmés ou proches de la péremption (90 jours).
+
+    Le prix d'achat ne part que vers les comptes qui ont la permission
+    « voir_prix_achat ».
+    """
+    return analyses.masquer_couts(
+        stock.lister_peremptions(conn), permissions=utilisateur.get("permissions")
+    )
 
 
 @routeur.post("/medicaments", status_code=status.HTTP_201_CREATED)
@@ -55,7 +69,10 @@ def ajouter(
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)
         ) from exc
-    return stock.obtenir_medicament(conn, identifiant)
+    return analyses.masquer_couts(
+        stock.obtenir_medicament(conn, identifiant),
+        permissions=autorise.get("permissions"),
+    )
 
 
 @routeur.put("/medicaments/{medicament_id}")
@@ -74,8 +91,11 @@ def modifier(
         if valeur is not None
     }
     try:
-        return stock.modifier_medicament(
-            conn, medicament_id, utilisateur_id=autorise["id"], **champs
+        return analyses.masquer_couts(
+            stock.modifier_medicament(
+                conn, medicament_id, utilisateur_id=autorise["id"], **champs
+            ),
+            permissions=autorise.get("permissions"),
         )
     except stock.MedicamentIntrouvable as exc:
         raise HTTPException(
@@ -96,12 +116,15 @@ def reapprovisionner(
 ):
     """Entrée de stock : quantité reçue + traçabilité (lot, péremption, fournisseur)."""
     try:
-        return stock.reapprovisionner(
-            conn, medicament_id, demande.quantite,
-            utilisateur_id=autorise["id"],
-            numero_lot=demande.numero_lot,
-            date_peremption=demande.date_peremption,
-            fournisseur_id=demande.fournisseur_id,
+        return analyses.masquer_couts(
+            stock.reapprovisionner(
+                conn, medicament_id, demande.quantite,
+                utilisateur_id=autorise["id"],
+                numero_lot=demande.numero_lot,
+                date_peremption=demande.date_peremption,
+                fournisseur_id=demande.fournisseur_id,
+            ),
+            permissions=autorise.get("permissions"),
         )
     except stock.MedicamentIntrouvable as exc:
         raise HTTPException(

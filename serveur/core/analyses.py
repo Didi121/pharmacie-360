@@ -22,6 +22,37 @@ class ErreurAnalyse(Exception):
     """Problème sur une demande d'analyse (filtre invalide)."""
 
 
+# --- Masquage des coûts (permission « voir_prix_achat », issue #15) ----------
+# Ces champs ne quittent l'API que si le compte a la permission : le comptoir
+# et les comptes non autorisés ne voient ni le prix d'achat, ni les marges,
+# ni la valeur du stock. La règle s'applique à tous les rôles (pas seulement
+# au pharmacien) : c'est une permission, pas un test sur le rôle.
+CHAMPS_COUTS: frozenset[str] = frozenset({
+    "prix_achat_min", "marge_min", "marge_jour_min", "valeur_stock_achat_min",
+})
+
+
+def masquer_couts(donnees: object, *, permissions: list[str] | None = None) -> object:
+    """Retire récursivement les champs de coûts d'une réponse destinée à l'API.
+
+    Si « voir_prix_achat » figure dans les permissions du compte, la réponse
+    repart telle quelle. Sinon, toute clé de CHAMPS_COUTS disparaît (dicts et
+    listes parcourus récursivement) : la structure reste identique, seuls les
+    montants sensibles sont absents.
+    """
+    if permissions and "voir_prix_achat" in permissions:
+        return donnees
+    if isinstance(donnees, dict):
+        return {
+            cle: masquer_couts(valeur)
+            for cle, valeur in donnees.items()
+            if cle not in CHAMPS_COUTS
+        }
+    if isinstance(donnees, list):
+        return [masquer_couts(element) for element in donnees]
+    return donnees
+
+
 def _valider_date(texte: str, libelle: str) -> str:
     """Normalise une date de filtre AAAA-MM-JJ (vide = pas de borne)."""
     texte = str(texte).strip()
@@ -262,6 +293,7 @@ def exporter_ventes_csv(
     client_id: object = 0,
     mode_paiement: str = "",
     utilisateur_id: object = 0,
+    voir_prix_achat: bool = True,
 ) -> str:
     """Le CSV enrichi des ventes (mêmes filtres que l'analyse).
 
@@ -271,6 +303,9 @@ def exporter_ventes_csv(
     mineures, sans symbole monétaire. Les champs de texte sont protégés contre
     les formules de tableur ; au-delà de LIMITE_EXPORT_VENTES ventes, l'export
     REFUSE avec un message clair au lieu de couper en silence.
+
+    Sans « voir_prix_achat » (voir_prix_achat=False), la colonne de marge est
+    vide : la marge ne sort de l'API que pour les comptes autorisés.
     """
     cond, parametres, _produit = _filtres_ventes(
         debut=debut, fin=fin, produit_id=produit_id, client_id=client_id,
@@ -331,7 +366,7 @@ def exporter_ventes_csv(
             ),
             "nb_articles": vente["nb_articles"],
             "total_min": vente["total_min"],
-            "marge_min": vente["marge_min"],
+            "marge_min": vente["marge_min"] if voir_prix_achat else "",
             "mode_paiement": vente["mode_paiement"],
             "reference_paiement": _proteger_csv(vente["reference_paiement"]),
             "statut": vente["statut"],

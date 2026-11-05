@@ -32,7 +32,7 @@ const PERMISSIONS = ["ajouter_produit", "modifier_produit", "supprimer_produit",
                      "gerer_acces",
                      "ajouter_fournisseur", "modifier_fournisseur", "supprimer_fournisseur",
                      "creer_commande", "envoyer_commande", "recevoir_commande",
-                     "gerer_produits_controles"];
+                     "gerer_produits_controles", "voir_prix_achat"];
 
 // --- Petites aides ----------------------------------------------------
 function $(id) { return document.getElementById(id); }
@@ -58,6 +58,12 @@ function echapper(texte) {
   return String(texte).replace(/[&<>"']/g, (c) => (
     { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]
   ));
+}
+
+// La permission « voir_prix_achat » décide si les coûts (prix d'achat, marge,
+// valeur du stock) s'affichent : sans elle, l'API ne les renvoie déjà pas.
+function peutVoirCouts() {
+  return etat.permissions.includes("voir_prix_achat");
 }
 
 // --- Appels à l'API ----------------------------------------------------
@@ -243,9 +249,13 @@ async function chargerTableau() {
       $("stat-medicaments").textContent = stats.nb_medicaments;
       $("stat-ventes").textContent = stats.nb_ventes_jour;
       $("stat-total").textContent = formaterPrix(stats.total_ventes_jour_min);
-      $("stat-marge").textContent = formaterPrix(stats.marge_jour_min);
+      // Sans la permission « voir_prix_achat », l'API ne renvoie ni la marge
+      // ni la valeur du stock : les cases restent à « — ».
+      $("stat-marge").textContent = stats.marge_jour_min === undefined
+        ? "—" : formaterPrix(stats.marge_jour_min);
       $("stat-tva").textContent = formaterPrix(stats.tva_jour_min);
-      $("stat-valeur-stock").textContent = formaterPrix(stats.valeur_stock_achat_min);
+      $("stat-valeur-stock").textContent = stats.valeur_stock_achat_min === undefined
+        ? "—" : formaterPrix(stats.valeur_stock_achat_min);
     } else {
       $("message-tableau").textContent = "Tableau de bord détaillé : module « tableau » non accordé à ce compte.";
     }
@@ -435,19 +445,25 @@ async function chargerFournisseursPourFormulaire() {
 
 async function chargerProduits() {
   try {
+    // Le champ prix d'achat n'est montré qu'aux comptes autorisés : sans la
+    // permission « voir_prix_achat », l'API ne renvoie déjà pas ce coût.
+    $("p-prix-achat").classList.toggle("cache", !peutVoirCouts());
     produitsCache = await api("/medicaments");
     $("liste-produits").innerHTML = produitsCache.map((m) => {
-      const marge = m.prix_vente_min - m.prix_achat_min;
-      const margePourcent = m.prix_achat_min > 0 ? Math.round(marge / m.prix_achat_min * 100) : 0;
+      // Les coûts (achat, marge) ne sont montrés qu'aux comptes autorisés :
+      // sans la permission, l'API ne renvoie même pas le prix d'achat.
+      const avecCouts = peutVoirCouts();
+      const marge = avecCouts ? m.prix_vente_min - m.prix_achat_min : 0;
+      const margePourcent = avecCouts && m.prix_achat_min > 0 ? Math.round(marge / m.prix_achat_min * 100) : 0;
       return (
         "<li>" +
         "<div class='infos'><div class='nom'>" + echapper(m.nom) +
         (m.controle ? " ⚠" : "") + "</div>" +
         "<div class='detail'>" + echapper(m.code) + (m.controle ? " · PRODUIT CONTRÔLÉ" : "") +
         (m.dci ? " · DCI : " + echapper(m.dci.slice(0, 80)) : "") +
-        " · achat " + formaterPrix(m.prix_achat_min) +
+        (avecCouts ? " · achat " + formaterPrix(m.prix_achat_min) : "") +
         " · vente " + formaterPrix(m.prix_vente_min) +
-        " · marge " + formaterPrix(marge) + " (" + margePourcent + " %)" +
+        (avecCouts ? " · marge " + formaterPrix(marge) + " (" + margePourcent + " %)" : "") +
         " · stock " + m.stock + " (seuil " + m.seuil_alerte + ")" +
         (m.numero_lot ? " · lot " + echapper(m.numero_lot) : "") +
         (m.date_peremption ? " · péremption " + m.date_peremption : "") +
@@ -471,6 +487,9 @@ function viderFormulaireProduit() {
   $("mode-produits").textContent = "Nouveau produit";
   $("bouton-produit").textContent = "➕ Ajouter le produit";
   $("bouton-annuler-produit").classList.add("cache");
+  // Le prix d'achat n'est pas proposé aux comptes sans « voir_prix_achat » :
+  // ils ne doivent ni le voir ni l'envoyer (coût interne).
+  $("p-prix-achat").classList.toggle("cache", !peutVoirCouts());
   for (const id of ["p-code", "p-nom", "p-dosage", "p-forme", "p-prix-achat", "p-prix-vente", "p-stock", "p-seuil", "p-lot", "p-peremption"]) {
     $(id).value = "";
   }
@@ -491,7 +510,14 @@ function editerProduit(identifiant) {
   $("p-nom").value = produit.nom;
   $("p-dosage").value = produit.dosage || "";
   $("p-forme").value = produit.forme || "";
-  $("p-prix-achat").value = (produit.prix_achat_min / (etat.monnaie.divisions || 1)).toString();
+  // Sans « voir_prix_achat », le champ d'achat est masqué : le prix d'achat
+  // existant reste inchangé à l'enregistrement.
+  $("p-prix-achat").classList.toggle("cache", !peutVoirCouts());
+  if (peutVoirCouts()) {
+    $("p-prix-achat").value = (produit.prix_achat_min / (etat.monnaie.divisions || 1)).toString();
+  } else {
+    $("p-prix-achat").value = "";
+  }
   $("p-prix-vente").value = (produit.prix_vente_min / (etat.monnaie.divisions || 1)).toString();
   prixVenteSaisiALaMain = true;
   $("p-stock").value = produit.stock;
@@ -514,7 +540,6 @@ async function enregistrerProduit(evenement) {
     nom: $("p-nom").value.trim(),
     dosage: $("p-dosage").value.trim(),
     forme: $("p-forme").value.trim(),
-    prix_achat_min: prixSaisiVersMineures($("p-prix-achat").value) ?? 0,
     prix_vente_min: prixVente,
     stock: parseInt($("p-stock").value || "0", 10),
     seuil_alerte: parseInt($("p-seuil").value || "5", 10),
@@ -525,6 +550,14 @@ async function enregistrerProduit(evenement) {
     tva_taux: parseInt($("p-tva").value || "0", 10),
     dci: $("p-dci").value.trim(),
   };
+  // Sans « voir_prix_achat », le prix d'achat n'est ni lu ni modifié :
+  // à la création il vaut 0 (le prix public est saisi à la main), en
+  // modification il n'est pas envoyé (le serveur le conserve).
+  if (peutVoirCouts() || produitEnEdition === null) {
+    corps.prix_achat_min = peutVoirCouts()
+      ? (prixSaisiVersMineures($("p-prix-achat").value) ?? 0)
+      : 0;
+  }
   try {
     if (produitEnEdition === null) {
       await api("/medicaments", { method: "POST", body: JSON.stringify(corps) });
@@ -950,9 +983,11 @@ async function chargerVentes() {
   try {
     const analyse = await api(requete);
     const t = analyse.totaux;
+    // La marge n'est renvoyée par l'API qu'aux comptes avec « voir_prix_achat ».
+    const margeTotale = t.marge_min === undefined ? "" : " · marge " + formaterPrix(t.marge_min);
     $("ana-v-totaux").textContent =
       t.nb_ventes + " vente(s) · total " + formaterPrix(t.total_min) +
-      " · marge " + formaterPrix(t.marge_min) + " · " + t.quantites + " article(s)";
+      margeTotale + " · " + t.quantites + " article(s)";
     // Les regroupements utiles : modes de paiement, jours, produits, opérateurs.
     const groupes = [];
     if (analyse.par_mode_paiement.length) {
@@ -1020,7 +1055,6 @@ async function chargerDetailVente(identifiant) {
       "<p class='detail'>Total HT : " + formaterPrix(v.ht_min) + "</p>" +
       "<p class='detail'>TVA : " + formaterPrix(v.tva_min) + "</p>" +
       "<p class='total'>Total TTC : " + formaterPrix(v.total_min) + "</p>" +
-      "<p class='detail'>Marge : " + formaterPrix(v.marge_min) + "</p>" +
       "<p class='detail'>Paiement : " + v.mode_paiement +
         (v.reference_paiement ? " · réf. " + echapper(v.reference_paiement) : "") + "</p>" +
       (v.statut === "annulee" ? "<p class='stock-faible'>⚠ VENTE ANNULÉE — Avoir " +
