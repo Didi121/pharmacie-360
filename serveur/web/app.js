@@ -326,18 +326,21 @@ async function chargerStock() {
 // Un champ vide = ne pas toucher (PP vide + achat saisi → le serveur calcule
 // achat × 1,31 ; HT vide → quantité × prix d'achat appliqué). L'AIB, la TVA
 // et le TTC sont calculés côté serveur et affichés après la validation.
-function htmlChampsEntree(medicament) {
+function htmlChampsEntree(medicament, prixGardes) {
+  // prixGardes : les prix déjà saisis (ou {}) — l'écran se rafraîchit toutes
+  // les 10 secondes et il ne faut pas effacer une saisie en cours.
+  prixGardes = prixGardes || {};
   return (
     "<div class='champs-entree'>" +
     "<input class='saisie-quantite' type='number' min='1' value='1' data-quantite-entree='" + medicament.id + "'>" +
     "<input class='saisie-lot' placeholder='N° lot' data-lot-entree='" + medicament.id + "' value='" + echapper(medicament.numero_lot || "") + "'>" +
     "<input class='saisie-peremption' type='date' data-peremption-entree='" + medicament.id + "' value='" + medicament.date_peremption + "'>" +
     (peutVoirCouts()
-      ? "<input class='saisie-prix' type='number' min='0' placeholder='Achat (FCFA)' data-achat-entree='" + medicament.id + "'>"
+      ? "<input class='saisie-prix' type='number' min='0' placeholder='Achat (FCFA)' data-achat-entree='" + medicament.id + "' value='" + (prixGardes["achat-" + medicament.id] || "") + "'>"
       : "") +
-    "<input class='saisie-prix' type='number' min='0' placeholder='PP (FCFA)' data-pp-entree='" + medicament.id + "'>" +
+    "<input class='saisie-prix' type='number' min='0' placeholder='PP (FCFA)' data-pp-entree='" + medicament.id + "' value='" + (prixGardes["pp-" + medicament.id] || "") + "'>" +
     (peutVoirCouts()
-      ? "<input class='saisie-prix' type='number' min='0' placeholder='HT (FCFA)' data-ht-entree='" + medicament.id + "'>"
+      ? "<input class='saisie-prix' type='number' min='0' placeholder='HT (FCFA)' data-ht-entree='" + medicament.id + "' value='" + (prixGardes["ht-" + medicament.id] || "") + "'>"
       : "") +
     "<button class='bouton-ajouter' data-entrer='" + medicament.id + "' title=\"Valider l'entrée\">➕</button>" +
     "</div>"
@@ -347,6 +350,15 @@ function htmlChampsEntree(medicament) {
 async function chargerEntrees() {
   const recherche = $("recherche-entrees").value.trim();
   try {
+    // Les prix déjà saisis survivent au rafraîchissement automatique.
+    const prixGardes = {};
+    for (const [attribut, cle] of [
+      ["data-achat-entree", "achat-"], ["data-pp-entree", "pp-"], ["data-ht-entree", "ht-"],
+    ]) {
+      for (const champ of document.querySelectorAll("[" + attribut + "]")) {
+        if (champ.value !== "") prixGardes[cle + champ.getAttribute(attribut)] = champ.value;
+      }
+    }
     const [medicaments, fournisseurs] = await Promise.all([
       api("/medicaments?recherche=" + encodeURIComponent(recherche)),
       api("/fournisseurs"),
@@ -360,7 +372,7 @@ async function chargerEntrees() {
       (m.fournisseur_nom ? " · fournisseur : " + echapper(m.fournisseur_nom) : "") +
       (m.numero_lot ? " · lot " + echapper(m.numero_lot) : "") +
       (m.date_peremption ? " · péremption " + m.date_peremption : "") + "</div></div>" +
-      htmlChampsEntree(m) +
+      htmlChampsEntree(m, prixGardes) +
       "</li>"
     )).join("");
     if (medicaments.length === 0) {
