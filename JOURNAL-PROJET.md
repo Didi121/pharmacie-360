@@ -7,6 +7,81 @@
 
 ---
 
+## Séance du 2026-11-05 (issue #12) — Chantier B : verrou, lots + FEFO, journal avant/après
+
+**Demande de l'utilisateur** (audit de sécurité, issue #12) : chantier B en **trois PR
+successives** — (1) le verrou, (2) la table `lots` + FEFO + lot d'ouverture, (3) journal
+avant/après + stock inviolable. Précisions reçues en cours de route : FEFO strict ;
+**refus de vente d'un lot à 30 jours ou moins** de sa péremption (horloge
+`Africa/Porto-Novo`, web et terminal) ; péremptions proches listées à **180 jours**
+(6 mois) avec le lot concerné ; l'inventaire passe en **deux temps** (comptage en
+brouillon, puis validation explicite sous permission `inventaire`, refus d'une ligne
+`controle = 1` sans `gerer_produits_controles`, journal avant/après par ligne avec le
+n° de lot, l'opérateur et la date de l'horloge).
+
+**PR 1 — Le verrou (fusionnée)** : `enregistrer_vente` en **`BEGIN IMMEDIATE`**
+(`transaction(immediate=True)`) : le verrou d'écriture est pris dès l'ouverture, une
+seconde caisse ne peut ni lire ni écrire le stock pendant la vente. La sortie de stock
+est gardée (`UPDATE … SET stock = stock - ? WHERE id = ? AND stock >= ?`, acceptée si
+`rowcount == 1`). Le compteur de facture/avoir passe en **`UPDATE … RETURNING valeur`**
+(plus de lire-puis-écrire). Tests : verrou (seconde connexion bloquée puis relâchée),
+garde (refus sans rien écrire, garde inclusive), compteur sans `SELECT` (trace SQL),
+`transaction(immediate=True)`.
+
+**PR 2 — Table `lots` + FEFO (en cours)** :
+- **Décision de schéma (comme demandé dans l'issue)** : table **`lots`**
+  (`medicament_id`, `numero_lot`, `date_peremption`, `quantite`, `prix_achat_min`) +
+  index ; le **stock affiché = somme des quantités des lots** (lectures calculées ;
+  la colonne `medicaments.stock` est conservée pour rétro-compatibilité mais n'est
+  plus la référence — la migration initiale la lit une seule fois).
+- **Migration** : au premier démarrage, chaque article à stock réel reçoit un **lot
+  d'ouverture** (numéro repris de la fiche, sinon « OUVERTURE », péremption et prix
+  d'achat conservés) — **jamais une remise à zéro**. Idempotente (ne tourne que si la
+  table des lots est vide).
+- **FEFO strict** : la vente sort le lot dont la péremption est la plus proche (lots
+  sans date en dernier, à date égale le plus ancien d'abord) et **refuse un lot périmé
+  ou à ≤ 30 jours** de sa péremption (jour de référence : `horloge.date_porto_novo()` ;
+  la règle vit dans la sortie de stock partagée — web et terminal passent par elle).
+  Chaque écriture est gardée (`quantite >= ?`), le total ne peut jamais être négatif.
+- **Réceptions** : `changer_statut("recue")` est **refusé** (message « utiliser
+  réceptionner ») et ne touche plus au stock ; seule `receptionner_commande` entre le
+  stock, avec **numéro de lot et date de péremption obligatoires** sur chaque ligne
+  (schéma Pydantic `min_length=1` + vérification métier) ; `envoye_le` n'est écrit
+  qu'à l'envoi, **plus jamais réécrit à la réception**. `reapprovisionner` (entrée
+  directe) crée ou complète un lot (même numéro + même péremption = même lot).
+- **Annulation** : les unités reviennent dans le lot qui périme en premier (choix
+  conservateur documenté : sans trace du lot d'origine sur les lignes de vente, la
+  péremption n'est jamais sous-estimée) ; lot de retour `RETOUR-<vente>` créé si plus
+  aucun lot. **Inventaire** : l'écart est porté sur les lots en ordre FEFO, lots vidés
+  supprimés. **Suppression** d'article : ses lots partent avec lui.
+- **Péremptions à 180 jours** (6 mois) sur le tableau de bord, avec numéro de lot,
+  péremption, quantité et stock total ; **valeur du stock** = somme (quantité × prix
+  d'achat courant), la valeur des marges reste cohérente ; suggestions, alertes et
+  assistant lisent tous le stock calculé.
+- Interface : le bouton « 📦 Tout reçu d'un coup » disparaît (la réception passe par
+  le formulaire dédié, lot et péremption exigés côté client aussi) ; l'écran
+  « Entrées » n'affiche plus l'ancien lot de la fiche produit. Captures avant/après
+  dans `captures/commandes-avant.png` / `commandes-apres.png`.
+- **Tests** (`tests/test_lots.py` + mises à jour) : somme des lots, migration sans
+  remise à zéro, FEFO entre deux lots, répartition sur plusieurs lots, refus du lot
+  périmé, refus du lot à ≤ 30 jours (horloge figée), acceptation à 31 jours, lot sans
+  date jamais refusé, réception lot/date obligatoires, lots multiples sans écrasement,
+  même lot complété, « recue » refusé, `envoye_le` intact, annulation vers le lot le
+  plus proche, lot de retour, inventaire sur les lots, péremptions à 180 jours,
+  suppression. Suite complète verte.
+
+**PR 3 — Journal avant/après + stock inviolable (à venir)** : `stock` retiré des
+champs modifiables ; inventaire brouillon → validation (permission `inventaire`) avec
+`controle = 1` refusé sans `gerer_produits_controles` ; journal `avant`/`apres` (avec
+le n° de lot, l'opérateur et la date) ; rapport de caisse sans comparaison du texte
+exact « Annulation de la vente n°… ».
+
+**Règles tenues** : français partout, montants en entiers, aucune dépendance ajoutée,
+chaque fonction avec son test, tests sur base temporaire uniquement (jamais
+`serveur/data/` — les captures utilisent des bases temporaires dédiées).
+
+---
+
 ## Séance du 2026-11-04 (issue #14) — Chantier D : horloge unique, facture interne, avoirs ✅
 
 **Ce qui a été fait** :

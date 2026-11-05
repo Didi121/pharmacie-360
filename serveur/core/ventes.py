@@ -129,20 +129,13 @@ def enregistrer_vente(
                  medicament["tva_taux"]),
             )
             # La garde : l'écriture n'est acceptée que si le stock suffit.
-            # Si le stock a changé (impossible sous BEGIN IMMEDIATE, mais la
-            # garde protège aussi les chemins sans verrou), la vente est refusée.
-            curseur = conn.execute(
-                """
-                UPDATE medicaments SET stock = stock - ?, modifie_le = datetime('now')
-                WHERE id = ? AND stock >= ?
-                """,
-                (quantite, medicament["id"], quantite),
-            )
-            if curseur.rowcount != 1:
-                raise ErreurVente(
-                    f"Stock insuffisant pour « {medicament['nom']} » : "
-                    f"{medicament['stock']} disponible(s)."
-                )
+            # La sortie suit le FEFO : le lot qui périme en premier sort
+            # d'abord ; un lot périmé refuse la vente. Sous BEGIN IMMEDIATE,
+            # les quantités lues sont exactes au moment de l'écriture.
+            try:
+                stock.sortir_lots_fefo(conn, medicament["id"], quantite, nom=medicament["nom"])
+            except stock.ErreurStock as exc:
+                raise ErreurVente(str(exc)) from exc
         numero_facture = facturation.creer_facture_sans_commit(
             conn, vente_id, horloge.annee_porto_novo()
         )
@@ -259,7 +252,7 @@ def statistiques(conn: sqlite3.Connection) -> dict:
         "SELECT COUNT(*) AS n FROM medicaments"
     ).fetchone()["n"]
     nb_alertes = conn.execute(
-        "SELECT COUNT(*) AS n FROM medicaments WHERE stock <= seuil_alerte"
+        f"SELECT COUNT(*) AS n FROM medicaments WHERE {stock._stock_lots()} <= seuil_alerte"
     ).fetchone()["n"]
     jour_stats = conn.execute(
         """
@@ -392,9 +385,11 @@ def annuler_vente(
             "UPDATE ventes SET statut = 'annulee' WHERE id = ?", (vente_id,)
         )
         for ligne in lignes:
-            conn.execute(
-                "UPDATE medicaments SET stock = stock + ?, modifie_le = datetime('now') WHERE id = ?",
-                (ligne["quantite"], ligne["medicament_id"]),
+            # Le stock restauré revient dans les LOTS : sans trace du lot
+            # d'origine de chaque ligne, le retour se fait sur le lot qui
+            # périme en premier (choix conservateur — voir restaurer_lot_fefo).
+            stock.restaurer_lot_fefo(
+                conn, ligne["medicament_id"], ligne["quantite"], vente_id=vente_id
             )
         if facture:
             facturation.creer_avoir_sans_commit(

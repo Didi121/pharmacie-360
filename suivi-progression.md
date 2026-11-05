@@ -240,3 +240,37 @@ de l'utilisateur.
   détail de la vente et dans la notification d'annulation. **TVA non touchée** (la
   règle « 0 = 18 % » attend le chantier G) — *vérif : 18 tests bonus, suite complète
   verte, web vérifié en navigateur réel, captures avant/après dans `captures/`*
+
+## Évolution issue #12 — Chantier B : verrou, lots + FEFO, journal avant/après (2026-11-05)
+
+- [x] **E32.1 (PR 1, fusionnée)** **Le verrou** : `enregistrer_vente` ouvre la
+  transaction en **`BEGIN IMMEDIATE`** (le verrou d'écriture est pris dès le début :
+  une seconde caisse ne peut ni lire ni écrire le stock pendant la vente) et la sortie
+  de stock passe par l'UPDATE gardé `stock = stock - ? WHERE id = ? AND stock >= ?`,
+  accepté seulement si `rowcount == 1` (le stock ne peut jamais devenir négatif).
+  Le compteur de facture/avoir est incrémenté en une seule requête
+  `UPDATE compteurs … RETURNING valeur` (plus de lire-puis-écrire : deux caisses
+  simultanées ne peuvent plus recevoir le même numéro) — *vérif : tests de verrou,
+  de garde et de compteur atomique, suite complète verte*
+- [x] **E32.2 (PR 2)** **Table `lots` + FEFO** : le stock affiché est la **somme des
+  quantités des lots** (table `lots` : `medicament_id`, `numero_lot`, `date_peremption`,
+  `quantite`, `prix_achat_min` — la colonne `medicaments.stock` est conservée pour
+  compatibilité mais n'est plus la référence). La **vente sort le lot qui périme en
+  premier** (FEFO strict) et **refuse un lot périmé ou à 30 jours ou moins** de sa
+  péremption (horloge `Africa/Porto-Novo`, message clair en français — web et terminal
+  passent par la même sortie de stock). **Réceptions** : `changer_statut("recue")` ne
+  touche plus au stock — seule `receptionner_commande` le fait, avec **numéro de lot et
+  date de péremption obligatoires** ; `envoye_le` n'est plus réécrit à la réception.
+  **Migration** : chaque produit à stock réel reçoit un **lot d'ouverture** (jamais une
+  remise à zéro). **Péremptions proches à 180 jours** (6 mois) sur le tableau de bord,
+  avec le lot concerné. L'annulation et l'inventaire passent par les lots —
+  *vérif : tests dédiés `test_lots.py` (FEFO, 30 jours, périmé, 180 jours, migration,
+  réceptions), suite complète verte*
+- [ ] **E32.3 (PR 3)** **Journal avant/après + stock inviolable** : retirer `stock` des
+  champs modifiables de `modifier_medicament` (les quantités passent uniquement par
+  entrée, vente, annulation ou inventaire) ; l'inventaire en **deux temps** (comptage en
+  brouillon, puis validation explicite sous permission `inventaire`) refusant une ligne
+  `controle = 1` sans `gerer_produits_controles` ; le **journal enregistre `avant` et
+  `apres`** (anciennes/nouvelles valeurs, par ligne modifiée, avec le n° de lot,
+  l'opérateur et la date de l'horloge) ; le **rapport de caisse** ne retrouve plus le
+  remboursement en comparant le texte exact « Annulation de la vente n°… »

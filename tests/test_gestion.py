@@ -49,6 +49,20 @@ def _ajouter_med(client, jeton: str, code: str = "CIP-X", stock: int = 10, **ext
     return r.json()["id"]
 
 
+def _lots(client, medicament_id: int) -> list[dict]:
+    """Les lots d'un article, lus directement dans la base (traçabilité par lot)."""
+    conn = base_donnees.connexion()
+    try:
+        return [
+            dict(ligne) for ligne in conn.execute(
+                "SELECT * FROM lots WHERE medicament_id = ? ORDER BY id",
+                (medicament_id,),
+            )
+        ]
+    finally:
+        conn.close()
+
+
 # --- E6.1 : force brute ----------------------------------------------------
 
 def test_force_brute_limitee(client):
@@ -343,7 +357,7 @@ def test_export_csv(client):
 # --- Entrée en stock avec traçabilité (2026-11-04) -----------------------------
 
 def test_entree_stock_avec_tracabilite(client):
-    """Une réception peut enregistrer fournisseur, n° de lot et péremption."""
+    """Une entrée de stock crée (ou complète) un lot : numéro + péremption."""
     _creer("ph")
     jeton = _jeton(client, "ph")
     r = client.post("/api/fournisseurs", headers=_entetes(jeton), json={"nom": "Labo"})
@@ -355,10 +369,14 @@ def test_entree_stock_avec_tracabilite(client):
                         "date_peremption": "2028-06-30", "fournisseur_id": fournisseur_id})
     assert r.status_code == 200
     med = client.get("/api/medicaments", headers=_entetes(jeton)).json()[0]
-    assert med["stock"] == 40                    # 10 + 30
-    assert med["numero_lot"] == "LOT-2026-A"
-    assert med["date_peremption"] == "2028-06-30"
+    assert med["stock"] == 40                    # 10 (ouverture) + 30 (entrée)
     assert med["fournisseur_id"] == fournisseur_id
+    # La traçabilité vit dans les lots : lot d'ouverture + lot de l'entrée.
+    lots = _lots(client, identifiant)
+    assert len(lots) == 2
+    recu = next(lot for lot in lots if lot["numero_lot"] == "LOT-2026-A")
+    assert recu["quantite"] == 30
+    assert recu["date_peremption"] == "2028-06-30"
     # le journal garde la trace
     journal = client.get("/api/journal", headers=_entetes(jeton)).json()
     entree = next(e for e in journal if e["action"] == "reapprovisionnement")
@@ -433,9 +451,12 @@ def test_reception_commande_quantites_reelles(client):
     assert r.json()["statut"] == "recue"
     med = client.get("/api/medicaments", headers=_entetes(jeton)).json()[0]
     assert med["stock"] == 17            # 2 + 15 (quantité réelle)
-    assert med["numero_lot"] == "LOT-REC-1"
-    assert med["date_peremption"] == "2028-05-01"
     assert med["fournisseur_id"] == f
+    # La réception a créé le lot correspondant (traçabilité dans les lots).
+    lots = _lots(client, identifiant)
+    recu = next(lot for lot in lots if lot["numero_lot"] == "LOT-REC-1")
+    assert recu["quantite"] == 15
+    assert recu["date_peremption"] == "2028-05-01"
     journal = client.get("/api/journal", headers=_entetes(jeton)).json()
     entree = next(e for e in journal if e["action"] == "reception_commande")
     assert "commande n°" + str(commande["id"]) in entree["details"]
@@ -452,7 +473,8 @@ def test_reception_article_hors_commande_refusee(client):
     client.post(f"/api/commandes/{commande['id']}/statut", headers=_entetes(jeton),
                 json={"statut": "envoyee"})
     r = client.post(f"/api/commandes/{commande['id']}/receptionner", headers=_entetes(jeton), json={
-        "lignes": [{"medicament_id": autre, "quantite": 3}]})
+        "lignes": [{"medicament_id": autre, "quantite": 3,
+                    "numero_lot": "LOT-X", "date_peremption": "2028-01-01"}]})
     assert r.status_code == 400
 
 

@@ -151,8 +151,10 @@ class DemandeStatutCommande(BaseModel):
 class LigneReception(BaseModel):
     medicament_id: int = Field(gt=0)
     quantite: int = Field(gt=0)
-    numero_lot: str = Field(default="", max_length=100)
-    date_peremption: str = Field(default="", max_length=10)
+    # Lot et péremption obligatoires : chaque réception crée (ou complète)
+    # un lot dédié — la traçabilité ne peut pas être facultative.
+    numero_lot: str = Field(min_length=1, max_length=100)
+    date_peremption: str = Field(min_length=1, max_length=10)
 
 
 class DemandeReception(BaseModel):

@@ -294,9 +294,7 @@ async function chargerEntrees() {
       "<li>" +
       "<div class='infos'><div class='nom'>" + echapper(m.nom) + "</div>" +
       "<div class='detail'>" + echapper(m.code) + " · stock actuel : " + m.stock +
-      (m.fournisseur_id ? " · fournisseur n°" + m.fournisseur_id : "") +
-      (m.numero_lot ? " · lot " + echapper(m.numero_lot) : "") +
-      (m.date_peremption ? " · péremption " + m.date_peremption : "") + "</div></div>" +
+      (m.fournisseur_id ? " · fournisseur n°" + m.fournisseur_id : "") + "</div></div>" +
       "<div class='champs-entree'>" +
       "<input class='saisie-quantite' type='number' min='1' value='1' data-quantite-entree='" + m.id + "'>" +
       "<input class='saisie-lot' placeholder='N° lot' data-lot-entree='" + m.id + "' value='" + echapper(m.numero_lot || "") + "'>" +
@@ -633,8 +631,7 @@ async function chargerCommandes() {
       "<button data-detail-commande='" + c.id + "'>👁</button>" +
       "<button data-exporter-commande='" + c.id + "' title='Exporter CSV'>⬇</button>" +
       (c.statut === "brouillon" ? "<button data-statut-commande='" + c.id + "' data-statut='envoyee' title='Marquer envoyée'>✉️</button>" : "") +
-      (c.statut === "envoyee" ? "<button data-receptionner-commande='" + c.id + "' title='Réceptionner (quantités réelles)'>📥</button>" : "") +
-      (c.statut === "envoyee" ? "<button data-statut-commande='" + c.id + "' data-statut='recue' title='Tout reçu d'un coup'>📦</button>" : "") +
+      (c.statut === "envoyee" ? "<button data-receptionner-commande='" + c.id + "' title='Réceptionner (quantités réelles, lot et péremption obligatoires)'>📥</button>" : "") +
       (c.statut === "brouillon" ? "<button data-supprimer-commande='" + c.id + "'>🗑</button>" : "") +
       "</li>"
     )).join("");
@@ -683,7 +680,7 @@ async function changerStatutCommande(identifiant, statut) {
       method: "POST",
       body: JSON.stringify({ statut }),
     });
-    afficherToast(statut === "recue" ? "Commande reçue — stock entré ✓" : "Commande marquée envoyée ✓");
+    afficherToast("Commande marquée envoyée ✓");
     chargerCommandes();
   } catch (erreur) {
     afficherToast(erreur.message, true);
@@ -758,11 +755,21 @@ async function validerReception(identifiant) {
       afficherToast("Quantité invalide pour une ligne.", true);
       return;
     }
+    const lot = bloc.querySelector("[data-lot-reception]").value.trim();
+    const peremption = bloc.querySelector("[data-peremption-reception]").value;
+    if (!lot) {
+      afficherToast("Numéro de lot obligatoire sur chaque ligne.", true);
+      return;
+    }
+    if (!peremption) {
+      afficherToast("Date de péremption obligatoire sur chaque ligne.", true);
+      return;
+    }
     lignes.push({
       medicament_id: parseInt(bloc.dataset.medicament, 10),
       quantite,
-      numero_lot: bloc.querySelector("[data-lot-reception]").value.trim(),
-      date_peremption: bloc.querySelector("[data-peremption-reception]").value,
+      numero_lot: lot,
+      date_peremption: peremption,
     });
   }
   try {
@@ -770,7 +777,7 @@ async function validerReception(identifiant) {
       method: "POST",
       body: JSON.stringify({ lignes }),
     });
-    afficherToast("Réception enregistrée — stock entré ✓");
+    afficherToast("Réception enregistrée — lots entrés en stock ✓");
     $("reception-commande").innerHTML = "";
     chargerCommandes();
   } catch (erreur) {

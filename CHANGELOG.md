@@ -9,6 +9,28 @@
 
 ## À venir (non publié)
 
+### 0.12.0 — Chantier B : verrou, lots + FEFO, journal avant/après (2026-11-05)
+- **Le verrou (PR 1, fusionnée)** : `enregistrer_vente` ouvre la transaction en
+  **`BEGIN IMMEDIATE`** (une seconde caisse ne peut ni lire ni écrire le stock
+  pendant une vente) et la sortie de stock est gardée
+  (`UPDATE … SET stock = stock - ? WHERE id = ? AND stock >= ?`, acceptée seulement
+  si `rowcount == 1`) : le stock ne peut jamais devenir négatif. Le compteur de
+  facture/avoir est incrémenté en une seule requête `UPDATE … RETURNING valeur`
+  (plus de lire-puis-écrire : deux caisses simultanées ne peuvent plus recevoir le
+  même numéro).
+- **Table `lots` + FEFO (PR 2)** : la traçabilité par lot (`medicament_id`,
+  `numero_lot`, `date_peremption`, `quantite`, `prix_achat_min`) remplace les
+  colonnes produit — le stock affiché est la **somme des quantités des lots**.
+  La vente sort le lot qui périme en premier (FEFO strict) et **refuse un lot
+  périmé ou à 30 jours ou moins** de sa péremption (horloge `Africa/Porto-Novo`,
+  message clair ; web et terminal passent par la même sortie de stock). Les
+  réceptions n'entrent en stock que par `receptionner_commande`, avec **numéro de
+  lot et péremption obligatoires** (`changer_statut("recue")` est refusé) ;
+  `envoye_le` n'est plus réécrit à la réception. Migration : chaque produit à
+  stock réel reçoit un **lot d'ouverture**, jamais une remise à zéro. Le tableau
+  de bord suit les péremptions à **180 jours** (6 mois), avec le lot concerné.
+  L'annulation et l'inventaire passent par les lots.
+
 ### 1.0.0 — Mise en service (Phase 6, en attente des actions utilisateur)
 - **Restant à faire** : installation de Tailscale (PC + téléphone, GUIDE-MAINTENANCE §9),
   activation du service systemd (`sudo systemctl enable --now pharmacie`, GUIDE-MAINTENANCE §2),

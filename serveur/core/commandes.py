@@ -10,7 +10,7 @@ import sqlite3
 
 from .base_donnees import transaction
 from .securite import journaliser_sans_commit
-from .stock import _valider_date
+from .stock import ErreurStock, _stock_lots, _valider_date, trouver_ou_creer_lot
 
 STATUTS: tuple[str, ...] = ("brouillon", "envoyee", "recue")
 
@@ -28,8 +28,9 @@ def suggestions(conn: sqlite3.Connection) -> list[dict]:
     commander que chez un fournisseur connu).
     """
     lignes = conn.execute(
-        """
-        SELECT m.id, m.code, m.nom, m.stock, m.seuil_alerte, m.fournisseur_id, f.nom AS fournisseur_nom,
+        f"""
+        SELECT m.id, m.code, m.nom, {_stock_lots('m')} AS stock, m.seuil_alerte,
+               m.fournisseur_id, f.nom AS fournisseur_nom,
                COALESCE(SUM(CASE WHEN v.statut = 'validee' AND v.cree_le >= datetime('now', '-7 days')
                                  THEN l.quantite ELSE 0 END), 0) AS ventes_7j
         FROM medicaments m
@@ -153,12 +154,20 @@ def changer_statut(
     *,
     utilisateur_id: int | None = None,
 ) -> dict:
-    """Fait avancer une commande : brouillon → envoyee → recue.
+    """Fait avancer une commande : brouillon → envoyee (seul passage autorisé ici).
 
-    À la réception (« recue »), les quantités commandées entrent en stock.
+    La réception ne passe plus par ce chemin : seule receptionner_commande()
+    fait entrer les articles en stock, avec un numéro de lot et une date de
+    péremption obligatoires. envoye_le n'est écrit qu'à l'envoi, plus jamais
+    réécrit à la réception.
     """
     if statut not in STATUTS:
         raise ErreurCommande(f"Statut inconnu : {statut}.")
+    if statut == "recue":
+        raise ErreurCommande(
+            "Utiliser « réceptionner » : les quantités reçues entrent en stock "
+            "avec un numéro de lot et une date de péremption obligatoires."
+        )
     commande = obtenir_commande(conn, commande_id)
     ordre = {s: i for i, s in enumerate(STATUTS)}
     if ordre[statut] <= ordre[commande["statut"]]:
@@ -167,19 +176,12 @@ def changer_statut(
         )
     with transaction(conn):
         conn.execute(
-            "UPDATE commandes SET statut = ?, envoye_le = datetime('now') WHERE id = ?",
-            (statut, commande_id),
+            "UPDATE commandes SET statut = 'envoyee', envoye_le = datetime('now') WHERE id = ?",
+            (commande_id,),
         )
-        if statut == "recue":
-            for ligne in commande["lignes"]:
-                conn.execute(
-                    "UPDATE medicaments SET stock = stock + ?, modifie_le = datetime('now') WHERE id = ?",
-                    (ligne["quantite"], ligne["medicament_id"]),
-                )
         journaliser_sans_commit(
-            conn, utilisateur_id, f"commande_{statut}",
-            f"Commande n°{commande_id} : statut « {statut} »"
-            + (" (stock entré)" if statut == "recue" else ""),
+            conn, utilisateur_id, "commande_envoyee",
+            f"Commande n°{commande_id} : statut « envoyee »",
         )
     return obtenir_commande(conn, commande_id)
 
@@ -211,8 +213,11 @@ def receptionner_commande(
     """Réceptionne une commande émise : les quantités RÉELLEMENT livrées entrent en stock.
 
     lignes : liste de {"medicament_id": int, "quantite": int, "numero_lot": str,
-    "date_peremption": str}. Le fournisseur est celui de la commande. Chaque
-    réception est journalisée avec le numéro de commande (traçabilité).
+    "date_peremption": str}. Le numéro de lot ET la date de péremption sont
+    obligatoires sur chaque ligne : chaque réception crée (ou complète) un lot
+    dédié — un nouveau lot n'écrase plus jamais le lot précédent. envoye_le
+    n'est pas réécrit. Chaque réception est journalisée avec le numéro de
+    commande et la traçabilité (lot + péremption).
     """
     commande = obtenir_commande(conn, commande_id)
     if commande["statut"] != "envoyee":
@@ -220,7 +225,7 @@ def receptionner_commande(
     if not lignes:
         raise ErreurCommande("La réception est vide.")
     medicaments_commande = {l["medicament_id"] for l in commande["lignes"]}
-    with transaction(conn):
+    with transaction(conn, immediate=True):
         for ligne in lignes:
             try:
                 medicament_id = int(ligne["medicament_id"])
@@ -240,31 +245,37 @@ def receptionner_commande(
             ).fetchone()
             lot = str(ligne.get("numero_lot", "")).strip()
             peremption = str(ligne.get("date_peremption", "")).strip()
-            conn.execute(
-                "UPDATE medicaments SET stock = stock + ?, modifie_le = datetime('now') WHERE id = ?",
-                (quantite, medicament_id),
-            )
-            champs: dict[str, object] = {}
-            if lot:
-                champs["numero_lot"] = lot
-            if peremption:
-                champs["date_peremption"] = _valider_date(peremption)
-            if champs:
-                assignments = ", ".join(f"{champ} = ?" for champ in champs)
-                conn.execute(
-                    f"UPDATE medicaments SET {assignments}, modifie_le = datetime('now') WHERE id = ?",
-                    (*champs.values(), medicament_id),
+            if not lot:
+                raise ErreurCommande(
+                    f"Ligne « {medicament['nom']} » : le numéro de lot est obligatoire."
                 )
+            if not peremption:
+                raise ErreurCommande(
+                    f"Ligne « {medicament['nom']} » : la date de péremption est obligatoire."
+                )
+            try:
+                peremption = _valider_date(peremption)
+            except ErreurStock as exc:
+                raise ErreurCommande(str(exc)) from exc
+            # La quantité reçue entre dans un LOT (le lot de la réception, ou un
+            # nouveau lot si ce numéro n'existe pas encore pour l'article).
+            lot_id = trouver_ou_creer_lot(
+                conn, medicament_id, lot, peremption,
+                prix_achat_min=medicament["prix_achat_min"],
+            )
+            conn.execute(
+                "UPDATE lots SET quantite = quantite + ? WHERE id = ?",
+                (quantite, lot_id),
+            )
             details = (
                 f"Réception commande n°{commande_id} : +{quantite} pour « {medicament['nom']} »"
+                f" (lot {lot}, péremption {peremption})"
             )
-            if lot:
-                details += f" (lot {lot})"
-            if peremption:
-                details += f" (péremption {peremption})"
             journaliser_sans_commit(conn, utilisateur_id, "reception_commande", details)
+        # La commande passe « recue » sans réécrire envoye_le (l'heure d'envoi
+        # reste celle du passage à « envoyee »).
         conn.execute(
-            "UPDATE commandes SET statut = 'recue', envoye_le = datetime('now') WHERE id = ?",
+            "UPDATE commandes SET statut = 'recue' WHERE id = ?",
             (commande_id,),
         )
     return obtenir_commande(conn, commande_id)

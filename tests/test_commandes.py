@@ -83,14 +83,48 @@ def test_cycle_commande_brouillon_envoyee_recue(tmp_path, monkeypatch):
     assert r.json()["statut"] == "brouillon"
     assert client.post(f"/api/commandes/{commande_id}/statut", headers=_entetes(jeton),
                        json={"statut": "envoyee"}).status_code == 200
-    # réception → le stock entre automatiquement
+    # « recue » ne passe plus par changer_statut : la réception exige lot + date.
     r = client.post(f"/api/commandes/{commande_id}/statut", headers=_entetes(jeton),
                     json={"statut": "recue"})
+    assert r.status_code == 400
+    assert "réceptionner" in r.json()["detail"]
+    # la réception entre le stock (lot et péremption obligatoires)
+    r = client.post(f"/api/commandes/{commande_id}/receptionner", headers=_entetes(jeton), json={
+        "lignes": [{"medicament_id": identifiant, "quantite": 18,
+                    "numero_lot": "LOT-A", "date_peremption": "2028-06-30"}]})
     assert r.status_code == 200
+    assert r.json()["statut"] == "recue"
     med = client.get("/api/medicaments", headers=_entetes(jeton)).json()[0]
     assert med["stock"] == 20  # 2 + 18
     # la suggestion est désormais vide
     assert client.get("/api/suggestions", headers=_entetes(jeton)).json() == []
+
+
+def test_reception_refuse_sans_lot_ni_peremption(tmp_path, monkeypatch):
+    """Une réception sans numéro de lot ou sans péremption est refusée."""
+    client, jeton = _contexte(tmp_path, monkeypatch)
+    f = _fournisseur(client, jeton)
+    identifiant = _med(client, jeton, f, stock=2)
+    commande = client.post("/api/commandes", headers=_entetes(jeton), json={
+        "fournisseur_id": f, "lignes": [{"medicament_id": identifiant, "quantite": 5}]}).json()
+    client.post(f"/api/commandes/{commande['id']}/statut", headers=_entetes(jeton),
+                json={"statut": "envoyee"})
+    # sans lot → le schéma refuse (champ obligatoire, 422)
+    r = client.post(f"/api/commandes/{commande['id']}/receptionner", headers=_entetes(jeton), json={
+        "lignes": [{"medicament_id": identifiant, "quantite": 5, "date_peremption": "2028-06-30"}]})
+    assert r.status_code == 422
+    # sans péremption → refus aussi
+    r = client.post(f"/api/commandes/{commande['id']}/receptionner", headers=_entetes(jeton), json={
+        "lignes": [{"medicament_id": identifiant, "quantite": 5, "numero_lot": "LOT-A"}]})
+    assert r.status_code == 422
+    # péremption au mauvais format → 400 (validation métier)
+    r = client.post(f"/api/commandes/{commande['id']}/receptionner", headers=_entetes(jeton), json={
+        "lignes": [{"medicament_id": identifiant, "quantite": 5,
+                    "numero_lot": "LOT-A", "date_peremption": "30/06/2028"}]})
+    assert r.status_code == 400
+    # la commande n'est pas reçue et le stock n'a pas bougé
+    med = client.get("/api/medicaments", headers=_entetes(jeton)).json()[0]
+    assert med["stock"] == 2
 
 
 def test_commande_invalide_ou_retour_arriere(tmp_path, monkeypatch):

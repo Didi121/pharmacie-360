@@ -36,7 +36,7 @@ def peremptions(
     _utilisateur: dict = Depends(dependances.utilisateur_courant),
     conn: sqlite3.Connection = Depends(dependances.obtenir_connexion),
 ):
-    """Les médicaments périmés ou proches de la péremption (90 jours)."""
+    """Les lots périmés ou proches de la péremption (180 jours = 6 mois)."""
     return stock.lister_peremptions(conn)
 
 

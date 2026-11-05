@@ -17,7 +17,7 @@ from typing import Protocol
 
 import httpx
 
-from ..core import config
+from ..core import config, stock
 
 
 class Assistant(Protocol):
@@ -32,12 +32,13 @@ def construire_contexte(conn: sqlite3.Connection) -> str:
     """La LISTE BLANCHE : uniquement code, nom, stock et seuil d'alerte.
 
     Aucun prix, aucune donnée personnelle, aucun historique de vente.
+    Le stock est la somme des lots de l'article (table `lots`).
     """
     lignes = conn.execute(
-        """
-        SELECT code, nom, stock, seuil_alerte
-        FROM medicaments
-        ORDER BY nom COLLATE NOCASE
+        f"""
+        SELECT m.code, m.nom, {stock._stock_lots('m')} AS stock, m.seuil_alerte
+        FROM medicaments m
+        ORDER BY m.nom COLLATE NOCASE
         LIMIT 200
         """
     ).fetchall()

@@ -273,6 +273,16 @@ CREATE TABLE IF NOT EXISTS journal (                   -- piste d'audit
 > append-only — vit dans `serveur/core/schema.sql`, qui **fait foi**. Les évolutions
 > sont consignées au §14.
 
+> **Note (chantier B, 2026-11-05)** : la traçabilité vit désormais dans la table
+> **`lots`** (`medicament_id`, `numero_lot`, `date_peremption`, `quantite`,
+> `prix_achat_min`) — le stock affiché d'un article est la **somme des quantités de
+> ses lots** ; la colonne `medicaments.stock` est conservée pour compatibilité mais
+> n'est plus la référence. La vente sort le lot qui périme en premier (FEFO) et
+> refuse un lot périmé ou à 30 jours ou moins de sa péremption (horloge
+> `Africa/Porto-Novo`). Les réceptions exigent numéro de lot et péremption ; la
+> migration initiale donne un **lot d'ouverture** aux produits à stock réel (jamais
+> une remise à zéro).
+
 ---
 
 ## 6. API — point d'accès unique
@@ -293,7 +303,7 @@ Tous les échanges passent par **JSON** sur HTTP(S). Authentification par en-tê
 | PUT | `/api/medicaments/{id}` | pharmacien | Modifier (dont réapprovisionnement) |
 | DELETE | `/api/medicaments/{id}` | pharmacien | Supprimer |
 | GET | `/api/alertes` | connecté | Médicaments sous le seuil |
-| GET | `/api/peremptions` | connecté | Péremptions (90 jours) |
+| GET | `/api/peremptions` | connecté | Lots périmés ou proches de la péremption (180 jours, avec le lot concerné) |
 | POST | `/api/inventaire` | pharmacien | Enregistrer un inventaire (stocks comptés → écarts journalisés) |
 | GET/POST/PUT/DELETE | `/api/fournisseurs` | GET connecté, écritures pharmacien | Fiches fournisseurs |
 | GET/DELETE | `/api/clients` | pharmacien | Fiches clients |

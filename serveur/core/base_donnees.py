@@ -142,6 +142,26 @@ def _migrations(conn: sqlite3.Connection) -> None:
             conn.execute("ALTER TABLE utilisateurs_nouvelle RENAME TO utilisateurs")
         finally:
             conn.execute("PRAGMA foreign_keys=ON")
+    # Migration vers la table des lots (issue #12, chantier B) : au premier
+    # démarrage après la migration, chaque article qui a encore un stock réel
+    # reçoit un LOT D'OUVERTURE — jamais une remise à zéro. Le numéro de lot
+    # d'ouverture reprend le numéro enregistré sur la fiche, sinon « OUVERTURE »,
+    # et la péremption connue est conservée. La colonne medicaments.stock n'est
+    # plus la référence ensuite (le stock affiché est la somme des lots).
+    nb_lots = conn.execute("SELECT COUNT(*) AS n FROM lots").fetchone()["n"]
+    if nb_lots == 0:
+        conn.execute(
+            """
+            INSERT INTO lots (medicament_id, numero_lot, date_peremption, quantite, prix_achat_min)
+            SELECT id,
+                   CASE WHEN numero_lot != '' THEN numero_lot ELSE 'OUVERTURE' END,
+                   date_peremption,
+                   stock,
+                   prix_achat_min
+            FROM medicaments
+            WHERE stock > 0
+            """
+        )
 
 
 @contextmanager

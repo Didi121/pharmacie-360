@@ -119,6 +119,22 @@ CREATE TABLE IF NOT EXISTS compteurs (
     valeur INTEGER NOT NULL DEFAULT 0
 );
 
+-- Lots de réception : la traçabilité par lot. Le stock affiché d'un article
+-- est la SOMME des quantités de ses lots (la colonne medicaments.stock est
+-- conservée pour compatibilité mais n'est plus la référence).
+-- date_peremption : AAAA-MM-JJ (vide = inconnue) ; prix_achat_min : prix
+-- d'achat du lot au moment de sa réception (unités mineures).
+CREATE TABLE IF NOT EXISTS lots (
+    id               INTEGER PRIMARY KEY AUTOINCREMENT,
+    medicament_id    INTEGER NOT NULL REFERENCES medicaments(id),
+    numero_lot       TEXT NOT NULL,
+    date_peremption  TEXT NOT NULL DEFAULT '',
+    quantite         INTEGER NOT NULL DEFAULT 0 CHECK (quantite >= 0),
+    prix_achat_min   INTEGER NOT NULL DEFAULT 0,
+    cree_le          TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_lots_medicament ON lots (medicament_id);
+
 CREATE TABLE IF NOT EXISTS journal (                 -- piste d'audit
     id             INTEGER PRIMARY KEY AUTOINCREMENT,
     utilisateur_id INTEGER REFERENCES utilisateurs(id) ON DELETE SET NULL,

@@ -184,6 +184,38 @@ Colonne "Vérifié" à cocher quand le test est écrit ET passe.
 | BDD-01 | `test_connexion_attend_5_secondes_si_verrouillee` | l'option de connexion | `sqlite3.connect(..., timeout=5)` | ✅ |
 | BDD-02 | `test_migration_cree_la_table_des_avoirs` | base d'avant le chantier D | table `avoirs` créée au démarrage, sans perte | ✅ |
 
+### VER — Le verrou (issue #12, chantier B, PR 1)
+
+| ID | Test | Ce qui est vérifié | Résultat attendu | Vérifié |
+|---|---|---|---|---|
+| VER-01 | `test_vente_garde_stock_insuffisant_n_ecrit_rien` | la garde de l'UPDATE | vente refusée, stock/ventes/journal intacts | ✅ |
+| VER-02 | `test_vente_garde_sur_le_dernier_article` | la garde inclusive | une vente qui épuise exactement le stock passe | ✅ |
+| VER-03 | `test_vente_verrou_immediat_bloque_la_seconde_caisse` | le verrou BEGIN IMMEDIATE | seconde caisse refusée pendant le verrou, puis vente OK | ✅ |
+| VER-04 | `test_vente_utilise_la_garde_sql` | la requête gardée | `UPDATE lots … quantite = quantite - ? … quantite >= ?` | ✅ |
+| VER-05 | `test_compteur_incremente_par_returning_sans_lire` | le compteur atomique | incrément par `RETURNING`, aucun `SELECT` | ✅ |
+| VER-06 | `test_transaction_immediate_prend_le_verrou_des_l_ouverture` | la transaction immediate | verrou pris avant toute écriture | ✅ |
+
+### LOT — Table des lots et FEFO (issue #12, chantier B, PR 2)
+
+| ID | Test | Ce qui est vérifié | Résultat attendu | Vérifié |
+|---|---|---|---|---|
+| LOT-01 | `test_ajout_avec_stock_cree_un_lot_d_ouverture` | le lot d'ouverture | stock affiché = somme des lots | ✅ |
+| LOT-02 | `test_migration_cree_un_lot_d_ouverture_sans_remise_a_zero` | la migration | lot d'ouverture par produit à stock réel, jamais de remise à zéro | ✅ |
+| LOT-03 | `test_vente_sort_le_lot_qui_perime_en_premier` | le FEFO strict | le lot à la péremption la plus proche sort d'abord | ✅ |
+| LOT-04 | `test_vente_repartie_sur_plusieurs_lots` | le FEFO sur plusieurs lots | les lots suivants sont entamés, lots vidés supprimés | ✅ |
+| LOT-05 | `test_vente_refuse_un_lot_perime` | le lot périmé | vente refusée, rien n'est écrit | ✅ |
+| LOT-06 | `test_vente_refuse_un_lot_a_moins_de_30_jours` | le blocage à 1 mois | refus à ≤ 30 jours (horloge figée) | ✅ |
+| LOT-07 | `test_vente_accepte_un_lot_au_dela_de_30_jours` | la limite du blocage | accepté à 31 jours | ✅ |
+| LOT-08 | `test_lot_sans_peremption_n_est_jamais_refuse` | le lot sans date | sort en dernier, jamais bloqué | ✅ |
+| LOT-09 | `test_reception_exige_lot_et_peremption` | les réceptions | refus sans lot ou sans péremption, stock intact | ✅ |
+| LOT-10 | `test_reception_cree_un_lot_sans_ecraser_le_precedent` | les lots multiples | deux lots distincts, stock = somme | ✅ |
+| LOT-11 | `test_reception_meme_lot_s_additionne` | le même lot re-reçu | la même ligne de lot est complétée | ✅ |
+| LOT-12 | `test_changer_statut_recue_est_refuse` | « recue » par changer_statut | refusé, stock intact | ✅ |
+| LOT-13 | `test_envoye_le_n_est_pas_reecrit_a_la_reception` | `envoye_le` | heure d'envoi conservée après réception | ✅ |
+| LOT-14 | `test_annulation_restaure_le_lot_le_plus_proche` | l'annulation | unités remises dans le lot qui périme en premier | ✅ |
+| LOT-15 | `test_inventaire_ajuste_les_lots` | l'inventaire | écart porté sur les lots en ordre FEFO | ✅ |
+| LOT-16 | `test_peremptions_affichage_180_jours` | l'horizon 6 mois | un lot à 5 mois apparaît, à 7 mois non, lot nommé | ✅ |
+
 ### VEN — ventes (complément chantier D : jour de caisse)
 
 | ID | Test | Ce qui est vérifié | Résultat attendu | Vérifié |
