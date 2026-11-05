@@ -37,6 +37,7 @@
       <button data-vue="produits" title="Produits"><span class="emoji">📝</span><span>produits</span></button>
       <button data-vue="caisse" title="Caisse"><span class="emoji">🛒</span><span>caisse <span id="badge-panier">0</span></span></button>
       <button data-vue="chat" title="Assistant IA"><span class="emoji">🤖</span><span>assistant</span></button>
+      <span id="badge-operateur" class="badge-operateur" title="Compte connecté">—</span>
       <button id="bouton-deconnexion" title="Déconnexion"><span class="emoji">🚪</span><span>sortie</span></button>
     </nav>
     <div id="barre-admin" class="cache">
@@ -62,6 +63,8 @@
           <div class="stat large"><div class="valeur" id="stat-valeur-stock">—</div><div class="nom">Valeur du stock (prix d'achat)</div></div>
         </div>
         <p id="message-tableau" class="sous-titre"></p>
+        <h3 id="titre-connectes" class="cache">👥 Connectés en ce moment</h3>
+        <ul id="liste-connectes" class="liste cache"></ul>
         <h3>🔔 Alertes de stock</h3>
         <ul id="liste-alertes" class="liste"></ul>
         <h3>⏳ Péremptions (180 jours)</h3>
@@ -98,7 +101,9 @@
           <input id="p-code" placeholder="Code (ex. CIP-001)" required>
           <input id="p-nom" placeholder="Nom" required>
           <input id="p-dosage" placeholder="Dosage (ex. 500 mg)">
-          <input id="p-forme" placeholder="Forme (comprimé, sirop…)">
+          <input id="p-forme" list="liste-formes" placeholder="Forme (comprimé, sirop…)" autocomplete="off">
+          <datalist id="liste-formes"></datalist>
+          <button type="button" id="bouton-ajouter-forme" title="Enregistrer cette forme dans le catalogue">➕ Forme</button>
           <input id="p-prix-achat" type="number" min="0" step="1" placeholder="Prix d'achat (FCFA)">
           <input id="p-prix-vente" type="number" min="0" step="1" placeholder="Prix public (achat × 1,31)">
           <input id="p-stock" type="number" min="0" placeholder="Stock initial">
@@ -145,6 +150,18 @@
         <button id="bouton-creer-commandes" class="principal">📦 Valider et créer les commandes</button>
         <button id="bouton-export-suggestions">⬇ Exporter les suggestions (CSV)</button>
         <p id="resultat-commandes" class="sous-titre"></p>
+        <h3>🛒 Nouvelle commande (libre)</h3>
+        <p class="sous-titre">Sans passer par les suggestions : choisissez le grossiste, cherchez les produits, validez.</p>
+        <select id="libre-fournisseur"><option value="">Fournisseur…</option></select>
+        <div class="champs-suggestion">
+          <input id="libre-recherche" type="search" placeholder="Rechercher un produit (nom, code…)">
+          <input id="libre-quantite" type="number" min="1" value="1" title="Quantité" style="width:5rem">
+          <button type="button" id="bouton-libre-ajouter">➕ Ajouter</button>
+        </div>
+        <ul id="liste-libre-resultats" class="liste"></ul>
+        <ul id="liste-libre-panier" class="liste"></ul>
+        <label class="case-a-cocher"><input type="checkbox" id="memoriser-fournisseur-libre" checked> Mémoriser le fournisseur sur la fiche produit</label>
+        <button type="button" id="bouton-libre-creer" class="principal">📦 Créer la commande</button>
         <h3>➕ Importer une commande (CSV : <code>code;quantite</code>)</h3>
         <select id="import-fournisseur"><option value="">Fournisseur…</option></select>
         <input id="fichier-import-commande" type="file" accept=".csv,text/csv">

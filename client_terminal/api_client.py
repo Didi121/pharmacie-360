@@ -77,6 +77,20 @@ class ClientApi:
         self.nom_utilisateur = donnees.get("nom_utilisateur", "")
         return donnees
 
+    async def deconnexion(self) -> None:
+        """Révoque la session côté serveur et oublie le jeton local."""
+        try:
+            if self.jeton:
+                await self._requete(
+                    "POST", "/api/auth/deconnexion", headers=self._entetes()
+                )
+        finally:
+            self.jeton = None
+            self.role = ""
+            self.modules = []
+            self.permissions = []
+            self.nom_utilisateur = ""
+
     # --- Stock -------------------------------------------------------------
 
     async def lister_medicaments(self, recherche: str = "") -> list[dict]:

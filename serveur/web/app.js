@@ -210,11 +210,18 @@ async function seConnecter(evenement) {
     $("vue-connexion").classList.add("cache");
     $("vue-app").classList.remove("cache");
     $("champ-mot-de-passe").value = "";
+    afficherOperateur();
     appliquerNavigation();
     afficherToast("Connecté : " + donnees.nom_utilisateur + " (" + donnees.role + ")");
   } catch (erreur) {
     $("erreur-connexion").textContent = erreur.message;
   }
+}
+
+function afficherOperateur() {
+  const badge = $("badge-operateur");
+  if (!badge) return;
+  badge.textContent = etat.nom ? (etat.nom + " · " + (etat.role || "")) : "—";
 }
 
 function deconnecter() {
@@ -223,6 +230,7 @@ function deconnecter() {
   sessionStorage.removeItem("pharmacie_jeton");
   $("vue-app").classList.add("cache");
   $("vue-connexion").classList.remove("cache");
+  afficherOperateur();
   // La déconnexion révoque la session CÔTÉ SERVEUR : le jeton, même copié,
   // est refusé à la prochaine requête. L'appel est envoyé sans attendre (si
   // le serveur est injoignable, la session expirera d'elle-même).
@@ -283,6 +291,32 @@ async function chargerTableau() {
         ? "—" : formaterPrix(stats.valeur_stock_achat_min);
     } else {
       $("message-tableau").textContent = "Tableau de bord détaillé : module « tableau » non accordé à ce compte.";
+    }
+
+    // Sessions actives : réservé à qui gère les accès (admin).
+    const titreC = $("titre-connectes");
+    const listeC = $("liste-connectes");
+    if (etat.permissions.includes("gerer_acces")) {
+      titreC.classList.remove("cache");
+      listeC.classList.remove("cache");
+      try {
+        const connectes = await api("/auth/connectes");
+        listeC.innerHTML = connectes.length === 0
+          ? "<li class='sous-titre'>Personne d'autre connecté.</li>"
+          : connectes.map((s) => (
+            "<li><div class='infos'><div class='nom'>" + echapper(s.nom_utilisateur) +
+            " <span class='detail'>(" + echapper(s.role) + ")</span></div>" +
+            "<div class='detail'>depuis " + (s.cree_le || "").slice(0, 16).replace("T", " ") +
+            " · dernière activité " + (s.derniere_activite || "").slice(0, 16).replace("T", " ") +
+            "</div></div></li>"
+          )).join("");
+      } catch (err) {
+        listeC.innerHTML = "<li class='sous-titre'>❌ " + echapper(err.message) + "</li>";
+      }
+    } else {
+      titreC.classList.add("cache");
+      listeC.classList.add("cache");
+      listeC.innerHTML = "";
     }
   } catch (erreur) {
     $("message-tableau").textContent = "❌ " + erreur.message;
@@ -555,11 +589,40 @@ async function chargerFournisseursPourFormulaire() {
   } catch (_) { /* facultatif */ }
 }
 
+async function chargerFormes() {
+  const datalist = $("liste-formes");
+  if (!datalist) return;
+  try {
+    const formesListe = await api("/formes");
+    datalist.innerHTML = formesListe.map((f) =>
+      "<option value=\"" + echapper(f.nom) + "\">"
+    ).join("");
+  } catch (_erreur) {
+    datalist.innerHTML = "";
+  }
+}
+
+async function ajouterFormeCatalogue() {
+  const nom = $("p-forme").value.trim();
+  if (!nom) {
+    afficherToast("Saisissez une forme avant de l'ajouter.", true);
+    return;
+  }
+  try {
+    await api("/formes", { method: "POST", body: JSON.stringify({ nom }) });
+    afficherToast("Forme « " + nom + " » ajoutée ✓");
+    await chargerFormes();
+  } catch (erreur) {
+    afficherToast(erreur.message, true);
+  }
+}
+
 async function chargerProduits() {
   try {
     // Le champ prix d'achat n'est montré qu'aux comptes autorisés : sans la
     // permission « voir_prix_achat », l'API ne renvoie déjà pas ce coût.
     $("p-prix-achat").classList.toggle("cache", !peutVoirCouts());
+    await chargerFormes();
     produitsCache = await api("/medicaments");
     $("liste-produits").innerHTML = produitsCache.map((m) => {
       // Les coûts (achat, marge) ne sont montrés qu'aux comptes autorisés :
@@ -811,8 +874,10 @@ async function chargerCommandes() {
     ]);
     suggestionsCache = suggestions;
     fournisseursSuggestions = fournisseurs;
-    $("import-fournisseur").innerHTML = "<option value=''>Fournisseur…</option>" +
+    const optionsF = "<option value=''>Fournisseur…</option>" +
       fournisseurs.map((f) => "<option value='" + f.id + "'>" + echapper(f.nom) + "</option>").join("");
+    $("import-fournisseur").innerHTML = optionsF;
+    if ($("libre-fournisseur")) $("libre-fournisseur").innerHTML = optionsF;
 
     $("liste-suggestions").innerHTML = suggestionsCache.map((s) => (
       "<li class='suggestion-ligne' data-medicament='" + s.medicament_id + "'>" +
@@ -1819,6 +1884,93 @@ function ajouterMessage(type, texte) {
   bloc.scrollIntoView({ behavior: "smooth" });
 }
 
+// --- Commande libre (hors suggestions) --------------------------------------
+let panierLibre = [];
+
+function afficherPanierLibre() {
+  const liste = $("liste-libre-panier");
+  if (!liste) return;
+  if (panierLibre.length === 0) {
+    liste.innerHTML = "<li class='sous-titre'>Aucune ligne pour l'instant.</li>";
+    return;
+  }
+  liste.innerHTML = panierLibre.map((l, i) => (
+    "<li><div class='infos'><div class='nom'>" + echapper(l.nom) + "</div>" +
+    "<div class='detail'>" + echapper(l.code) + " · qté " + l.quantite + "</div></div>" +
+    "<button type='button' data-libre-retirer='" + i + "'>🗑</button></li>"
+  )).join("");
+}
+
+async function rechercherLibre() {
+  const q = ($("libre-recherche") && $("libre-recherche").value.trim()) || "";
+  const liste = $("liste-libre-resultats");
+  if (!liste) return;
+  if (q.length < 2) {
+    liste.innerHTML = "";
+    return;
+  }
+  try {
+    const medicaments = await api("/medicaments?recherche=" + encodeURIComponent(q));
+    liste.innerHTML = medicaments.slice(0, 20).map((m) => (
+      "<li><div class='infos'><div class='nom'>" + echapper(m.nom) + "</div>" +
+      "<div class='detail'>" + echapper(m.code) + " · stock " + m.stock + "</div></div>" +
+      "<button type='button' data-libre-prendre='" + m.id + "' data-libre-nom='" +
+      echapper(m.nom) + "' data-libre-code='" + echapper(m.code) + "'>➕</button></li>"
+    )).join("");
+  } catch (erreur) {
+    afficherToast(erreur.message, true);
+  }
+}
+
+function ajouterLigneLibre(medicamentId, nom, code) {
+  const quantite = parseInt(($("libre-quantite") && $("libre-quantite").value) || "1", 10);
+  if (!quantite || quantite <= 0) {
+    afficherToast("Quantité invalide.", true);
+    return;
+  }
+  const existant = panierLibre.find((l) => l.medicament_id === medicamentId);
+  if (existant) {
+    existant.quantite += quantite;
+  } else {
+    panierLibre.push({ medicament_id: medicamentId, nom, code, quantite });
+  }
+  afficherPanierLibre();
+  if ($("libre-recherche")) $("libre-recherche").value = "";
+  if ($("liste-libre-resultats")) $("liste-libre-resultats").innerHTML = "";
+}
+
+async function creerCommandeLibre() {
+  const fournisseurId = parseInt(($("libre-fournisseur") && $("libre-fournisseur").value) || "0", 10);
+  if (!fournisseurId) {
+    afficherToast("Choisissez un grossiste.", true);
+    return;
+  }
+  if (panierLibre.length === 0) {
+    afficherToast("Ajoutez au moins un produit.", true);
+    return;
+  }
+  const memoriser = $("memoriser-fournisseur-libre") && $("memoriser-fournisseur-libre").checked;
+  try {
+    await api("/commandes", {
+      method: "POST",
+      body: JSON.stringify({
+        fournisseur_id: fournisseurId,
+        lignes: panierLibre.map((l) => ({
+          medicament_id: l.medicament_id,
+          quantite: l.quantite,
+        })),
+        memoriser_fournisseur: !!memoriser,
+      }),
+    });
+    afficherToast("Commande créée ✓");
+    panierLibre = [];
+    afficherPanierLibre();
+    chargerCommandes();
+  } catch (erreur) {
+    afficherToast(erreur.message, true);
+  }
+}
+
 // --- Écouteurs --------------------------------------------------------------
 $("formulaire-connexion").addEventListener("submit", seConnecter);
 $("bouton-deconnexion").addEventListener("click", deconnecter);
@@ -1830,10 +1982,25 @@ $("formulaire-produit").addEventListener("submit", enregistrerProduit);
 $("p-prix-achat").addEventListener("input", appliquerPrixPublicDepuisAchat);
 $("p-prix-vente").addEventListener("input", () => { prixVenteSaisiALaMain = true; });
 $("bouton-annuler-produit").addEventListener("click", viderFormulaireProduit);
+if ($("bouton-ajouter-forme")) $("bouton-ajouter-forme").addEventListener("click", ajouterFormeCatalogue);
 $("formulaire-fournisseur").addEventListener("submit", enregistrerFournisseur);
 $("bouton-export-ventes").addEventListener("click", exporterVentes);
 $("bouton-creer-commandes").addEventListener("click", creerCommandesSuggestions);
 $("bouton-export-suggestions").addEventListener("click", () => telechargerCsv("/export/suggestions", "suggestions.csv"));
+if ($("bouton-libre-ajouter")) $("bouton-libre-ajouter").addEventListener("click", () => {
+  const premier = document.querySelector("#liste-libre-resultats [data-libre-prendre]");
+  if (!premier) {
+    afficherToast("Cherchez un produit puis choisissez-en un.", true);
+    return;
+  }
+  ajouterLigneLibre(
+    parseInt(premier.dataset.librePrendre, 10),
+    premier.dataset.libreNom,
+    premier.dataset.libreCode,
+  );
+});
+if ($("libre-recherche")) $("libre-recherche").addEventListener("input", rechercherLibre);
+if ($("bouton-libre-creer")) $("bouton-libre-creer").addEventListener("click", creerCommandeLibre);
 $("fichier-import-commande").addEventListener("change", importerCommandeCsv);
 $("formulaire-compte").addEventListener("submit", creerCompte);
 $("formulaire-mon-mdp").addEventListener("submit", changerMonMotDePasse);
@@ -1860,6 +2027,21 @@ for (const bouton of document.querySelectorAll(".barre-navigation button[data-vu
 
 // Clics délégués (les listes sont regénérées à chaque chargement).
 document.addEventListener("click", (evenement) => {
+  const prendre = evenement.target.closest("[data-libre-prendre]");
+  if (prendre) {
+    ajouterLigneLibre(
+      parseInt(prendre.dataset.librePrendre, 10),
+      prendre.dataset.libreNom,
+      prendre.dataset.libreCode,
+    );
+    return;
+  }
+  const retirer = evenement.target.closest("[data-libre-retirer]");
+  if (retirer) {
+    panierLibre.splice(parseInt(retirer.dataset.libreRetirer, 10), 1);
+    afficherPanierLibre();
+    return;
+  }
   const cible = evenement.target.closest("button");
   if (!cible) return;
   if (cible.dataset.ajouter) ajouterAuPanier(cible.dataset.ajouter);
@@ -1908,6 +2090,7 @@ document.addEventListener("input", (evenement) => {
   if (etat.jeton) {
     $("vue-connexion").classList.add("cache");
     $("vue-app").classList.remove("cache");
+    afficherOperateur();
     appliquerNavigation();
   }
 })();

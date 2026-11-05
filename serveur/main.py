@@ -17,9 +17,10 @@ from fastapi.staticfiles import StaticFiles
 from .api.routes import analyses as routes_analyses
 from .api.routes import assistant as routes_assistant
 from .api.routes import auth, commandes as routes_commandes, journal, partenaires
+from .api.routes import formes as routes_formes
 from .api.routes import registre as routes_registre
 from .api.routes import stock, ventes
-from .core import base_donnees, config, grossistes
+from .core import base_donnees, config, formes, grossistes
 
 
 @asynccontextmanager
@@ -40,6 +41,13 @@ async def duree_de_vie(_app: FastAPI):
     # Les grossistes répartiteurs du Bénin (ABMed) sont insérés s'ils manquent :
     # jamais de doublon, jamais d'écrasement d'une fiche existante.
     grossistes.initialiser_grossistes()
+    # Formes déjà écrites sur les médicaments → catalogue de suggestions.
+    conn = base_donnees.connexion()
+    try:
+        formes.assurer_catalogue(conn)
+        conn.commit()
+    finally:
+        conn.close()
     yield
 
 
@@ -75,6 +83,7 @@ app.include_router(stock.routeur)
 app.include_router(ventes.routeur)
 app.include_router(partenaires.routeur)
 app.include_router(routes_commandes.routeur)
+app.include_router(routes_formes.routeur)
 app.include_router(journal.routeur)
 app.include_router(routes_registre.routeur)
 app.include_router(routes_analyses.routeur)
