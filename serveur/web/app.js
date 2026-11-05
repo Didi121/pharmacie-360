@@ -505,7 +505,9 @@ async function enregistrerProduit(evenement) {
       await api("/medicaments", { method: "POST", body: JSON.stringify(corps) });
       afficherToast("Produit ajouté ✓");
     } else {
-      await api("/medicaments/" + produitEnEdition, { method: "PUT", body: JSON.stringify(corps) });
+      const modification = { ...corps };
+      delete modification.stock;
+      await api("/medicaments/" + produitEnEdition, { method: "PUT", body: JSON.stringify(modification) });
       afficherToast("Produit modifié ✓");
     }
     viderFormulaireProduit();
@@ -633,8 +635,7 @@ async function chargerCommandes() {
       "<button data-detail-commande='" + c.id + "'>👁</button>" +
       "<button data-exporter-commande='" + c.id + "' title='Exporter CSV'>⬇</button>" +
       (c.statut === "brouillon" ? "<button data-statut-commande='" + c.id + "' data-statut='envoyee' title='Marquer envoyée'>✉️</button>" : "") +
-      (c.statut === "envoyee" ? "<button data-receptionner-commande='" + c.id + "' title='Réceptionner (quantités réelles)'>📥</button>" : "") +
-      (c.statut === "envoyee" ? "<button data-statut-commande='" + c.id + "' data-statut='recue' title='Tout reçu d'un coup'>📦</button>" : "") +
+      (c.statut === "envoyee" ? "<button data-receptionner-commande='" + c.id + "' title='Réceptionner (lot et péremption obligatoires)'>📥</button>" : "") +
       (c.statut === "brouillon" ? "<button data-supprimer-commande='" + c.id + "'>🗑</button>" : "") +
       "</li>"
     )).join("");

@@ -58,10 +58,10 @@ def test_validation_code_et_nom_vides(conn):
 # STO-04 : modifier des champs puis relire.
 def test_modification(conn, pharmacien, paracetamol):
     medicament = stock.modifier_medicament(
-        conn, paracetamol, prix_vente_min=350, stock=42, utilisateur_id=pharmacien
+        conn, paracetamol, prix_vente_min=350, utilisateur_id=pharmacien
     )
     assert medicament["prix_vente_min"] == 350
-    assert medicament["stock"] == 42
+    assert medicament["stock"] == 50
     assert medicament["nom"] == "Paracétamol"      # inchangé
     assert medicament["prix_achat_min"] == 150     # inchangé
     assert medicament["modifie_le"]                # la date de modification est renseignée
@@ -109,7 +109,10 @@ def test_alertes(conn, pharmacien):
 
 # STO-10 : le réapprovisionnement augmente le stock et est journalisé.
 def test_reapprovisionnement(conn, pharmacien, paracetamol):
-    medicament = stock.reapprovisionner(conn, paracetamol, 20, utilisateur_id=pharmacien)
+    medicament = stock.reapprovisionner(
+        conn, paracetamol, 20, utilisateur_id=pharmacien,
+        numero_lot="LOT-R1", date_peremption="2028-01-01",
+    )
     assert medicament["stock"] == 70
     entree = conn.execute(
         "SELECT * FROM journal WHERE action = 'reapprovisionnement'"
@@ -123,7 +126,7 @@ def test_journal_actions(conn, pharmacien):
     identifiant = stock.ajouter_medicament(
         conn, code="J1", nom="Journalisé", utilisateur_id=pharmacien
     )
-    stock.modifier_medicament(conn, identifiant, stock=10, utilisateur_id=pharmacien)
+    stock.modifier_medicament(conn, identifiant, prix_vente_min=100, utilisateur_id=pharmacien)
     stock.supprimer_medicament(conn, identifiant, utilisateur_id=pharmacien)
     actions = [ligne["action"] for ligne in conn.execute("SELECT action FROM journal ORDER BY id")]
     assert actions == ["ajout_medicament", "modification_medicament", "suppression_medicament"]

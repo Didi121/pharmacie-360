@@ -231,7 +231,7 @@ def test_vente_verrou_immediat_bloque_la_seconde_caisse(conn, pharmacien, parace
 
 
 def test_vente_utilise_la_garde_sql(conn, pharmacien, paracetamol):
-    """La sortie de stock passe par l'UPDATE gardé (stock >= ?) demandé par l'issue."""
+    """La sortie FEFO passe par l'UPDATE gardé (quantite >= ?) demandé par l'issue."""
     requetes: list[str] = []
 
     class ConnexionTrace(sqlite3.Connection):
@@ -251,10 +251,10 @@ def test_vente_utilise_la_garde_sql(conn, pharmacien, paracetamol):
         trace.close()
     sorties = [
         r for r in requetes
-        if "medicaments" in r and "stock = stock - ?" in r
+        if "UPDATE lots SET quantite = quantite - ?" in r
     ]
     assert len(sorties) == 1
-    assert "stock >= ?" in sorties[0]
+    assert "quantite >= ?" in sorties[0]
 
 
 # --- Issue #14 (chantier D) : le jour de caisse suit l'horloge Africa/Porto-Novo ---

@@ -142,6 +142,26 @@ def _migrations(conn: sqlite3.Connection) -> None:
             conn.execute("ALTER TABLE utilisateurs_nouvelle RENAME TO utilisateurs")
         finally:
             conn.execute("PRAGMA foreign_keys=ON")
+    # Table lots : au premier démarrage, chaque article qui a encore un stock
+    # réel reçoit un LOT D'OUVERTURE (jamais une remise à zéro).
+    if conn.execute(
+        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'lots'"
+    ).fetchone() is None:
+        return
+    nb_lots = conn.execute("SELECT COUNT(*) AS n FROM lots").fetchone()["n"]
+    if nb_lots == 0:
+        conn.execute(
+            """
+            INSERT INTO lots (medicament_id, numero_lot, date_peremption, quantite, prix_achat_min)
+            SELECT id,
+                   CASE WHEN numero_lot != '' THEN numero_lot ELSE 'OUVERTURE' END,
+                   date_peremption,
+                   stock,
+                   prix_achat_min
+            FROM medicaments
+            WHERE stock > 0
+            """
+        )
 
 
 @contextmanager

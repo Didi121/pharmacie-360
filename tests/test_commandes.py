@@ -83,9 +83,10 @@ def test_cycle_commande_brouillon_envoyee_recue(tmp_path, monkeypatch):
     assert r.json()["statut"] == "brouillon"
     assert client.post(f"/api/commandes/{commande_id}/statut", headers=_entetes(jeton),
                        json={"statut": "envoyee"}).status_code == 200
-    # réception → le stock entre automatiquement
-    r = client.post(f"/api/commandes/{commande_id}/statut", headers=_entetes(jeton),
-                    json={"statut": "recue"})
+    # la réception passe par /receptionner (lot et péremption obligatoires)
+    r = client.post(f"/api/commandes/{commande_id}/receptionner", headers=_entetes(jeton),
+                    json={"lignes": [{"medicament_id": identifiant, "quantite": 18,
+                                      "numero_lot": "LOT-C1", "date_peremption": "2028-06-01"}]})
     assert r.status_code == 200
     med = client.get("/api/medicaments", headers=_entetes(jeton)).json()[0]
     assert med["stock"] == 20  # 2 + 18

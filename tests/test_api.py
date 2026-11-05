@@ -168,10 +168,11 @@ def test_modification_medicament(client, jeton_pharmacien):
     reponse = client.put(
         f"/api/medicaments/{identifiant}",
         headers=_entetes(jeton_pharmacien),
-        json={"stock": 80},
+        json={"prix_vente_min": 350},
     )
     assert reponse.status_code == 200
-    assert reponse.json()["stock"] == 80
+    assert reponse.json()["prix_vente_min"] == 350
+    assert reponse.json()["stock"] == 50
 
 
 # API-11 : supprimer un médicament (204), il disparaît ensuite.

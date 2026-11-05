@@ -119,6 +119,21 @@ CREATE TABLE IF NOT EXISTS compteurs (
     valeur INTEGER NOT NULL DEFAULT 0
 );
 
+-- Lots de réception : le stock affiché d'un article est la SOMME des
+-- quantités de ses lots. medicaments.stock n'est plus la référence.
+CREATE TABLE IF NOT EXISTS lots (
+    id               INTEGER PRIMARY KEY AUTOINCREMENT,
+    medicament_id    INTEGER NOT NULL REFERENCES medicaments(id),
+    numero_lot       TEXT NOT NULL,
+    date_peremption  TEXT NOT NULL DEFAULT '',
+    quantite         INTEGER NOT NULL DEFAULT 0 CHECK (quantite >= 0),
+    prix_achat_min   INTEGER NOT NULL DEFAULT 0,
+    cree_le          TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_lots_medicament ON lots (medicament_id);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_lots_unique
+    ON lots (medicament_id, numero_lot, date_peremption);
+
 CREATE TABLE IF NOT EXISTS journal (                 -- piste d'audit
     id             INTEGER PRIMARY KEY AUTOINCREMENT,
     utilisateur_id INTEGER REFERENCES utilisateurs(id) ON DELETE SET NULL,
