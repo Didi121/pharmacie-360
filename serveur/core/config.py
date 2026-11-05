@@ -39,10 +39,12 @@ IA_FOURNISSEUR = os.getenv("PHARMACIE_IA_FOURNISSEUR", "aucun").lower()
 IA_MODELE = os.getenv("PHARMACIE_IA_MODELE", "llama3.2")
 IA_URL = os.getenv("PHARMACIE_IA_URL", "http://localhost:11434")
 
-# --- Facturation normalisée (MECeF local) ---
-# Préfixe du numéro de facture : F-AAAA-NNNNNNNNN. Le masque exact est confirmé
-# lors de l'immatriculation fiscale de l'établissement.
+# --- Facturation interne (compteur local, pas de MECeF) ---
+# Préfixes des numéros : facture F-AAAA-NNNNNNNNN, avoir A-AAAA-NNNNNNNNN.
+# Facture : le masque exact est confirmé lors de l'immatriculation fiscale de
+# l'établissement (API DGI non branchée pour l'instant).
 FACTURE_PREFIXE = os.getenv("PHARMACIE_FACTURE_PREFIXE", "F")
+AVOIR_PREFIXE = "A"
 
 # --- Fiscalité ---
 # Taux de TVA « en dedans » : les prix de vente sont TTC ; HT = TTC / (1 + taux).

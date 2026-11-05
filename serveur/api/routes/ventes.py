@@ -17,7 +17,7 @@ def enregistrer(
     utilisateur: dict = Depends(dependances.utilisateur_courant),
     conn: sqlite3.Connection = Depends(dependances.obtenir_connexion),
 ):
-    """Enregistre une vente (module « caisse » requis pour tous les rôles), avec facture normalisée."""
+    """Enregistre une vente (module « caisse » requis pour tous les rôles), avec facture interne."""
     if "caisse" not in utilisateur.get("modules", []):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
@@ -76,7 +76,7 @@ def annuler(
     autorise: dict = Depends(dependances.exiger_permission("annuler_vente")),
     conn: sqlite3.Connection = Depends(dependances.obtenir_connexion),
 ):
-    """Annule une vente (retour) : le stock est restauré, l'historique reste tracé."""
+    """Annule une vente (retour) : un avoir est créé, le stock est restauré, l'historique reste tracé."""
     try:
         return ventes.annuler_vente(
             conn, vente_id, utilisateur_id=autorise["id"]

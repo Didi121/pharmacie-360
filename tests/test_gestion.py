@@ -243,7 +243,7 @@ def test_fournisseur_duplique(client):
                        json={"nom": "Labo"}).status_code == 400
 
 
-# --- E10 : clients, factures MECeF, MoMo ---------------------------------------
+# --- E10 : clients, factures internes, MoMo ---------------------------------------
 
 def test_vente_avec_client_et_facture_momo(client):
     _creer("ph")

@@ -141,7 +141,7 @@ class EcranVente(Screen):
         total = self.app.api.formater_prix(vente["total_min"])
         message = f"Vente enregistrée : {total} ✓"
         if vente.get("facture_numero"):
-            message += f" — Facture {vente['facture_numero']}"
+            message += f" — Facture interne {vente['facture_numero']}"
         self.app.notify(message, severity="information")
         self.panier.clear()
         self._rafraichir_panier()

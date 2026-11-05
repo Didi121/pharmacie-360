@@ -22,6 +22,27 @@
   transaction du client de vente corrigée (tout ou rien, 2 tests bonus → 119 tests verts),
   documents remis en cohérence avec le code.
 
+### 0.11.0 — Horloge unique, facture interne, avoirs (2026-11-04)
+- **Horloge unique `Africa/Porto-Novo`** (`serveur/core/horloge.py`) : le jour de
+  caisse, l'année des numéros, le rapport de caisse et les statistiques partagent la
+  même heure locale (UTC+1). Une vente enregistrée entre minuit et 1 h au Bénin
+  (23 h UTC) compte désormais pour le jour de caisse entamé, plus jamais pour la veille.
+  Le numéro de facture ne dépend plus de l'heure du PC.
+- **`sqlite3.connect(..., timeout=5)`** : une base verrouillée (ex. sauvegarde en cours)
+  fait attendre jusqu'à 5 s au lieu de faire échouer la requête immédiatement
+  (connexion du serveur + script de sauvegarde).
+- **« Facture interne »** : le document s'affiche sous ce libellé (web et terminal) —
+  ce n'est pas une MECeF (pas d'IFU, de NIM, de code SECeF ni de QR tant que l'API DGI
+  n'est pas branchée). `F-AAAA-NNNNNNNNN` reste un compteur local séquentiel par année.
+- **Avoir à l'annulation** : annuler une vente crée un avoir `A-AAAA-NNNNNNNNN` lié à
+  la facture (nouvelle table `avoirs`, séquence distincte — le numéro de la facture
+  n'est jamais réutilisé, une facture n'a qu'un seul avoir). L'avoir apparaît au détail
+  de la vente et dans la notification d'annulation.
+- **Vérifié** : 18 tests bonus (HOR-01 à HOR-06, AVO-01 à AVO-07, BDD-01/02, VEN-11 à
+  VEN-13), suite complète verte sur base temporaire. La table `avoirs` est créée
+  automatiquement sur les bases existantes au démarrage (testé). TVA inchangée
+  (règle « 0 = 18 % » conservée jusqu'au chantier G).
+
 ### 0.10.0 — Autorisations explicites par rôle (2026-11-04)
 - **Cases réellement prises en compte** : colonnes `modules_explicites` et
   `permissions_explicites` (0 = préréglage du rôle ; 1 + liste vide = aucune opération).
