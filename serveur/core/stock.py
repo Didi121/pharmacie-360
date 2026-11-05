@@ -13,7 +13,7 @@ from __future__ import annotations
 import sqlite3
 from datetime import date, datetime
 
-from . import config, fiscalite, horloge, securite
+from . import config, fiscalite, formes, horloge, securite
 from .base_donnees import transaction
 from .securite import journaliser_sans_commit
 
@@ -568,6 +568,7 @@ def ajouter_medicament(
                 """,
                 {**valeurs, "dosage": str(dosage).strip(), "forme": str(forme).strip()},
             )
+            formes.assurer_forme(conn, str(forme).strip())
             # Le stock initial vit dans un lot (lot d'ouverture) : le stock
             # affiché est la somme des lots, y compris pour un nouvel article.
             if valeurs["stock"] > 0:
@@ -645,6 +646,8 @@ def modifier_medicament(
             f"UPDATE medicaments SET {assignments}, modifie_le = datetime('now') WHERE id = :id",
             {**{champ: fusion[champ] for champ in CHAMPS_MODIFIABLES}, "id": medicament_id},
         )
+        if "forme" in champs:
+            formes.assurer_forme(conn, str(fusion.get("forme") or ""))
         details = f"Modification de « {medicament['nom']} »"
         if changements:
             details += " (" + "; ".join(changements) + ")"

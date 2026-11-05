@@ -53,6 +53,11 @@ Screen {
     color: #666666;
     margin-top: 0;
 }
+#aide-raccourcis {
+    text-align: center;
+    color: #666666;
+    margin-bottom: 1;
+}
 #panier {
     height: auto;
     min-height: 1;

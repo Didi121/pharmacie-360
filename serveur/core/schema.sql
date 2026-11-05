@@ -45,6 +45,14 @@ CREATE TABLE IF NOT EXISTS fournisseurs (
     cree_le   TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
+-- Catalogue des formes galéniques (suggestions à la création d'une référence).
+-- medicaments.forme reste un texte libre ; cette table ne le remplace pas.
+CREATE TABLE IF NOT EXISTS formes (
+    id      INTEGER PRIMARY KEY AUTOINCREMENT,
+    nom     TEXT NOT NULL UNIQUE,
+    cree_le TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
 CREATE TABLE IF NOT EXISTS clients (
     id        INTEGER PRIMARY KEY AUTOINCREMENT,
     nom       TEXT NOT NULL,

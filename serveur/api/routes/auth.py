@@ -77,6 +77,19 @@ def deconnexion(
     return {"etat": "ok"}
 
 
+@routeur.get("/connectes")
+def lister_connectes(
+    _autorise: dict = Depends(dependances.exiger_permission("gerer_acces")),
+    conn: sqlite3.Connection = Depends(dependances.obtenir_connexion),
+):
+    """Qui est connecté en ce moment (sessions actives, dernière activité).
+
+    Réservé à la gestion des accès : un pharmacien (ou tout compte avec
+    « gerer_acces ») voit qui travaille sur le poste.
+    """
+    return securite.lister_sessions_actives(conn)
+
+
 @routeur.get("/comptes")
 def lister_comptes(
     _autorise: dict = Depends(dependances.exiger_permission("gerer_acces")),

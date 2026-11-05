@@ -328,6 +328,27 @@ def revoquer_sessions_expirees(conn: sqlite3.Connection, utilisateur_id: int) ->
     return curseur.rowcount
 
 
+def lister_sessions_actives(conn: sqlite3.Connection) -> list[dict]:
+    """Les sessions encore valables : non révoquées, non expirées, actives
+    depuis moins de DUREE_INACTIVITE_S. Une ligne par appareil / jeton.
+    """
+    lignes = conn.execute(
+        """
+        SELECT s.id, s.utilisateur_id, u.nom_utilisateur, u.role,
+               s.cree_le, s.derniere_activite, s.expire_le
+        FROM sessions s
+        JOIN utilisateurs u ON u.id = s.utilisateur_id
+        WHERE s.revoquee_le = ''
+          AND s.expire_le > datetime('now')
+          AND s.derniere_activite >= datetime('now', ?)
+          AND u.actif = 1
+        ORDER BY s.derniere_activite DESC
+        """,
+        (f"-{config.DUREE_INACTIVITE_S} seconds",),
+    ).fetchall()
+    return [dict(ligne) for ligne in lignes]
+
+
 def exiger_role(utilisateur: dict, role_requis: str) -> dict:
     """Refuse si l'utilisateur courant n'a pas le rôle requis."""
     if utilisateur["role"] != role_requis:
