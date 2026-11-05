@@ -16,8 +16,10 @@ Ce qui est extrait de la base publique :
 - prix_achat et prix_vente = 0 (jamais le prix public français)
 - stock       = 0 (rien n'est entré tant qu'une réception réelle n'a pas eu lieu)
 - tva_taux    = -1 (médicament exonéré ; seul un taux saisi ensuite est taxé)
-- controle    = détecté automatiquement si la composition contient une substance
-                contrôlée connue (morphine, tramadol, benzodiazépines…)
+- liste       = « stupéfiants » si la composition contient une substance
+                contrôlée connue (morphine, tramadol, benzodiazépines…),
+                sinon la valeur par défaut décidée par l'utilisateur
+                (base_donnees.LISTE_PAR_DEFAUT_IMPORT — chantier F, issue #16)
 
 Idempotent : les codes CIP13 déjà présents sont ignorés.
 """
@@ -62,11 +64,15 @@ def ligne_import(med: dict) -> tuple:
 
     Le prix français de la BDPM n'est pas un prix du Bénin. Le stock n'entre
     qu'avec une réception réelle. -1 signifie exonéré, pas « appliquer 18 % ».
+    Chantier F : la liste vaut « stupéfiants » si la composition contient une
+    substance contrôlée connue, sinon la valeur par défaut décidée par
+    l'utilisateur (base_donnees.LISTE_PAR_DEFAUT_IMPORT).
     """
+    liste = "stupéfiants" if med["controle"] else base_donnees.LISTE_PAR_DEFAUT_IMPORT
     return (
         med["code"], med["nom"], med["dosage"], med["forme"],
         0, 0, 0, 5, None, "", "",
-        1 if med["controle"] else 0,
+        liste,
         -1, ", ".join(med["substances"])[:500],
     )
 
@@ -158,7 +164,7 @@ def main() -> int:
                 """
                 INSERT INTO medicaments
                     (code, nom, dosage, forme, prix_achat_min, prix_vente_min, stock, seuil_alerte,
-                     fournisseur_id, numero_lot, date_peremption, controle, tva_taux, dci)
+                     fournisseur_id, numero_lot, date_peremption, liste, tva_taux, dci)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 nouveaux,
@@ -168,11 +174,11 @@ def main() -> int:
                 f"Import BDPM/ANSM : {len(nouveaux)} spécialité(s) ajoutée(s)",
             )
         controles = sum(1 for med in selection if med["controle"] and med["code"] not in existants)
-        print(f"Importés : {len(nouveaux)} · déjà présents : {len(selection) - len(nouveaux)} · dont contrôlés : {controles}")
+        print(f"Importés : {len(nouveaux)} · déjà présents : {len(selection) - len(nouveaux)} · dont stupéfiants : {controles}")
         total = conn.execute("SELECT COUNT(*) FROM medicaments").fetchone()[0]
         print(f"Total en base : {total}")
         if controles:
-            print("Produits contrôlés détectés automatiquement depuis la composition ✓")
+            print("Stupéfiants détectés automatiquement depuis la composition ✓")
     finally:
         conn.close()
     return 0

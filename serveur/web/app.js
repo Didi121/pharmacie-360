@@ -63,6 +63,14 @@ function echapper(texte) {
   ));
 }
 
+// La classification réglementaire (Bénin) affichée à l'écran (chantier F).
+function libelleListe(liste) {
+  if (liste === "stupéfiants") return "Stupéfiants";
+  if (liste === "1") return "Liste 1";
+  if (liste === "2") return "Liste 2";
+  return "";
+}
+
 // La permission « voir_prix_achat » décide si les coûts (prix d'achat, marge,
 // valeur du stock) s'affichent : sans elle, l'API ne les renvoie déjà pas.
 function peutVoirCouts() {
@@ -119,6 +127,11 @@ function appliquerNavigation() {
   $("barre-admin").classList.toggle("cache", !adminVisible);
   // La gestion des comptes suit la permission « gerer_acces » (tous les rôles).
   $("gestion-comptes").classList.toggle("cache", !etat.permissions.includes("gerer_acces"));
+  // La consultation du registre suit la permission « gerer_produits_controles ».
+  const boutonRegistre = document.querySelector('button[data-vue="registre"]');
+  if (boutonRegistre) {
+    boutonRegistre.classList.toggle("cache", !etat.permissions.includes("gerer_produits_controles"));
+  }
   // Le caissier arrive directement sur la caisse, quel que soit le poste.
   changerVue(etat.role === "caissier" && vues.includes("caisse") ? "caisse" : "tableau");
 }
@@ -150,6 +163,7 @@ function rafraichirVueActive() {
     comptes: chargerComptes,
     journal: rafraichirJournal,
     caisse: rafraichirCaisse,
+    registre: chargerRegistre,
     chat: () => {},
   };
   actions[vueActive]();
@@ -498,8 +512,9 @@ async function chargerProduits() {
       return (
         "<li>" +
         "<div class='infos'><div class='nom'>" + echapper(m.nom) +
-        (m.controle ? " ⚠" : "") + "</div>" +
-        "<div class='detail'>" + echapper(m.code) + (m.controle ? " · PRODUIT CONTRÔLÉ" : "") +
+        (m.liste === "stupéfiants" ? " ⚠" : "") + "</div>" +
+        "<div class='detail'>" + echapper(m.code) +
+        (m.liste ? " · " + echapper(libelleListe(m.liste)) : "") +
         (m.dci ? " · DCI : " + echapper(m.dci.slice(0, 80)) : "") +
         (avecCouts ? " · achat " + formaterPrix(m.prix_achat_min) : "") +
         " · vente " + formaterPrix(m.prix_vente_min) +
@@ -535,7 +550,7 @@ function viderFormulaireProduit() {
     $(id).value = "";
   }
   $("p-fournisseur").value = "";
-  $("p-controle").checked = false;
+  $("p-liste").value = "";
   $("p-tva").value = "";
   $("p-dci").value = "";
 }
@@ -566,7 +581,7 @@ function editerProduit(identifiant) {
   $("p-fournisseur").value = produit.fournisseur_id ? String(produit.fournisseur_id) : "";
   $("p-lot").value = produit.numero_lot || "";
   $("p-peremption").value = produit.date_peremption || "";
-  $("p-controle").checked = !!produit.controle;
+  $("p-liste").value = produit.liste || "";
   $("p-tva").value = produit.tva_taux || "";
   $("p-dci").value = produit.dci || "";
   window.scrollTo({ top: 0, behavior: "smooth" });
@@ -587,7 +602,7 @@ async function enregistrerProduit(evenement) {
     fournisseur_id: $("p-fournisseur").value ? parseInt($("p-fournisseur").value, 10) : null,
     numero_lot: $("p-lot").value.trim(),
     date_peremption: $("p-peremption").value,
-    controle: $("p-controle").checked,
+    liste: $("p-liste").value,
     tva_taux: parseInt($("p-tva").value || "0", 10),
     dci: $("p-dci").value.trim(),
   };
@@ -1420,6 +1435,37 @@ function tracerCompte(nomUtilisateur) {
   chargerJournal();
 }
 
+// --- Registre officiel des stupéfiants (chantier F, issue #16) ------------
+// Consultation en LECTURE SEULE : aucune action ici, la table est append-only
+// côté serveur (triggers) comme côté application.
+async function chargerRegistre() {
+  try {
+    const lignes = await api("/registre-controles?limite=500&decalage=0");
+    $("liste-registre").innerHTML = lignes.length === 0
+      ? "<li class='sous-titre'>Le registre est vide — aucune dispensation de stupéfiant.</li>"
+      : lignes.map((l) => (
+        "<li class='" + (l.retour_de_id ? "vente-annulee" : "") + "'>" +
+        "<div class='infos'><div class='nom'>N° " + l.numero_registre + " — " +
+        echapper(l.specialite) + " (liste " + echapper(libelleListe(l.liste)) + ")" +
+        (l.retour_de_id ? " — RETOUR de la ligne " + l.retour_de_id : "") + "</div>" +
+        "<div class='detail'>" +
+        l.date_dispensation.slice(0, 16).replace("T", " ") + " · " +
+        l.quantite + " × " + formaterPrix(l.prix_unitaire_min) +
+        " · lot " + echapper(l.numero_lot) + " (péremption " + echapper(l.date_peremption) + ")" +
+        "</div>" +
+        "<div class='detail'>Ordonnance " + echapper(l.numero_ordonnance) +
+        " du " + echapper(l.date_prescription) + " — prescripteur : " +
+        echapper(l.prescripteur_nom) + " (" + echapper(l.prescripteur_qualite) + ")" +
+        ", " + echapper(l.formation_sanitaire) + "</div>" +
+        "<div class='detail'>Malade / mandataire : " + echapper(l.patient) +
+        " · auteur : " + echapper(l.auteur_nom) + "</div>" +
+        "</div></li>"
+      )).join("");
+  } catch (erreur) {
+    afficherToast(erreur.message, true);
+  }
+}
+
 // --- Panier et caisse -----------------------------------------------------
 function trouverDansPanier(medicament) {
   return etat.panier.find((ligne) => ligne.medicament_id === medicament.id);
@@ -1439,7 +1485,9 @@ async function ajouterAuPanier(identifiant) {
         nom: medicament.nom,
         prix_vente_min: medicament.prix_vente_min,
         stock: medicament.stock,
+        liste: medicament.liste || "",
         quantite: 1,
+        ordonnance: null,
       });
     }
     rafraichirPanier();
@@ -1468,7 +1516,8 @@ function rafraichirPanier() {
   $("panier-vide").classList.toggle("cache", etat.panier.length > 0);
   $("liste-panier").innerHTML = etat.panier.map((l) => (
     "<li>" +
-    "<div class='infos'><div class='nom'>" + echapper(l.nom) + "</div>" +
+    "<div class='infos'><div class='nom'>" + echapper(l.nom) +
+    (l.liste === "stupéfiants" ? " ⚠ stupéfiant" : "") + "</div>" +
     "<div class='detail'>" + formaterPrix(l.prix_vente_min) + " × " + l.quantite + "</div></div>" +
     "<button class='bouton-moins' data-moins='" + l.medicament_id + "'>−</button>" +
     "<button class='bouton-plus' data-plus='" + l.medicament_id + "'>+</button>" +
@@ -1515,12 +1564,75 @@ function rafraichirCaisse() {
   chargerRapportCaisse();
 }
 
+// --- Grille officielle des stupéfiants (chantier F, issue #16) -----------
+// Chaque ligne « stupéfiants » du panier doit être accompagnée de sa grille
+// (ordonnance, prescripteur, malade) AVANT l'encaissement : le serveur refuse
+// une ligne sans grille complète, même si l'écran est contourné.
+const CHAMPS_ORDONNANCE_IDS = {
+  "ord-date-prescription": "date_prescription",
+  "ord-numero": "numero_ordonnance",
+  "ord-prescripteur-nom": "prescripteur_nom",
+  "ord-prescripteur-numero": "prescripteur_numero",
+  "ord-prescripteur-contact": "prescripteur_contact",
+  "ord-prescripteur-qualite": "prescripteur_qualite",
+  "ord-formation": "formation_sanitaire",
+  "ord-patient": "patient",
+};
+let ordonnanceEnCours = null;   // la ligne du panier dont la grille est ouverte
+
+function ouvrirGrille(ligne) {
+  ordonnanceEnCours = ligne;
+  $("ordonnance-produit").textContent = "Ligne contrôlée : " + ligne.nom;
+  for (const identifiant of Object.keys(CHAMPS_ORDONNANCE_IDS)) {
+    $(identifiant).value = "";
+  }
+  $("dialog-ordonnance").showModal();
+}
+
+function fermerGrille() {
+  ordonnanceEnCours = null;
+  $("dialog-ordonnance").close();
+}
+
+function validerGrille() {
+  if (!ordonnanceEnCours) return;
+  const ordonnance = {};
+  for (const [identifiant, champ] of Object.entries(CHAMPS_ORDONNANCE_IDS)) {
+    ordonnance[champ] = $(identifiant).value.trim();
+  }
+  ordonnanceEnCours.ordonnance = ordonnance;
+  const suivante = etat.panier.find(
+    (l) => l.liste === "stupéfiants" && !l.ordonnance
+  );
+  $("dialog-ordonnance").close();
+  if (suivante) {
+    ouvrirGrille(suivante);
+  } else {
+    encaisserApresGrille();
+  }
+}
+
 async function encaisser() {
   if (etat.panier.length === 0) {
     afficherToast("Le panier est vide.", true);
     return;
   }
-  const lignes = etat.panier.map((l) => ({ medicament_id: l.medicament_id, quantite: l.quantite }));
+  const premiere = etat.panier.find(
+    (l) => l.liste === "stupéfiants" && !l.ordonnance
+  );
+  if (premiere) {
+    ouvrirGrille(premiere);
+    return;
+  }
+  await encaisserApresGrille();
+}
+
+async function encaisserApresGrille() {
+  const lignes = etat.panier.map((l) => ({
+    medicament_id: l.medicament_id,
+    quantite: l.quantite,
+    ordonnance: l.ordonnance || null,
+  }));
   try {
     const vente = await api("/ventes", {
       method: "POST",
@@ -1595,6 +1707,8 @@ $("fichier-import-commande").addEventListener("change", importerCommandeCsv);
 $("formulaire-compte").addEventListener("submit", creerCompte);
 $("formulaire-mon-mdp").addEventListener("submit", changerMonMotDePasse);
 $("bouton-encaisser").addEventListener("click", encaisser);
+$("bouton-valider-ordonnance").addEventListener("click", validerGrille);
+$("bouton-annuler-ordonnance").addEventListener("click", fermerGrille);
 $("paiement-mode").addEventListener("change", majAffichagePaiement);
 $("formulaire-chat").addEventListener("submit", envoyerQuestion);
 $("filtre-auteur").addEventListener("input", chargerJournal);

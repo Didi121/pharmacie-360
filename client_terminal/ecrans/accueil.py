@@ -36,6 +36,8 @@ class EcranAccueil(Screen):
                 yield Button("📝 Produits (ajouter / modifier / supprimer)", id="produits")
             if "journal" in modules:
                 yield Button("🕵️ Journal d'audit", id="journal")
+            if "gerer_produits_controles" in (self.app.api.permissions or []):
+                yield Button("📒 Registre des stupéfiants", id="registre")
             yield Button("🚪 Déconnexion", id="deconnexion")
 
     def on_button_pressed(self, event: Button.Pressed) -> None:
@@ -58,6 +60,9 @@ class EcranAccueil(Screen):
         elif identifiant == "journal":
             from .journal import EcranJournal
             self.app.push_screen(EcranJournal())
+        elif identifiant == "registre":
+            from .registre import EcranRegistre
+            self.app.push_screen(EcranRegistre())
         elif identifiant == "deconnexion":
             self._deconnecter()
 

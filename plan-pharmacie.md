@@ -457,6 +457,29 @@ l'utilisateur) et la phase 6 est en cours (voir `suivi-progression.md` : **39/45
 
 ## 14. Évolutions du plan (consignées au fil de l'eau)
 
+- **2026-11-05 (issue #16, chantier F)** — Registre des stupéfiants, append-only :
+  la classification réglementaire béninoise remplace le booléen `controle` : champ
+  **`liste`** sur le produit (« 1 » = délivrance sur ordonnance, « 2 » = délivrance
+  libre, « stupéfiants » = permission `gerer_produits_controles` + registre). **Migration**
+  des bases existantes : `controle = 1` → « stupéfiants », `controle = 0` → liste vide
+  (décision utilisateur : à classer plus tard), table `medicaments` reconstruite sans la
+  colonne. **Vente** : pour `liste = stupéfiants`, la grille officielle complète est
+  exigée (date de prescription AAAA-MM-JJ, numéro d'ordonnance, prescripteur
+  nom/n° d'Ordre/contact/qualité, formation sanitaire, malade ou mandataire — une zone),
+  chaque champ vide refusé avec un message français ; le caissier reste interdit et le
+  serveur refuse même si l'écran est contourné. **Table `registre_controles`**, écrite
+  DANS la transaction de la vente (si la ligne ne s'écrit pas, la vente n'existe pas et
+  le stock ne bouge pas) : numéro séquentiel jamais réutilisé (compteur incrémenté dans
+  la transaction), recopies figées (spécialité, DCI, forme, dosage, liste, quantité,
+  prix unitaire entier FCFA, lot `lot_id`/`numero_lot`/`date_peremption`, auteur
+  identifiant + nom, date de dispensation = date de la vente), aucune clé étrangère vers
+  la table (supprimer compte, produit, lot ou vente ne change aucune ligne) ; triggers
+  SQLite : tout UPDATE (même vers NULL) et tout DELETE interdits ; annuler une vente
+  **ajoute** une seconde ligne liée à la première avec la quantité rendue. **Consultation**
+  en lecture seule `GET /api/registre-controles` sous `gerer_produits_controles`
+  (écran web « 📒 Registre stupéfiants » + écran terminal), 401/403 sinon. Le comptoir
+  (web et terminal) saisit la grille avant l'encaissement de chaque ligne « stupéfiants ».
+
 - **2026-11-05 (issue #30, chantier J)** — Réception multi-lots par produit :
   le backend `receptionner_commande` acceptait déjà plusieurs lignes pour un même
   produit ; **l'écran web** (`ouvrirReception`) propose maintenant, pour chaque ligne

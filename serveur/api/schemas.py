@@ -62,7 +62,7 @@ class DemandeMedicament(BaseModel):
     fournisseur_id: int | None = Field(default=None, gt=0)
     numero_lot: str = Field(default="", max_length=100)
     date_peremption: str = Field(default="", max_length=10)
-    controle: bool = False
+    liste: str = Field(default="", max_length=12)
     tva_taux: int = Field(default=0, ge=-1, le=100)
     dci: str = Field(default="", max_length=500)
 
@@ -79,7 +79,7 @@ class DemandeModificationMedicament(BaseModel):
     fournisseur_id: int | None = Field(default=None, gt=0)
     numero_lot: str | None = Field(default=None, max_length=100)
     date_peremption: str | None = Field(default=None, max_length=10)
-    controle: bool | None = None
+    liste: str | None = Field(default=None, max_length=12)
     tva_taux: int | None = Field(default=None, ge=-1, le=100)
     dci: str | None = Field(default=None, max_length=500)
 
@@ -91,9 +91,27 @@ class DemandeReapprovisionnement(BaseModel):
     fournisseur_id: int | None = Field(default=None, gt=0)
 
 
+class DemandeOrdonnance(BaseModel):
+    """La grille officielle d'une ligne contrôlée (chantier F, issue #16).
+
+    Les champs sont laissés permissifs ici (chaîne vide possible) : la règle
+    « une chaîne vide est refusée, message en français » vit dans la logique
+    métier (serveur/core/registre.py), qui répond 400 avec un message clair.
+    """
+    date_prescription: str = Field(default="", max_length=10)
+    numero_ordonnance: str = Field(default="", max_length=64)
+    prescripteur_nom: str = Field(default="", max_length=128)
+    prescripteur_numero: str = Field(default="", max_length=64)
+    prescripteur_contact: str = Field(default="", max_length=64)
+    prescripteur_qualite: str = Field(default="", max_length=128)
+    formation_sanitaire: str = Field(default="", max_length=128)
+    patient: str = Field(default="", max_length=256)
+
+
 class LignePanier(BaseModel):
     medicament_id: int = Field(gt=0)
     quantite: int = Field(gt=0)
+    ordonnance: DemandeOrdonnance | None = None
 
 
 class DemandeVente(BaseModel):

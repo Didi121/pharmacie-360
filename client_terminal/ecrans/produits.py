@@ -6,9 +6,17 @@ from textual.app import ComposeResult
 from textual.containers import Horizontal, Vertical
 from textual.css.query import NoMatches
 from textual.screen import Screen
-from textual.widgets import Button, Checkbox, DataTable, Input, Static
+from textual.widgets import Button, DataTable, Input, Select, Static
 
 from ..api_client import ErreurApi
+
+# La classification réglementaire (Bénin) — chantier F, issue #16.
+OPTIONS_LISTE: tuple[tuple[str, str], ...] = (
+    ("", "Non classée"),
+    ("1", "Liste 1 — délivrance sur ordonnance"),
+    ("2", "Liste 2 — délivrance libre"),
+    ("stupéfiants", "Stupéfiants — registre obligatoire"),
+)
 
 
 class EcranProduits(Screen):
@@ -34,7 +42,11 @@ class EcranProduits(Screen):
                 yield Input(placeholder="Stock initial", id="p-stock", restrict="[0-9]*")
                 yield Input(placeholder="Seuil d'alerte", id="p-seuil", restrict="[0-9]*")
                 yield Input(placeholder="TVA % (vide = global)", id="p-tva", restrict="[0-9]*")
-            yield Checkbox("⚠ Produit contrôlé (stupéfiant / psychotrope)", id="p-controle")
+            yield Select(
+                options=list(OPTIONS_LISTE),
+                prompt="Classification réglementaire (Bénin)",
+                id="p-liste",
+            )
             with Horizontal():
                 yield Button("➕ Ajouter", variant="primary", id="ajouter")
                 yield Button("💾 Enregistrer la sélection", id="enregistrer")
@@ -87,6 +99,9 @@ class EcranProduits(Screen):
 
     def _champs_formulaire(self) -> dict:
         try:
+            select = self.query_one("#p-liste", Select)
+            valeur = select.value
+            liste = "" if valeur in (None, Select.NULL, Select.BLANK) else str(valeur)
             return {
                 "code": self.query_one("#p-code", Input).value.strip(),
                 "nom": self.query_one("#p-nom", Input).value.strip(),
@@ -94,7 +109,7 @@ class EcranProduits(Screen):
                 "prix_vente_min": int(self.query_one("#p-vente", Input).value.strip() or 0),
                 "stock": int(self.query_one("#p-stock", Input).value.strip() or 0),
                 "seuil_alerte": int(self.query_one("#p-seuil", Input).value.strip() or 5),
-                "controle": self.query_one("#p-controle", Checkbox).value,
+                "liste": liste,
                 "tva_taux": int(self.query_one("#p-tva", Input).value.strip() or 0),
             }
         except ValueError:
@@ -109,7 +124,8 @@ class EcranProduits(Screen):
             self.query_one("#p-vente", Input).value = str(produit["prix_vente_min"])
             self.query_one("#p-stock", Input).value = str(produit["stock"])
             self.query_one("#p-seuil", Input).value = str(produit["seuil_alerte"])
-            self.query_one("#p-controle", Checkbox).value = bool(produit.get("controle"))
+            select = self.query_one("#p-liste", Select)
+            select.value = produit.get("liste") or Select.BLANK
             self.query_one("#p-tva", Input).value = str(produit.get("tva_taux") or "")
         except NoMatches:
             pass
@@ -121,7 +137,7 @@ class EcranProduits(Screen):
             except NoMatches:
                 pass
         try:
-            self.query_one("#p-controle", Checkbox).value = False
+            self.query_one("#p-liste", Select).value = Select.BLANK
         except NoMatches:
             pass
 

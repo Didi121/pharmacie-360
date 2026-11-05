@@ -25,6 +25,7 @@ class ClientApi:
         self.jeton: str | None = None
         self.role: str = ""
         self.modules: list[str] = []
+        self.permissions: list[str] = []
         self.nom_utilisateur: str = ""
         # Profil monnaie reçu du serveur via /api/sante (mis à jour à la connexion).
         self.monnaie: dict = {"code": "XOF", "symbole": "FCFA", "divisions": 1}
@@ -72,6 +73,7 @@ class ClientApi:
         self.jeton = donnees["jeton"]
         self.role = donnees.get("role", "")
         self.modules = list(donnees.get("modules", []))
+        self.permissions = list(donnees.get("permissions", []))
         self.nom_utilisateur = donnees.get("nom_utilisateur", "")
         return donnees
 
@@ -141,6 +143,16 @@ class ClientApi:
             "GET", "/api/journal",
             params={"auteur": auteur, "action": action,
                     "limite": limite, "decalage": decalage},
+            headers=self._entetes(),
+        )
+
+    # --- Registre des stupéfiants ------------------------------------------
+
+    async def registre_controles(self, limite: int = 100, decalage: int = 0) -> list[dict]:
+        """La consultation du registre officiel (lecture seule, comptes habilités)."""
+        return await self._requete(
+            "GET", "/api/registre-controles",
+            params={"limite": limite, "decalage": decalage},
             headers=self._entetes(),
         )
 

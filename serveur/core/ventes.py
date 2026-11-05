@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import sqlite3
 
-from . import config, facturation, horloge, partenaires, stock
+from . import config, facturation, horloge, partenaires, registre, stock
 from .base_donnees import transaction
 from .securite import journaliser_sans_commit
 
@@ -40,7 +40,7 @@ class ErreurVente(Exception):
 
 
 class ErreurControle(ErreurVente):
-    """Vente d'un produit contrôlé (stupéfiant/psychotrope) sans habilitation."""
+    """Vente d'un stupéfiant (liste = « stupéfiants ») sans habilitation."""
 
 
 def enregistrer_vente(
@@ -56,11 +56,19 @@ def enregistrer_vente(
 ) -> dict:
     """Enregistre une vente complète et renvoie son détail (avec facture).
 
-    lignes : liste de {"medicament_id": int, "quantite": int}.
+    lignes : liste de {"medicament_id": int, "quantite": int,
+    "ordonnance": dict} — l'ordonnance (grille officielle) est exigée pour
+    chaque ligne dont le produit est un stupéfiant (liste = « stupéfiants »).
     Les doublons d'un même article sont additionnés AVANT la vérification du
     stock : on ne peut jamais vendre plus que ce qui est réellement disponible.
     Chaque vente validée reçoit une facture interne (compteur local F-AAAA-
     NNNNNNNNN, année de l'horloge Africa/Porto-Novo — pas une MECeF).
+
+    Stupéfiants (chantier F, issue #16) : la grille officielle (ordonnance,
+    prescripteur, malade…) doit être complète et chaque ligne vendue écrit une
+    ligne du registre append-only — le tout DANS la même transaction : si la
+    ligne de registre ne s'écrit pas, la vente n'existe pas et le stock ne
+    bouge pas.
     """
     if not lignes:
         raise ErreurVente("Le panier est vide.")
@@ -71,7 +79,8 @@ def enregistrer_vente(
         )
 
     # 1) Agréger les quantités par médicament, en validant chaque ligne.
-    quantites: dict[int, int] = {}
+    # L'ordonnance d'une ligne contrôlée suit l'agrégat (la première saisie).
+    panier: dict[int, dict] = {}
     for ligne in lignes:
         try:
             medicament_id = int(ligne["medicament_id"])
@@ -82,7 +91,12 @@ def enregistrer_vente(
             ) from exc
         if quantite <= 0:
             raise ErreurVente("La quantité doit être un entier strictement positif.")
-        quantites[medicament_id] = quantites.get(medicament_id, 0) + quantite
+        agregat = panier.setdefault(
+            medicament_id, {"quantite": 0, "ordonnance": None}
+        )
+        agregat["quantite"] += quantite
+        if agregat["ordonnance"] is None:
+            agregat["ordonnance"] = ligne.get("ordonnance")
 
     # 2) Vérifier tout le panier AVANT d'écrire, puis tout écrire d'un bloc.
     # Le verrou est pris dès l'ouverture (BEGIN IMMEDIATE) : une seconde caisse
@@ -91,21 +105,32 @@ def enregistrer_vente(
     # accepte l'écriture (rowcount == 1) : le stock ne peut jamais devenir négatif.
     with transaction(conn, immediate=True):
         total_min = 0
-        detail: list[tuple[dict, int]] = []
-        for medicament_id, quantite in quantites.items():
+        detail: list[tuple[dict, int, dict | None]] = []
+        for medicament_id, agregat in panier.items():
+            quantite = agregat["quantite"]
             try:
                 medicament = stock.obtenir_medicament(conn, medicament_id)
             except stock.MedicamentIntrouvable as exc:
                 raise ErreurVente(str(exc)) from exc
-            # Règle réglementaire : produits contrôlés (stupéfiants/psychotropes)
+            # Règle réglementaire : stupéfiants (liste = « stupéfiants »)
             # réservés aux comptes habilités.
-            if medicament["controle"] and not autorise_controles:
+            if medicament["liste"] == "stupéfiants" and not autorise_controles:
                 raise ErreurControle(
-                    f"« {medicament['nom']} » est un produit contrôlé : "
+                    f"« {medicament['nom']} » est un stupéfiant : "
                     "vente réservée aux comptes habilités."
                 )
+            ordonnance = None
+            if medicament["liste"] == "stupéfiants":
+                # Chantier F : la grille officielle doit être complète AVANT
+                # toute écriture (tout est refusé, stock compris).
+                try:
+                    ordonnance = registre.valider_ordonnance(
+                        agregat["ordonnance"], medicament["nom"]
+                    )
+                except registre.ErreurRegistre as exc:
+                    raise ErreurVente(str(exc)) from exc
             total_min += medicament["prix_vente_min"] * quantite
-            detail.append((medicament, quantite))
+            detail.append((medicament, quantite, ordonnance))
 
         client_id = partenaires.trouver_ou_creer_client(
             conn, client_nom, client_telephone, utilisateur_id=utilisateur_id
@@ -118,8 +143,19 @@ def enregistrer_vente(
             (utilisateur_id, client_id, total_min, mode_paiement, reference_paiement.strip()),
         )
         vente_id = curseur.lastrowid
+        # La date de dispensation du registre = la date de la vente elle-même
+        # (relue dans la table, pas recalculée : une seule vérité).
+        date_dispensation = conn.execute(
+            "SELECT cree_le FROM ventes WHERE id = ?", (vente_id,)
+        ).fetchone()["cree_le"]
+        # L'auteur du registre : identifiant ET nom recopiés en texte.
+        auteur = conn.execute(
+            "SELECT nom_utilisateur FROM utilisateurs WHERE id = ?",
+            (utilisateur_id,),
+        ).fetchone()
+        auteur_nom = auteur["nom_utilisateur"] if auteur else ""
         sorties: list[dict] = []
-        for medicament, quantite in detail:
+        for medicament, quantite, ordonnance in detail:
             conn.execute(
                 """
                 INSERT INTO lignes_vente (vente_id, medicament_id, quantite, prix_unitaire_min, prix_achat_min, tva_taux)
@@ -137,6 +173,21 @@ def enregistrer_vente(
                 )
             except stock.ErreurStock as exc:
                 raise ErreurVente(str(exc)) from exc
+            # Stupéfiant : une ligne de registre par lot réellement
+            # sorti (identité du lot recopiée), dans la transaction en cours.
+            if ordonnance is not None:
+                for lot in lots_consommes:
+                    registre.ecrire_ligne_sans_commit(
+                        conn,
+                        vente_id=vente_id,
+                        ordonnance=ordonnance,
+                        medicament=medicament,
+                        lot=lot,
+                        quantite=lot["quantite"],
+                        auteur_id=utilisateur_id,
+                        auteur_nom=auteur_nom,
+                        date_dispensation=date_dispensation,
+                    )
             sorties.append({
                 "nom": medicament["nom"],
                 "quantite": quantite,
@@ -387,6 +438,10 @@ def annuler_vente(
     Africa/Porto-Novo). Le texte exact de l'entrée d'audit ci-dessous reste
     tel quel (l'audit est infalsifiable) ; le rapport de caisse lit désormais
     le remboursement dans la table des avoirs, pas dans ce texte.
+
+    Stupéfiants (chantier F) : les lignes du registre ne sont PAS effacées —
+    une seconde ligne de retour est ajoutée, liée à chaque dispensation, avec
+    la quantité rendue.
     """
     vente = conn.execute("SELECT * FROM ventes WHERE id = ?", (vente_id,)).fetchone()
     if vente is None:
@@ -400,6 +455,12 @@ def annuler_vente(
     facture = conn.execute(
         "SELECT id, numero FROM factures WHERE vente_id = ?", (vente_id,)
     ).fetchone()
+    auteur = None
+    if utilisateur_id is not None:
+        auteur = conn.execute(
+            "SELECT nom_utilisateur FROM utilisateurs WHERE id = ?",
+            (utilisateur_id,),
+        ).fetchone()
     with transaction(conn, immediate=True):
         conn.execute(
             "UPDATE ventes SET statut = 'annulee' WHERE id = ?", (vente_id,)
@@ -411,6 +472,17 @@ def annuler_vente(
         if facture:
             facturation.creer_avoir_sans_commit(
                 conn, facture["id"], horloge.annee_porto_novo()
+            )
+        # Registre des produits contrôlés : l'annulation n'efface RIEN. Une
+        # seconde ligne est ajoutée, liée à chaque dispensation, avec la
+        # quantité rendue — la première reste intacte. Les champs sont recopiés
+        # depuis la première ligne, jamais depuis le catalogue.
+        for ligne_dispensation in registre.lignes_dispensation(conn, vente_id):
+            registre.ajouter_retour_sans_commit(
+                conn, ligne_dispensation, ligne_dispensation["quantite"],
+                auteur_id=utilisateur_id,
+                auteur_nom=auteur["nom_utilisateur"] if auteur else "",
+                date_retour=conn.execute("SELECT datetime('now') AS d").fetchone()["d"],
             )
         journaliser_sans_commit(
             conn, utilisateur_id, "annulation_vente",

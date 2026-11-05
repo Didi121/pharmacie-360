@@ -65,19 +65,19 @@ PERMISSIONS_DISPONIBLES: tuple[str, ...] = (
     "gerer_acces",
     "ajouter_fournisseur", "modifier_fournisseur", "supprimer_fournisseur",
     "creer_commande", "envoyer_commande", "recevoir_commande",
-    "gerer_produits_controles",   # vente de stupéfiants/psychotropes
+    "gerer_produits_controles",   # vente et registre des stupéfiants
     "voir_prix_achat",            # lecture des coûts (achat, marge, valeur du stock)
 )
 PERMISSIONS_PAR_ROLE: dict[str, tuple[str, ...]] = {
     "pharmacien": PERMISSIONS_DISPONIBLES,
     "vendeur": (),
     "caissier": (),
-    # L'assistant (assistant pharmacien) part de zéro : dispenser les produits
-    # contrôlés est une case à cocher, pas un droit de naissance.
+    # L'assistant (assistant pharmacien) part de zéro : dispenser les
+    # stupéfiants est une case à cocher, pas un droit de naissance.
     "assistant": (),
 }
 # Règle réglementaire (inspirée d'officine-erp) : un caissier ne reçoit JAMAIS
-# une permission liée aux produits contrôlés.
+# une permission liée aux stupéfiants.
 PERMISSIONS_INTERDITES_CAISSIER: tuple[str, ...] = ("gerer_produits_controles",)
 
 

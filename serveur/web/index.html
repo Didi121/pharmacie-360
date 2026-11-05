@@ -46,6 +46,7 @@
       <button data-vue="ventes">🧾 Ventes / factures</button>
       <button data-vue="comptes">👥 Comptes</button>
       <button data-vue="journal">🕵️ Audit</button>
+      <button data-vue="registre">📒 Registre stupéfiants</button>
     </div>
     <main>
 
@@ -105,7 +106,14 @@
           <select id="p-fournisseur"><option value="">Fournisseur (facultatif)</option></select>
           <input id="p-lot" placeholder="Numéro de lot (traçabilité)">
           <input id="p-peremption" type="date" placeholder="Péremption">
-          <label class="case-a-cocher"><input type="checkbox" id="p-controle"> ⚠ Produit contrôlé (stupéfiant / psychotrope)</label>
+          <label>Classification réglementaire (Bénin)
+            <select id="p-liste">
+              <option value="">Non classée</option>
+              <option value="1">Liste 1 — délivrance sur ordonnance</option>
+              <option value="2">Liste 2 — délivrance libre</option>
+              <option value="stupéfiants">Stupéfiants — registre obligatoire</option>
+            </select>
+          </label>
           <input id="p-tva" type="number" min="0" max="100" placeholder="TVA % — vide = taux global · -1 = exonéré">
           <input id="p-dci" placeholder="Substances actives / DCI (ex. AMOXICILLINE)">
           <button type="submit" class="principal" id="bouton-produit">➕ Ajouter le produit</button>
@@ -231,6 +239,12 @@
         <button id="bouton-journal-plus">⬇ Voir plus</button>
       </div>
 
+      <div id="vue-registre" class="vue-interne cache">
+        <h2>📒 Registre officiel des stupéfiants</h2>
+        <p class="sous-titre">Lecture seule, réservée aux comptes habilités (permission « gerer_produits_controles »). Chaque ligne est écrite au moment de la vente et ne peut être ni modifiée ni effacée — les retours ajoutent une seconde ligne liée à la première.</p>
+        <ul id="liste-registre" class="liste"></ul>
+      </div>
+
       <div id="vue-caisse" class="vue-interne cache">
         <h2>🛒 Caisse</h2>
         <p class="sous-titre" id="operateur-caisse">Opérateur : …</p>
@@ -271,6 +285,44 @@
   </section>
 
   <div id="toast"></div>
+
+  <!-- Grille officielle des stupéfiants : ouverte à l'encaissement pour chaque
+       ligne « stupéfiants » du panier (chantier F, issue #16). -->
+  <dialog id="dialog-ordonnance">
+    <form id="formulaire-ordonnance">
+      <h3>📋 Grille officielle — ordonnance</h3>
+      <p class="sous-titre" id="ordonnance-produit"></p>
+      <label>Date de prescription (AAAA-MM-JJ)
+        <input id="ord-date-prescription" type="date" required>
+      </label>
+      <label>Numéro d'ordonnance
+        <input id="ord-numero" required>
+      </label>
+      <label>Prescripteur — nom
+        <input id="ord-prescripteur-nom" required>
+      </label>
+      <label>Prescripteur — n° d'inscription à l'Ordre
+        <input id="ord-prescripteur-numero" required>
+      </label>
+      <label>Prescripteur — contact
+        <input id="ord-prescripteur-contact" required>
+      </label>
+      <label>Qualité du prescripteur
+        <input id="ord-prescripteur-qualite" required>
+      </label>
+      <label>Formation sanitaire ayant délivré l'ordonnance
+        <input id="ord-formation" required>
+      </label>
+      <label>Malade / personne mandatée / détenteur de l'animal (nom et contact)
+        <input id="ord-patient" required>
+      </label>
+      <div class="ligne-boutons">
+        <button type="button" id="bouton-valider-ordonnance" class="principal">Valider la grille</button>
+        <button type="button" id="bouton-annuler-ordonnance">✕ Annuler</button>
+      </div>
+    </form>
+  </dialog>
+
   <script src="app.js"></script>
 </body>
 </html>

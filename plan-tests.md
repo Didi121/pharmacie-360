@@ -138,6 +138,25 @@ Colonne "Vérifié" à cocher quand le test est écrit ET passe.
 | API-26 | `test_medicaments_renvoie_fournisseur_id_et_nom` | `GET /api/medicaments` renvoie le fournisseur | `fournisseur_id` et `fournisseur_nom` corrects | ✅ |
 | API-27 | `test_medicament_sans_fournisseur_fournisseur_nom_vide` | un article sans fournisseur | `fournisseur_nom` vide, aucune erreur | ✅ |
 | API-28 | `test_terminal_deux_entrees_creent_deux_lots` | deux entrées successives du terminal | deux lots distincts, stock = somme | ✅ |
+| API-29 | `test_api_vente_stupefiant_grille_incomplete_refusee` (chantier F) | vente de stupéfiant avec un champ de grille vide | 400 message français, stock inchangé | ✅ |
+| API-30 | `test_api_vente_stupefiant_complete_et_consultation` (chantier F) | vente complète + consultation du registre | 201, ligne de registre complète (n°, spécialité, liste, lot, auteur) | ✅ |
+| API-31 | `test_api_registre_reserve_a_la_permission` (chantier F) | consultation du registre | 401 sans jeton, 403 sans « gerer_produits_controles » (caissier inclus) | ✅ |
+| API-32 | `test_api_vente_stupefiant_par_caissier_refusee` (chantier F) | caissier contourne l'écran | 403, même avec une grille complète | ✅ |
+| API-33 | `test_api_liste_invalide_refusee` (chantier F) | classification produit hors (vide, 1, 2, stupéfiants) | 400 message français | ✅ |
+
+### REG — Registre officiel des stupéfiants (issue #16, chantier F, tests **automatiques**)
+
+| ID | Scénario | Comment vérifier | Vérifié |
+|---|---|---|---|
+| REG-01 | `test_vente_stupefiant_sans_un_champ_refusee_et_stock_intact` (8 champs) | vente de stupéfiant sans un seul champ de la grille | refus (message français), stock inchangé, aucune ligne | ✅ |
+| REG-02 | `test_vente_complete_ecrit_une_ligne_complete` | vente complète | ligne avec toutes les recopies (spécialité, DCI, forme, dosage, liste, quantité, prix entier, lot_id/numero_lot/péremption, auteur id+nom, date = date de la vente) | ✅ |
+| REG-03 | `test_update_et_delete_interdits_sur_le_registre` | UPDATE (y compris vers NULL) et DELETE en SQL direct | échec « append-only », ligne intacte | ✅ |
+| REG-04 | `test_renommage_produit_apres_vente_laisse_la_ligne_identique` | renommer le produit après la vente | ligne du registre identique | ✅ |
+| REG-05 | `test_suppression_compte_auteur_conserve_le_nom_recopie` | supprimer vente, lot, produit et compte auteur | ligne identique, nom recopié conservé | ✅ |
+| REG-06 | `test_annulation_ajoute_une_seconde_ligne_sans_modifier_la_premiere` | annuler la vente | seconde ligne liée (quantité rendue), première intacte, stock revenu | ✅ |
+| REG-07 | `test_deux_ventes_ne_recoivent_pas_le_meme_numero` | deux ventes | numéros de registre 1 et 2, jamais réutilisés | ✅ |
+| REG-08 | `test_migration_controle_vers_liste` | base existante avec `controle` | 1 → « stupéfiants », 0 → liste vide, colonne retirée | ✅ |
+| REG-09 | `test_vente_stupefiant_sur_deux_lots_ecrit_deux_lignes` | une ligne vendue sur deux lots | une ligne de registre par lot (identité recopiée) | ✅ |
 
 ### ANA — Analyses et exports des ventes (issue #8, tests **automatiques**)
 
@@ -235,6 +254,8 @@ Colonne "Vérifié" à cocher quand le test est écrit ET passe.
 | TUI-07 | L'interface ne se fige jamais | pendant un appel réseau lent, l'écran reste réactif (vérifié automatiquement : réponse 0,4 s pendant un appel de 2 s) | ✅ |
 | TUI-08 | Cohérence avec le web | une vente au terminal est visible sur le web (et inversement) | ✅ |
 | TUI-09 | `test_terminal_entree_vide_lot_pour_le_lot_suivant` (chantier J) | après une entrée, lot/péremption se vident (le lot suivant du même article se saisit sans re-soumettre le précédent) | champs vidés, sélection et quantité conservées | ✅ |
+| TUI-10 | `test_ecran_vente_exige_la_grille_pour_un_stupefiant` (chantier F) | encaisser un panier avec un stupéfiant | la grille officielle s'ouvre, la vente part avec l'ordonnance complète | ✅ |
+| TUI-11 | `test_ecran_vente_sans_stupefiant_encaisse_directement` (chantier F) | panier ordinaire | pas de grille, la vente part immédiatement | ✅ |
 
 ### WEB — client web (phase 4, tests **manuels**) — vérifiés dans un vrai navigateur (Firefox headless 360 px, `scripts/verifier_web.py`) ; à reconfirmer au doigt sur ton téléphone
 

@@ -64,7 +64,7 @@ CREATE TABLE IF NOT EXISTS medicaments (
     fournisseur_id   INTEGER REFERENCES fournisseurs(id),
     numero_lot       TEXT NOT NULL DEFAULT '',       -- n° de lot (traçabilité)
     date_peremption  TEXT NOT NULL DEFAULT '',       -- AAAA-MM-JJ (vide = inconnue)
-    controle         INTEGER NOT NULL DEFAULT 0 CHECK (controle IN (0, 1)),  -- stupéfiant/psychotrope : vente réservée aux comptes habilités
+    liste            TEXT NOT NULL DEFAULT '' CHECK (liste IN ('', '1', '2', 'stupéfiants')),  -- classification réglementaire (Bénin) : liste 1 = sur ordonnance, liste 2 = libre, stupéfiants = registre obligatoire
     tva_taux         INTEGER NOT NULL DEFAULT 0 CHECK (tva_taux >= -1 AND tva_taux <= 100),  -- TVA du produit en % (-1 = exonéré, 0 = taux global)
     dci              TEXT NOT NULL DEFAULT '',       -- substances actives (recherche par DCI : « amoxi », « para »…)
     cree_le          TEXT NOT NULL DEFAULT (datetime('now')),
@@ -204,4 +204,70 @@ CREATE TRIGGER journal_append_only_delete
 BEFORE DELETE ON journal
 BEGIN
     SELECT RAISE(ABORT, 'journal : append-only (DELETE interdit)');
+END;
+
+-- Registre officiel des produits contrôlés (chantier F, issue #16) : chaque
+-- dispensation d'un produit liste = 'stupéfiants' écrit une ligne ici, dans la
+-- MÊME transaction que la vente. La ligne recopie, pour toujours, la grille
+-- saisie au comptoir (prescripteur, ordonnance, malade…) et les données du
+-- produit et du lot TELLES QU'ELLES ÉTAIENT au moment de la vente.
+--
+-- Append-only : aucune route ne modifie ni n'efface une ligne, et les triggers
+-- ci-dessous l'interdisent même en SQL direct (tout UPDATE, y compris mettre
+-- une colonne à NULL, et tout DELETE). Les colonnes medicament_id, lot_id,
+-- auteur_id, vente_id sont de simples entiers SANS clé étrangère : supprimer
+-- un compte, un produit, un lot ou une vente ne change jamais la ligne
+-- (les valeurs importantes sont recopiées en texte : specialite, dci, forme,
+-- dosage, liste, numero_lot, date_peremption, auteur_nom…).
+--
+-- Annuler une vente n'efface rien : une seconde ligne est AJOUTÉE, liée à la
+-- première (retour_de_id), avec la quantité rendue. La première reste intacte.
+CREATE TABLE IF NOT EXISTS registre_controles (
+    id                    INTEGER PRIMARY KEY AUTOINCREMENT,
+    numero_registre       INTEGER NOT NULL UNIQUE,      -- séquentiel, jamais réutilisé (compteur incrémenté DANS la transaction)
+    vente_id              INTEGER NOT NULL,             -- vente d'origine (sans FK)
+    retour_de_id          INTEGER NOT NULL DEFAULT 0,   -- 0 = dispensation ; sinon identifiant de la ligne de dispensation
+    -- Grille officielle saisie au comptoir avant la validation (jamais vide).
+    date_prescription     TEXT NOT NULL,                -- AAAA-MM-JJ
+    numero_ordonnance     TEXT NOT NULL,
+    prescripteur_nom      TEXT NOT NULL,
+    prescripteur_numero   TEXT NOT NULL,                -- numéro d'inscription à l'Ordre
+    prescripteur_contact  TEXT NOT NULL,
+    prescripteur_qualite  TEXT NOT NULL,
+    formation_sanitaire   TEXT NOT NULL,
+    patient               TEXT NOT NULL,                -- malade, personne mandatée ou détenteur de l'animal (une seule zone)
+    -- Recopies du serveur, figées à jamais (plus jamais relues dans le catalogue).
+    date_dispensation     TEXT NOT NULL,                -- date de la vente (retour : date de l'annulation)
+    medicament_id         INTEGER NOT NULL,
+    specialite            TEXT NOT NULL,                -- nom du produit au moment de la vente
+    dci                   TEXT NOT NULL,
+    forme                 TEXT NOT NULL,                -- forme galénique
+    dosage                TEXT NOT NULL,
+    liste                 TEXT NOT NULL CHECK (liste IN ('1', '2', 'stupéfiants')),
+    quantite              INTEGER NOT NULL CHECK (quantite > 0),
+    prix_unitaire_min     INTEGER NOT NULL CHECK (prix_unitaire_min >= 0),  -- entier FCFA
+    lot_id                INTEGER NOT NULL,
+    numero_lot            TEXT NOT NULL,
+    date_peremption       TEXT NOT NULL,
+    auteur_id             INTEGER NOT NULL,             -- identifiant du compte, recopié
+    auteur_nom            TEXT NOT NULL,                -- nom du compte, recopié en texte
+    cree_le               TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_registre_vente ON registre_controles (vente_id);
+
+-- Append-only : tout UPDATE est interdit, y compris mettre une colonne à NULL
+-- (pas de clause WHEN : contrairement au journal, aucune exception — aucune
+-- colonne de ce registre n'est rattachée par clé étrangère ON DELETE SET NULL).
+DROP TRIGGER IF EXISTS registre_append_only_update;
+CREATE TRIGGER registre_append_only_update
+BEFORE UPDATE ON registre_controles
+BEGIN
+    SELECT RAISE(ABORT, 'registre : append-only (UPDATE interdit)');
+END;
+
+DROP TRIGGER IF EXISTS registre_append_only_delete;
+CREATE TRIGGER registre_append_only_delete
+BEFORE DELETE ON registre_controles
+BEGIN
+    SELECT RAISE(ABORT, 'registre : append-only (DELETE interdit)');
 END;

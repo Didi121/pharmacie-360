@@ -204,10 +204,10 @@ def test_inventaire_inconnu_refuse(conn, pharmacien):
 
 
 def test_inventaire_controle_sans_permission_refuse(conn, pharmacien, paracetamol):
-    conn.execute("UPDATE medicaments SET controle = 1 WHERE id = ?", (paracetamol,))
+    conn.execute("UPDATE medicaments SET liste = 'stupéfiants' WHERE id = ?", (paracetamol,))
     conn.commit()
     # Sans la permission « gerer_produits_controles » : la saisie est refusée…
-    with pytest.raises(stock.ErreurStock, match="produit contrôlé"):
+    with pytest.raises(stock.ErreurStock, match="stupéfiant"):
         stock.enregistrer_inventaire(
             conn, [{"medicament_id": paracetamol, "stock_reel": 40}],
             utilisateur_id=pharmacien, autorise_controles=False,
@@ -221,7 +221,7 @@ def test_inventaire_controle_sans_permission_refuse(conn, pharmacien, paracetamo
         (inventaire_id, paracetamol, 40),
     )
     conn.commit()
-    with pytest.raises(stock.ErreurStock, match="produit contrôlé"):
+    with pytest.raises(stock.ErreurStock, match="stupéfiant"):
         stock.valider_inventaire(
             conn, inventaire_id, utilisateur_id=pharmacien, autorise_controles=False,
         )
@@ -230,7 +230,7 @@ def test_inventaire_controle_sans_permission_refuse(conn, pharmacien, paracetamo
 
 
 def test_inventaire_controle_avec_permission_passe(conn, pharmacien, paracetamol):
-    conn.execute("UPDATE medicaments SET controle = 1 WHERE id = ?", (paracetamol,))
+    conn.execute("UPDATE medicaments SET liste = 'stupéfiants' WHERE id = ?", (paracetamol,))
     conn.commit()
     brouillon = stock.enregistrer_inventaire(
         conn, [{"medicament_id": paracetamol, "stock_reel": 40}],

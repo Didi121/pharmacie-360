@@ -220,3 +220,28 @@ button:active { transform: scale(.98); }
 }
 #toast.visible { opacity: 1; }
 #toast.erreur { background: var(--fond); color: var(--bord); font-weight: 700; }
+
+/* ---- Grille officielle des stupéfiants (chantier F) ---- */
+#dialog-ordonnance {
+  width: min(92vw, 34rem);
+  border: 1px solid var(--bord);
+  background: var(--fond);
+  color: var(--texte, #000);
+}
+#dialog-ordonnance::backdrop {
+  background: rgba(0, 0, 0, .45);
+}
+#dialog-ordonnance label {
+  display: block;
+  margin-bottom: .5rem;
+  font-size: .85rem;
+}
+#dialog-ordonnance input {
+  width: 100%;
+  box-sizing: border-box;
+}
+#dialog-ordonnance .ligne-boutons {
+  display: flex;
+  gap: .5rem;
+  margin-top: .75rem;
+}
