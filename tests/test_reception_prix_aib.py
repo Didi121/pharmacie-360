@@ -63,7 +63,7 @@ def _fournisseur(client, jeton: str, nom: str = "Labo", ifu_actif: bool = True) 
 
 def _medicament(client, jeton: str, *, achat: int = 150, vente: int = 300,
                 stock: int = 0, code: str = "CIP-K", fournisseur_id: int | None = None,
-                tva_taux: int = 0) -> dict:
+                tva_taux: int = 18) -> dict:
     reponse = client.post("/api/medicaments", headers=_entetes(jeton), json={
         "code": code, "nom": "Paracétamol", "prix_achat_min": achat,
         "prix_vente_min": vente, "stock": stock, "seuil_alerte": 5,
