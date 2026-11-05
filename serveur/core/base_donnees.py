@@ -145,13 +145,21 @@ def _migrations(conn: sqlite3.Connection) -> None:
 
 
 @contextmanager
-def transaction(conn: sqlite3.Connection):
+def transaction(conn: sqlite3.Connection, *, immediate: bool = False):
     """Valide toutes les écritures du bloc si tout se passe bien, sinon annule tout.
 
-    sqlite3 ouvre une transaction implicite à la première écriture ; ce
-    gestionnaire garantit qu'un ensemble d'écritures (ex. une vente complète)
+    sqlite3 ouvre une transaction implicite (DEFERRED) à la première écriture ;
+    ce gestionnaire garantit qu'un ensemble d'écritures (ex. une vente complète)
     réussit entièrement ou pas du tout.
+
+    immediate=True ouvre la transaction en BEGIN IMMEDIATE : le verrou
+    d'écriture est pris DÈS l'ouverture, avant même la première lecture. Une
+    seconde caisse ne peut donc plus lire un stock périmé pendant qu'une vente
+    le modifie — la vente concurrente attend puis relit, ou échoue
+    immédiatement si le verrou est déjà pris.
     """
+    if immediate:
+        conn.execute("BEGIN IMMEDIATE")
     try:
         yield conn
     except Exception:

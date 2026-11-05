@@ -4,6 +4,8 @@ F-AAAA-NNNNNNNNN : compteur local de factures (pas une MECeF).
 A-AAAA-NNNNNNNNN : avoir créé à l'annulation, lié à la facture, séquence
 distincte — le numéro de la facture n'est jamais réutilisé.
 """
+import sqlite3
+
 import pytest
 
 from serveur.core import facturation, horloge, ventes
@@ -112,3 +114,39 @@ def test_prochain_numero_avoir_format(conn):
     assert facturation.prochain_numero_avoir(conn, "2026") == "A-2026-000000001"
     assert facturation.prochain_numero_avoir(conn, "2026") == "A-2026-000000002"
     assert facturation.prochain_numero_avoir(conn, "2027") == "A-2027-000000001"
+
+
+# --- Issue #12 (chantier B, PR 1) : compteur atomique ------------------------
+
+def test_compteur_incremente_par_returning_sans_lire(conn):
+    """Le compteur est incrémenté en une seule requête (UPDATE … RETURNING).
+
+    L'ancien lire-puis-écrire (SELECT de la valeur, puis INSERT) permettait à
+    deux caisses simultanées de réserver le même numéro. La trace des requêtes
+    prouve qu'il n'y a plus de lecture de la valeur avant l'écriture.
+    """
+    requetes: list[str] = []
+
+    class ConnexionTrace(sqlite3.Connection):
+        def execute(self, *args, **kwargs):  # type: ignore[override]
+            requetes.append(args[0] if args else kwargs.get("sql", ""))
+            return super().execute(*args, **kwargs)
+
+    chemin = conn.execute("PRAGMA database_list").fetchone()["file"]
+    trace = sqlite3.connect(chemin, timeout=0.2, factory=ConnexionTrace)
+    trace.row_factory = sqlite3.Row
+    try:
+        premier = facturation.prochain_numero_facture(trace, "2026")
+        second = facturation.prochain_numero_facture(trace, "2026")
+    finally:
+        trace.close()
+    assert premier == "F-2026-000000001"
+    assert second == "F-2026-000000002"
+    increment = " ".join(requetes)
+    assert "RETURNING" in increment
+    assert "SELECT" not in increment
+
+
+def test_compteur_premiere_reservation_du_numero(conn):
+    """La première réservation crée la clé et renvoie le numéro 1."""
+    assert facturation.prochain_numero_facture(conn, "2026") == "F-2026-000000001"

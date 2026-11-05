@@ -85,7 +85,11 @@ def enregistrer_vente(
         quantites[medicament_id] = quantites.get(medicament_id, 0) + quantite
 
     # 2) Vérifier tout le panier AVANT d'écrire, puis tout écrire d'un bloc.
-    with transaction(conn):
+    # Le verrou est pris dès l'ouverture (BEGIN IMMEDIATE) : une seconde caisse
+    # ne peut pas lire ni écrire le stock pendant que cette vente se déroule.
+    # La sortie de stock n'a lieu que si la garde de l'UPDATE (stock >= quantité)
+    # accepte l'écriture (rowcount == 1) : le stock ne peut jamais devenir négatif.
+    with transaction(conn, immediate=True):
         total_min = 0
         detail: list[tuple[dict, int]] = []
         for medicament_id, quantite in quantites.items():
@@ -93,11 +97,6 @@ def enregistrer_vente(
                 medicament = stock.obtenir_medicament(conn, medicament_id)
             except stock.MedicamentIntrouvable as exc:
                 raise ErreurVente(str(exc)) from exc
-            if medicament["stock"] < quantite:
-                raise ErreurVente(
-                    f"Stock insuffisant pour « {medicament['nom']} » : "
-                    f"{medicament['stock']} disponible(s)."
-                )
             # Règle réglementaire : produits contrôlés (stupéfiants/psychotropes)
             # réservés aux comptes habilités.
             if medicament["controle"] and not autorise_controles:
@@ -129,10 +128,21 @@ def enregistrer_vente(
                  medicament["prix_vente_min"], medicament["prix_achat_min"],
                  medicament["tva_taux"]),
             )
-            conn.execute(
-                "UPDATE medicaments SET stock = stock - ?, modifie_le = datetime('now') WHERE id = ?",
-                (quantite, medicament["id"]),
+            # La garde : l'écriture n'est acceptée que si le stock suffit.
+            # Si le stock a changé (impossible sous BEGIN IMMEDIATE, mais la
+            # garde protège aussi les chemins sans verrou), la vente est refusée.
+            curseur = conn.execute(
+                """
+                UPDATE medicaments SET stock = stock - ?, modifie_le = datetime('now')
+                WHERE id = ? AND stock >= ?
+                """,
+                (quantite, medicament["id"], quantite),
             )
+            if curseur.rowcount != 1:
+                raise ErreurVente(
+                    f"Stock insuffisant pour « {medicament['nom']} » : "
+                    f"{medicament['stock']} disponible(s)."
+                )
         numero_facture = facturation.creer_facture_sans_commit(
             conn, vente_id, horloge.annee_porto_novo()
         )

@@ -1,4 +1,5 @@
 """Tests des ventes (VEN-01 à VEN-10) — voir plan-tests.md."""
+import sqlite3
 from datetime import datetime
 
 import pytest
@@ -169,8 +170,94 @@ def test_client_valide_avec_la_vente(conn, pharmacien, paracetamol):
     )
 
 
-# --- Issue #14 (chantier D) : le jour de caisse suit l'horloge Africa/Porto-Novo ---
+# --- Issue #12 (chantier B, PR 1) : verrou et garde contre le stock négatif ---
 
+def test_vente_garde_stock_insuffisant_n_ecrit_rien(conn, pharmacien, paracetamol):
+    """La garde « stock >= quantité » refuse la vente sans rien écrire.
+
+    Même résultat que la vérification d'avant (VEN-04), mais c'est désormais
+    l'UPDATE lui-même qui refuse : le stock ne peut jamais devenir négatif,
+    même si deux caisses vendent en même temps.
+    """
+    with pytest.raises(ventes.ErreurVente, match="Stock insuffisant"):
+        ventes.enregistrer_vente(
+            conn, [{"medicament_id": paracetamol, "quantite": 51}], pharmacien
+        )
+    # Tout a été annulé : stock intact, aucune vente, aucune trace d'audit.
+    assert stock.obtenir_medicament(conn, paracetamol)["stock"] == 50
+    assert conn.execute("SELECT COUNT(*) AS n FROM ventes").fetchone()["n"] == 0
+    assert (
+        conn.execute("SELECT COUNT(*) AS n FROM journal WHERE action = 'vente'")
+        .fetchone()["n"] == 0
+    )
+
+
+def test_vente_garde_sur_le_dernier_article(conn, pharmacien, paracetamol):
+    """Une vente qui épuise exactement le stock passe (garde inclusive)."""
+    vente = ventes.enregistrer_vente(
+        conn, [{"medicament_id": paracetamol, "quantite": 50}], pharmacien
+    )
+    assert vente["total_min"] == 50 * 300
+    assert stock.obtenir_medicament(conn, paracetamol)["stock"] == 0
+
+
+def test_vente_verrou_immediat_bloque_la_seconde_caisse(conn, pharmacien, paracetamol):
+    """La vente prend le verrou d'écriture DÈS le début (BEGIN IMMEDIATE).
+
+    Pendant qu'une autre connexion détient le verrou, la vente échoue
+    immédiatement sans rien écrire ; une fois le verrou libéré, elle passe.
+    """
+    chemin = conn.execute("PRAGMA database_list").fetchone()["file"]
+    autre = sqlite3.connect(chemin, timeout=0.2)
+    autre.row_factory = sqlite3.Row
+    caisse = sqlite3.connect(chemin, timeout=0.2)
+    caisse.row_factory = sqlite3.Row
+    caisse.execute("PRAGMA foreign_keys=ON")
+    try:
+        autre.execute("BEGIN IMMEDIATE")
+        with pytest.raises(sqlite3.OperationalError, match="locked|busy"):
+            ventes.enregistrer_vente(
+                caisse, [{"medicament_id": paracetamol, "quantite": 1}], pharmacien
+            )
+        autre.rollback()  # la première caisse libère le verrou
+        vente = ventes.enregistrer_vente(
+            caisse, [{"medicament_id": paracetamol, "quantite": 1}], pharmacien
+        )
+        assert vente["total_min"] == 300
+    finally:
+        autre.close()
+        caisse.close()
+    assert stock.obtenir_medicament(conn, paracetamol)["stock"] == 49
+
+
+def test_vente_utilise_la_garde_sql(conn, pharmacien, paracetamol):
+    """La sortie de stock passe par l'UPDATE gardé (stock >= ?) demandé par l'issue."""
+    requetes: list[str] = []
+
+    class ConnexionTrace(sqlite3.Connection):
+        def execute(self, *args, **kwargs):  # type: ignore[override]
+            requetes.append(args[0] if args else kwargs.get("sql", ""))
+            return super().execute(*args, **kwargs)
+
+    chemin = conn.execute("PRAGMA database_list").fetchone()["file"]
+    trace = sqlite3.connect(chemin, timeout=0.2, factory=ConnexionTrace)
+    trace.row_factory = sqlite3.Row
+    trace.execute("PRAGMA foreign_keys=ON")
+    try:
+        ventes.enregistrer_vente(
+            trace, [{"medicament_id": paracetamol, "quantite": 1}], pharmacien
+        )
+    finally:
+        trace.close()
+    sorties = [
+        r for r in requetes
+        if "medicaments" in r and "stock = stock - ?" in r
+    ]
+    assert len(sorties) == 1
+    assert "stock >= ?" in sorties[0]
+
+
+# --- Issue #14 (chantier D) : le jour de caisse suit l'horloge Africa/Porto-Novo ---
 def test_statistiques_jour_de_l_horloge(conn, pharmacien, paracetamol, monkeypatch):
     """Les statistiques du jour suivent l'horloge locale, pas l'heure UTC de SQLite."""
     vente = ventes.enregistrer_vente(
