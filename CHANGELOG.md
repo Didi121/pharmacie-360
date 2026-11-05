@@ -22,6 +22,27 @@
   transaction du client de vente corrigée (tout ou rien, 2 tests bonus → 119 tests verts),
   documents remis en cohérence avec le code.
 
+### 0.13.0 — Réception multi-lots et fournisseur visible (2026-11-05, chantier J, issue #30)
+- **Réception web multi-lots** : dans la réception d'une commande, chaque ligne de
+  produit propose « + Ajouter un lot » (n° de lot, péremption, quantité par lot).
+  Le total reçu par produit est affiché et comparé au commandé (⚠ si différent,
+  jamais bloquant tant que chaque quantité est > 0). La validation envoie une ligne
+  PAR LOT (le backend existant crée ou complète chaque lot ; stock = somme ; journal
+  avant/après par lot).
+- **CSV de réception** (`code;quantite;lot;peremption`) : plusieurs lignes du même
+  code créent plusieurs lots (une ligne de lot par ligne du fichier, plus d'écrasement) ;
+  l'aide du formulaire le précise.
+- **Terminal aligné** : l'écran d'entrée en stock acceptait déjà un lot par entrée
+  (répéter pour plusieurs lots) ; après une entrée, les champs lot/péremption se
+  vident pour saisir le lot suivant sans re-soumettre le précédent par mégarde, et
+  l'écran l'explique.
+- **Fournisseur visible** : `GET /api/medicaments` renvoie `fournisseur_nom` (nom du
+  fournisseur rattaché) en plus de `fournisseur_id` ; affiché dans la liste stock,
+  les entrées et le détail produit du web.
+- **Vérifié** : 6 tests bonus (API-24 à API-28 + TUI-09), suite complète verte
+  (271 tests), captures avant/après en navigateur réel (Firefox headless) dans
+  `captures/reception-*.png`.
+
 ### 0.12.0 — Sessions révocables côté serveur (2026-11-05, chantier C, issue #13)
 - **Table `sessions`** (`utilisateur_id`, `jti`, `expire_le`, `revoquee_le`,
   `derniere_activite`) : chaque jeton délivré à la connexion porte un `jti` aléatoire

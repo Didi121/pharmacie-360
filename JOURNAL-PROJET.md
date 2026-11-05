@@ -7,6 +7,45 @@
 
 ---
 
+## Séance du 2026-11-05 (issue #30) — Chantier J : réception multi-lots par produit ✅
+
+**Ce qui a été fait** :
+- **Réception web multi-lots** : le formulaire de réception d'une commande affiche,
+  par ligne de produit, un bouton **« + Ajouter un lot »** (quantité, n° de lot,
+  péremption) et un **total reçu comparé au commandé** (⚠ si différent, jamais
+  bloquant tant que chaque quantité > 0). La validation envoie **une ligne par lot** :
+  le backend existant crée/complète chaque lot, le stock est la somme, le journal
+  trace chaque lot (avant/après).
+- **CSV de réception** (`code;quantite;lot;peremption`) : plusieurs lignes du même
+  code remplissent **plusieurs lignes de lot** (une par ligne du fichier, la suivante
+  s'ajoute au lieu d'écraser) ; l'aide du formulaire l'explique.
+- **Terminal aligné** : l'écran d'entrée en stock acceptait déjà un lot par entrée ;
+  après une entrée réussie, les champs lot/péremption **se vident** (le lot suivant
+  se saisit sans re-soumettre le précédent, qui sinon compléterait le même lot en
+  silence) et un texte à l'écran rappelle la règle « un lot par entrée ».
+- **Fournisseur visible** : `GET /api/medicaments` renvoie `fournisseur_nom`
+  (LEFT JOIN `fournisseurs`) en plus de `fournisseur_id` ; le nom s'affiche dans la
+  liste stock, les entrées et le détail produit du web.
+
+**Décisions prises** :
+- Avertissement non bloquant côté web uniquement à l'affichage (⚠ par ligne et dans
+  la notification de validation) : le backend n'a pas changé (il accepte toute
+  quantité > 0, comme demandé).
+- Une ligne de lot entièrement vide (ajoutée puis abandonnée) est ignorée à la
+  validation ; une ligne remplie exige une quantité > 0.
+- Terminal : pas de liste d'attente de lots (l'entrée directe répétée le fait déjà) ;
+  le vidage des champs lève le piège du lot re-soumis par mégarde.
+
+**Tests** : 271 verts (6 nouveaux : API-24 à API-28, TUI-09), captures avant/après en
+navigateur réel (Firefox headless, base temporaire) dans `captures/reception-*.png` —
+avant : une seule ligne de lot, la 2e ligne CSV écrasait la 1re ; après : deux lignes
+de lot depuis le CSV, bouton « + Ajouter un lot », total ⚠, fournisseur nommé dans
+les listes ; validation réelle → 3 lots (60 + 40 + 5) dans la base temporaire.
+
+**Prochaine étape** : chantier suivant selon le plan (à la demande de l'utilisateur).
+
+---
+
 ## Séance du 2026-11-05 (issue #13) — Chantier C : sessions révocables côté serveur ✅
 
 **Ce qui a été fait** :

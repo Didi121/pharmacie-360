@@ -163,10 +163,17 @@ def valider_medicament(
 def obtenir_medicament(conn: sqlite3.Connection, medicament_id: int) -> dict:
     """Renvoie le médicament, ou lève MedicamentIntrouvable.
 
-    « stock » est la somme des quantités de ses lots (table `lots`).
+    « stock » est la somme des quantités de ses lots (table `lots`) ;
+    « fournisseur_nom » vient du fournisseur rattaché (vide sinon).
     """
     ligne = conn.execute(
-        f"SELECT *, {_stock_lots()} AS stock_lots FROM medicaments WHERE id = ?",
+        f"""
+        SELECT medicaments.*, fournisseurs.nom AS fournisseur_nom,
+               {_stock_lots()} AS stock_lots
+        FROM medicaments
+        LEFT JOIN fournisseurs ON fournisseurs.id = medicaments.fournisseur_id
+        WHERE medicaments.id = ?
+        """,
         (medicament_id,),
     ).fetchone()
     if ligne is None:
@@ -181,19 +188,32 @@ def lister_medicaments(
     en_alerte: bool = False,
 ) -> list[dict]:
     """Liste les médicaments, avec recherche facultative (nom, code, dosage, forme)
-    et filtre facultatif sur les alertes (stock <= seuil). Tri par nom."""
+    et filtre facultatif sur les alertes (stock <= seuil). Tri par nom.
+
+    Chaque fiche porte aussi « fournisseur_nom » (nom du fournisseur rattaché,
+    vide sans fournisseur) — les colonnes sont qualifiées car la jointure
+    fournisseurs possède aussi un « nom ».
+    """
     conditions: list[str] = []
     parametres: list[object] = []
     if recherche.strip():
         motif = f"%{recherche.strip()}%"
-        conditions.append("(nom LIKE ? OR code LIKE ? OR dosage LIKE ? OR forme LIKE ? OR dci LIKE ?)")
+        conditions.append(
+            "(medicaments.nom LIKE ? OR medicaments.code LIKE ? OR "
+            "medicaments.dosage LIKE ? OR medicaments.forme LIKE ? OR medicaments.dci LIKE ?)"
+        )
         parametres.extend([motif, motif, motif, motif, motif])
     if en_alerte:
-        conditions.append(f"{_stock_lots()} <= seuil_alerte")
-    requete = f"SELECT *, {_stock_lots()} AS stock_lots FROM medicaments"
+        conditions.append(f"{_stock_lots()} <= medicaments.seuil_alerte")
+    requete = (
+        f"SELECT medicaments.*, fournisseurs.nom AS fournisseur_nom, "
+        f"{_stock_lots()} AS stock_lots "
+        "FROM medicaments "
+        "LEFT JOIN fournisseurs ON fournisseurs.id = medicaments.fournisseur_id"
+    )
     if conditions:
         requete += " WHERE " + " AND ".join(conditions)
-    requete += " ORDER BY nom COLLATE NOCASE"
+    requete += " ORDER BY medicaments.nom COLLATE NOCASE"
     return [
         _medicament_affiche(ligne)
         for ligne in conn.execute(requete, parametres)
