@@ -300,3 +300,43 @@ complète verte (265 tests), WEB-08 vérifié en navigateur réel avec captures.
 
 *Vérif chantier J : 6 tests bonus (API-24 à API-28 + TUI-09), suite complète verte
 (271 tests), captures avant/après dans `captures/reception-*.png`.*
+
+## Évolution issue #16 — Chantier F : registre des stupéfiants, append-only (2026-11-05)
+
+- [x] **E40** **Classification réglementaire à trois listes** : le booléen
+  `controle` est remplacé par le champ `liste` (« 1 » = sur ordonnance,
+  « 2 » = libre, « stupéfiants » = registre obligatoire). Migration des bases
+  existantes : `controle = 1` → « stupéfiants », `controle = 0` → liste vide
+  (décision utilisateur : à classer plus tard), colonne `controle` retirée
+  (table reconstruite, mêmes identifiants). Le formulaire produit (web et
+  terminal) et les listes affichent la classification au lieu de la case
+  « contrôlé » ; l'import BDPM détecte les stupéfiants par leur composition —
+  *vérif : REG-08, API-33, tests import mis à jour*
+- [x] **E41** **Vente de stupéfiant sous grille officielle** : pour
+  `liste = stupéfiants`, la vente exige la grille complète (date de
+  prescription, numéro d'ordonnance, prescripteur nom/n°/contact/qualité,
+  formation sanitaire, malade ou mandataire — une zone), chaque champ vide
+  refusé avec un message français ; les règles existantes (permission
+  « gerer_produits_controles », caissier interdit, inventaire refusé sans
+  permission) s'appliquent à `liste = stupéfiants` uniquement — *vérif :
+  REG-01, API-29, API-32*
+- [x] **E42** **Registre append-only dans la transaction de la vente** : table
+  `registre_controles` écrite dans la MÊME transaction que la vente (si la ligne
+  ne s'écrit pas, la vente n'existe pas et le stock ne bouge pas) ; numéro
+  séquentiel jamais réutilisé (compteur incrémenté dans la transaction, pas de
+  lire-puis-écrire) ; recopies figées : spécialité, DCI, forme, dosage, liste,
+  quantité, prix unitaire entier, lot (`lot_id`, `numero_lot`,
+  `date_peremption`), auteur (identifiant + nom), date de dispensation = date
+  de la vente ; aucune clé étrangère vers la table (supprimer compte, produit,
+  lot ou vente ne change rien) ; triggers SQLite : tout UPDATE (y compris vers
+  NULL) et tout DELETE interdits ; annuler la vente AJOUTE une seconde ligne
+  liée à la première avec la quantité rendue — *vérif : REG-02 à REG-07, REG-09*
+- [x] **E43** **Comptoir et consultation** : le comptoir (web et terminal)
+  saisit la grille pour chaque ligne « stupéfiants » avant l'encaissement ;
+  consultation en lecture seule `GET /api/registre-controles` sous la
+  permission « gerer_produits_controles » (écran web « 📒 Registre
+  stupéfiants » + écran terminal), 401/403 sinon — *vérif : API-30, API-31,
+  TUI-10, TUI-11, captures avant/après en navigateur réel*
+
+*Vérif chantier F : tests REG (core) + API-29 à API-33 + TUI-10/TUI-11, suite
+complète verte, captures avant/après dans `captures/registre-*.png`.*

@@ -5,10 +5,81 @@ from textual import work
 from textual.app import ComposeResult
 from textual.containers import Horizontal, Vertical
 from textual.css.query import NoMatches
-from textual.screen import Screen
+from textual.screen import ModalScreen, Screen
 from textual.widgets import Button, DataTable, Input, Static
 
 from ..api_client import ErreurApi
+
+# La grille officielle, dans l'ordre de saisie : (identifiant de champ, libellé).
+CHAMPS_GRILLE: tuple[tuple[str, str], ...] = (
+    ("ord-date", "Date de prescription (AAAA-MM-JJ)"),
+    ("ord-numero", "Numéro d'ordonnance"),
+    ("ord-prescripteur-nom", "Prescripteur — nom"),
+    ("ord-prescripteur-numero", "Prescripteur — n° d'inscription à l'Ordre"),
+    ("ord-prescripteur-contact", "Prescripteur — contact"),
+    ("ord-prescripteur-qualite", "Qualité du prescripteur"),
+    ("ord-formation", "Formation sanitaire ayant délivré l'ordonnance"),
+    ("ord-patient", "Malade / mandataire / détenteur de l'animal (nom et contact)"),
+)
+
+CHAMPS_GRILLE_API: dict[str, str] = {
+    "ord-date": "date_prescription",
+    "ord-numero": "numero_ordonnance",
+    "ord-prescripteur-nom": "prescripteur_nom",
+    "ord-prescripteur-numero": "prescripteur_numero",
+    "ord-prescripteur-contact": "prescripteur_contact",
+    "ord-prescripteur-qualite": "prescripteur_qualite",
+    "ord-formation": "formation_sanitaire",
+    "ord-patient": "patient",
+}
+
+
+class EcranOrdonnance(ModalScreen[dict | None]):
+    """La grille officielle d'une ligne de stupéfiant, avant l'encaissement.
+
+    Le serveur reste l'autorité (il refuse une grille incomplète même si cet
+    écran est contourné) : ici on se contente de saisir et de transmettre.
+    """
+
+    BINDINGS = [("escape", "annuler", "Annuler")]
+
+    def __init__(self, nom_produit: str) -> None:
+        super().__init__()
+        self.nom_produit = nom_produit
+
+    def compose(self) -> ComposeResult:
+        with Vertical(id="conteneur"):
+            yield Static("📋 Grille officielle — ordonnance", id="titre")
+            yield Static(f"Ligne contrôlée : {self.nom_produit}", id="sous-titre")
+            for identifiant, libelle in CHAMPS_GRILLE:
+                yield Input(placeholder=libelle, id=identifiant)
+            with Horizontal():
+                yield Button("✅ Valider la grille", variant="primary", id="valider")
+                yield Button("Annuler", id="annuler")
+
+    def on_button_pressed(self, event: Button.Pressed) -> None:
+        if event.button.id == "valider":
+            self._valider()
+        elif event.button.id == "annuler":
+            self.dismiss(None)
+
+    def action_annuler(self) -> None:
+        self.dismiss(None)
+
+    def _valider(self) -> None:
+        ordonnance: dict[str, str] = {}
+        try:
+            for identifiant, libelle in CHAMPS_GRILLE:
+                valeur = self.query_one(f"#{identifiant}", Input).value.strip()
+                if not valeur:
+                    self.app.notify(
+                        f"{libelle} est obligatoire.", severity="error"
+                    )
+                    return
+                ordonnance[CHAMPS_GRILLE_API[identifiant]] = valeur
+        except NoMatches:
+            return  # écran quitté pendant la saisie
+        self.dismiss(ordonnance)
 
 
 class EcranVente(Screen):
@@ -122,11 +193,46 @@ class EcranVente(Screen):
         if not self.panier:
             self.app.notify("Le panier est vide.", severity="warning")
             return
-        lignes = [
-            {"medicament_id": identifiant, "quantite": element["quantite"]}
+        # Chantier F : chaque ligne « stupéfiants » doit être accompagnée de sa
+        # grille officielle AVANT l'envoi de la vente (le serveur refuse sinon).
+        prochaine = next(
+            (
+                element for element in self.panier.values()
+                if element["med"].get("liste") == "stupéfiants"
+                and element.get("ordonnance") is None
+            ),
+            None,
+        )
+        if prochaine is not None:
+            self.app.push_screen(
+                EcranOrdonnance(prochaine["med"]["nom"]),
+                callback=self._grille_remplie,
+            )
+            return
+        self._envoyer_vente(self._lignes_vente())
+
+    def _grille_remplie(self, ordonnance: dict | None) -> None:
+        """Attache la grille saisie à sa ligne, puis passe à la suivante (ou encaisse)."""
+        if not ordonnance:
+            return  # annulée par l'opérateur : le panier reste en place
+        for element in self.panier.values():
+            if (
+                element["med"].get("liste") == "stupéfiants"
+                and element.get("ordonnance") is None
+            ):
+                element["ordonnance"] = ordonnance
+                break
+        self._encaisser()
+
+    def _lignes_vente(self) -> list[dict]:
+        return [
+            {
+                "medicament_id": identifiant,
+                "quantite": element["quantite"],
+                "ordonnance": element.get("ordonnance"),
+            }
             for identifiant, element in self.panier.items()
         ]
-        self._envoyer_vente(lignes)
 
     @work
     async def _envoyer_vente(self, lignes: list[dict]) -> None:

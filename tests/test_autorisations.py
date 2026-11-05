@@ -279,17 +279,26 @@ def test_produit_controle_sans_permission_refuse_meme_pharmacien(client):
     """La coche « gerer_produits_controles » s'applique aussi au pharmacien."""
     _creer("ph")
     jeton = _jeton(client, "ph")
-    identifiant = _ajouter_med(client, jeton, controle=True)
+    identifiant = _ajouter_med(client, jeton, liste="stupéfiants")
+    ligne = {"medicament_id": identifiant, "quantite": 1,
+             "ordonnance": {
+                 "date_prescription": "2026-10-28", "numero_ordonnance": "ORD-1",
+                 "prescripteur_nom": "Dr Akakpo", "prescripteur_numero": "0587-B",
+                 "prescripteur_contact": "+229 97 00 11 22",
+                 "prescripteur_qualite": "Médecin généraliste",
+                 "formation_sanitaire": "CNHU-HKM",
+                 "patient": "Mme Soglo — +229 96 00 33 44",
+             }}
     client.post("/api/auth/comptes/1/permissions", headers=_entetes(jeton),
                 json={"permissions": ["ajouter_produit", "gerer_acces"]})
     reponse = client.post("/api/ventes", headers=_entetes(jeton),
-                          json={"lignes": [{"medicament_id": identifiant, "quantite": 1}]})
+                          json={"lignes": [ligne]})
     assert reponse.status_code == 403
     # la permission redonnée → la vente passe
     client.post("/api/auth/comptes/1/permissions", headers=_entetes(jeton),
                 json={"permissions": ["ajouter_produit", "gerer_produits_controles", "gerer_acces"]})
     assert client.post("/api/ventes", headers=_entetes(jeton),
-                       json={"lignes": [{"medicament_id": identifiant, "quantite": 1}]}).status_code == 201
+                       json={"lignes": [ligne]}).status_code == 201
 
 
 def test_statut_commande_sans_permission_refuse_meme_pharmacien(client):

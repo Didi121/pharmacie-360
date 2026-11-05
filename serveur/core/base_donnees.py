@@ -68,6 +68,38 @@ CREATE TABLE utilisateurs_nouvelle (
 );
 """
 
+# Chantier F (issue #16) : DDL de la table medicaments SANS la colonne
+# `controle` (remplacée par la classification `liste`), utilisée par la
+# migration qui reconstruit la table des bases existantes.
+DDL_MEDICAMENTS_NOUVEAU = """
+CREATE TABLE medicaments_nouvelle (
+    id               INTEGER PRIMARY KEY AUTOINCREMENT,
+    code             TEXT NOT NULL UNIQUE,
+    nom              TEXT NOT NULL,
+    dosage           TEXT NOT NULL DEFAULT '',
+    forme            TEXT NOT NULL DEFAULT '',
+    prix_achat_min   INTEGER NOT NULL DEFAULT 0,
+    prix_vente_min   INTEGER NOT NULL DEFAULT 0,
+    stock            INTEGER NOT NULL DEFAULT 0,
+    seuil_alerte     INTEGER NOT NULL DEFAULT 5,
+    fournisseur_id   INTEGER REFERENCES fournisseurs(id),
+    numero_lot       TEXT NOT NULL DEFAULT '',
+    date_peremption  TEXT NOT NULL DEFAULT '',
+    liste            TEXT NOT NULL DEFAULT '',
+    tva_taux         INTEGER NOT NULL DEFAULT 0,
+    dci              TEXT NOT NULL DEFAULT '',
+    cree_le          TEXT NOT NULL DEFAULT (datetime('now')),
+    modifie_le       TEXT NOT NULL DEFAULT (datetime('now'))
+);
+"""
+
+# Chantier F : valeur du champ `liste` donnée par la migration aux produits
+# importés avec controle = 0. Décision utilisateur attendue (issue #16) :
+# « 1 » (sur ordonnance), « 2 » (libre) ou vide (à classer plus tard).
+# Tant que la réponse n'est pas tranchée, la valeur reste vide : aucun produit
+# n'est classé à la place de l'utilisateur.
+LISTE_PAR_DEFAUT_IMPORT = ""
+
 
 def _migrations(conn: sqlite3.Connection) -> None:
     """Migrations légères : ajoute les colonnes manquantes aux bases existantes."""
@@ -106,10 +138,6 @@ def _migrations(conn: sqlite3.Connection) -> None:
             "ALTER TABLE lignes_vente ADD COLUMN prix_achat_min INTEGER NOT NULL DEFAULT 0"
         )
     colonnes_medicaments = {ligne["name"] for ligne in conn.execute("PRAGMA table_info(medicaments)")}
-    if "controle" not in colonnes_medicaments:
-        conn.execute(
-            "ALTER TABLE medicaments ADD COLUMN controle INTEGER NOT NULL DEFAULT 0"
-        )
     if "tva_taux" not in colonnes_medicaments:
         conn.execute(
             "ALTER TABLE medicaments ADD COLUMN tva_taux INTEGER NOT NULL DEFAULT 0"
@@ -117,6 +145,63 @@ def _migrations(conn: sqlite3.Connection) -> None:
     if "dci" not in colonnes_medicaments:
         conn.execute(
             "ALTER TABLE medicaments ADD COLUMN dci TEXT NOT NULL DEFAULT ''"
+        )
+    if "controle" in colonnes_medicaments:
+        # Chantier F (issue #16) : le booléen `controle` est remplacé par la
+        # classification réglementaire à trois listes. Les produits contrôlés
+        # deviennent des stupéfiants ; les autres gardent une liste vide (décidé
+        # par l'utilisateur : à classer plus tard — LISTE_PAR_DEFAUT_IMPORT).
+        # La table est reconstruite SANS la colonne controle (procédure SQLite
+        # standard, mêmes identifiants : les clés étrangères des autres tables
+        # suivent).
+        if "liste" not in colonnes_medicaments:
+            conn.execute(
+                "ALTER TABLE medicaments ADD COLUMN liste TEXT NOT NULL DEFAULT ''"
+            )
+        # Colonnes attendues par la nouvelle table (les très anciennes bases
+        # peuvent ne pas toutes les avoir).
+        colonnes_medicaments |= {"liste"}
+        for colonne in ("fournisseur_id", "numero_lot", "date_peremption",
+                        "tva_taux", "dci", "dosage", "forme", "cree_le", "modifie_le"):
+            if colonne in colonnes_medicaments:
+                continue
+            if colonne in ("fournisseur_id",):
+                conn.execute(f"ALTER TABLE medicaments ADD COLUMN {colonne} INTEGER")
+            elif colonne in ("tva_taux",):
+                conn.execute(
+                    f"ALTER TABLE medicaments ADD COLUMN {colonne} INTEGER NOT NULL DEFAULT 0"
+                )
+            else:
+                conn.execute(
+                    f"ALTER TABLE medicaments ADD COLUMN {colonne} TEXT NOT NULL DEFAULT ''"
+                )
+        conn.execute(
+            "UPDATE medicaments SET liste = 'stupéfiants' WHERE controle = 1 AND liste = ''"
+        )
+        if LISTE_PAR_DEFAUT_IMPORT:
+            conn.execute(
+                "UPDATE medicaments SET liste = ? WHERE controle = 0 AND liste = ''",
+                (LISTE_PAR_DEFAUT_IMPORT,),
+            )
+        conn.execute("PRAGMA foreign_keys=OFF")
+        try:
+            conn.execute(DDL_MEDICAMENTS_NOUVEAU)
+            conn.execute(
+                "INSERT INTO medicaments_nouvelle "
+                "(id, code, nom, dosage, forme, prix_achat_min, prix_vente_min, stock,"
+                " seuil_alerte, fournisseur_id, numero_lot, date_peremption, liste,"
+                " tva_taux, dci, cree_le, modifie_le) "
+                "SELECT id, code, nom, dosage, forme, prix_achat_min, prix_vente_min, stock,"
+                " seuil_alerte, fournisseur_id, numero_lot, date_peremption, liste,"
+                " tva_taux, dci, cree_le, modifie_le FROM medicaments"
+            )
+            conn.execute("DROP TABLE medicaments")
+            conn.execute("ALTER TABLE medicaments_nouvelle RENAME TO medicaments")
+        finally:
+            conn.execute("PRAGMA foreign_keys=ON")
+    elif "liste" not in colonnes_medicaments:
+        conn.execute(
+            "ALTER TABLE medicaments ADD COLUMN liste TEXT NOT NULL DEFAULT ''"
         )
     colonnes_lignes = {ligne["name"] for ligne in conn.execute("PRAGMA table_info(lignes_vente)")}
     if "tva_taux" not in colonnes_lignes:

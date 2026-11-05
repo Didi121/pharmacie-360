@@ -37,7 +37,7 @@ SEUIL_SORTIE_JOURS = 30
 CHAMPS_MODIFIABLES = frozenset({
     "code", "nom", "dosage", "forme", "prix_achat_min", "prix_vente_min",
     "seuil_alerte", "fournisseur_id", "numero_lot", "date_peremption",
-    "controle", "tva_taux", "dci",
+    "liste", "tva_taux", "dci",
 })
 
 
@@ -119,6 +119,17 @@ def _normaliser_fournisseur(valeur: object) -> int | None:
     return valeur
 
 
+def _valider_liste(valeur: object) -> str:
+    """La classification réglementaire : vide, « 1 » (ordonnance), « 2 » (libre)
+    ou « stupéfiants » (registre obligatoire) — rien d'autre."""
+    liste = str(valeur or "").strip().lower()
+    if liste not in ("", "1", "2", "stupéfiants"):
+        raise ErreurStock(
+            "La liste doit être vide, « 1 », « 2 » ou « stupéfiants »."
+        )
+    return liste
+
+
 def valider_medicament(
     code: str,
     nom: str,
@@ -129,7 +140,7 @@ def valider_medicament(
     numero_lot: str = "",
     date_peremption: str = "",
     fournisseur_id: object = None,
-    controle: bool = False,
+    liste: str = "",
     tva_taux: object = 0,
     dci: str = "",
 ) -> dict:
@@ -152,7 +163,7 @@ def valider_medicament(
         "numero_lot": str(numero_lot).strip(),
         "date_peremption": _valider_date(date_peremption),
         "fournisseur_id": _normaliser_fournisseur(fournisseur_id),
-        "controle": 1 if controle else 0,
+        "liste": _valider_liste(liste),
         "tva_taux": _taux_tva(tva_taux),
         "dci": str(dci).strip(),
     }
@@ -437,8 +448,11 @@ def sortir_lots_fefo(
     écriture est gardée (quantite >= ?) : le total ne peut jamais devenir
     négatif.
 
-    Renvoie les lots réellement consommés ({"numero_lot", "quantite"}) pour que
-    l'appelant journalise la traçabilité (numéros de lot concernés).
+    Renvoie les lots réellement consommés
+    ({"lot_id", "numero_lot", "date_peremption", "quantite"}) pour que
+    l'appelant journalise la traçabilité (numéros de lot concernés) et, pour
+    les produits contrôlés, recopie l'identité complète du lot dans le
+    registre officiel.
     """
     lots = _lots_fefo(conn, medicament_id, seulement_disponibles=True)
     total = sum(lot["quantite"] for lot in lots)
@@ -457,7 +471,12 @@ def sortir_lots_fefo(
             raise ErreurStock(
                 f"Stock insuffisant pour « {nom} » : {total} disponible(s)."
             )
-        consommes.append({"numero_lot": lot["numero_lot"], "quantite": pris})
+        consommes.append({
+            "lot_id": lot["id"],
+            "numero_lot": lot["numero_lot"],
+            "date_peremption": lot["date_peremption"],
+            "quantite": pris,
+        })
         restant -= pris
     if restant > 0:
         raise ErreurStock(f"Stock insuffisant pour « {nom} » : {total} disponible(s).")
@@ -511,7 +530,7 @@ def ajouter_medicament(
     fournisseur_id: object = None,
     numero_lot: str = "",
     date_peremption: str = "",
-    controle: bool = False,
+    liste: str = "",
     tva_taux: object = 0,
     dci: str = "",
     utilisateur_id: int | None = None,
@@ -520,7 +539,7 @@ def ajouter_medicament(
     valeurs = valider_medicament(
         code, nom, prix_achat_min, prix_vente_min, stock, seuil_alerte,
         numero_lot=numero_lot, date_peremption=date_peremption,
-        fournisseur_id=fournisseur_id, controle=controle,
+        fournisseur_id=fournisseur_id, liste=liste,
         tva_taux=tva_taux, dci=dci,
     )
     try:
@@ -529,10 +548,10 @@ def ajouter_medicament(
                 """
                 INSERT INTO medicaments
                     (code, nom, dosage, forme, prix_achat_min, prix_vente_min, stock, seuil_alerte,
-                     fournisseur_id, numero_lot, date_peremption, controle, tva_taux, dci)
+                     fournisseur_id, numero_lot, date_peremption, liste, tva_taux, dci)
                 VALUES
                     (:code, :nom, :dosage, :forme, :prix_achat_min, :prix_vente_min, :stock, :seuil_alerte,
-                     :fournisseur_id, :numero_lot, :date_peremption, :controle, :tva_taux, :dci)
+                     :fournisseur_id, :numero_lot, :date_peremption, :liste, :tva_taux, :dci)
                 """,
                 {**valeurs, "dosage": str(dosage).strip(), "forme": str(forme).strip()},
             )
@@ -589,7 +608,7 @@ def modifier_medicament(
         numero_lot=fusion.get("numero_lot", ""),
         date_peremption=fusion.get("date_peremption", ""),
         fournisseur_id=fusion.get("fournisseur_id"),
-        controle=bool(fusion.get("controle", 0)),
+        liste=fusion.get("liste", ""),
         tva_taux=fusion.get("tva_taux", 0),
         dci=fusion.get("dci", ""),
     )
@@ -655,7 +674,6 @@ def reapprovisionner(
     numero_lot: str = "",
     date_peremption: str = "",
     fournisseur_id: object = None,
-    controle: bool = False,
     tva_taux: object = 0,
     dci: str = "",
 ) -> dict:
@@ -726,8 +744,8 @@ def enregistrer_inventaire(
     avec la permission « inventaire ») applique ensuite les quantités comptées.
     Les écarts renvoyés sont indicatifs (compté - théorique au moment de la
     saisie) pour l'affichage ; ceux réellement appliqués sont calculés et
-    journalisés à la validation. Une ligne contrôlée (controle = 1) est refusée
-    sans la permission « gerer_produits_controles ».
+    journalisés à la validation. Une ligne de stupéfiants (liste =
+    « stupéfiants ») est refusée sans la permission « gerer_produits_controles ».
     """
     if not ajustements:
         raise ErreurStock("L'inventaire est vide.")
@@ -755,11 +773,11 @@ def enregistrer_inventaire(
             if isinstance(stock_reel, bool) or stock_reel < 0:
                 raise ErreurStock("Le stock compté doit être un entier positif ou nul.")
             medicament = obtenir_medicament(conn, medicament_id)
-            # Règle réglementaire (issue #12) : compter un produit contrôlé est
+            # Règle réglementaire (issue #12) : compter un stupéfiant est
             # une opération réservée aux comptes habilités, dès la saisie.
-            if medicament["controle"] and not autorise_controles:
+            if medicament["liste"] == "stupéfiants" and not autorise_controles:
                 raise ErreurStock(
-                    f"« {medicament['nom']} » est un produit contrôlé : "
+                    f"« {medicament['nom']} » est un stupéfiant : "
                     "l'inventaire de cette ligne exige la permission "
                     "« gerer_produits_controles »."
                 )
@@ -791,9 +809,10 @@ def valider_inventaire(
     la validation applique chaque ligne et journalise, PAR LIGNE MODIFIÉE,
     l'ancienne et la nouvelle quantité (colonnes avant/apres du journal),
     l'opérateur (utilisateur_id), la date de l'horloge Africa/Porto-Novo et le
-    numéro de lot concerné. Une ligne contrôlée (controle = 1) est refusée sans
-    la permission « gerer_produits_controles » ; un inventaire déjà validé est
-    refusé. Tout ou rien : si une ligne est refusée, rien n'est appliqué.
+    numéro de lot concerné. Une ligne de stupéfiants (liste = « stupéfiants »)
+    est refusée sans la permission « gerer_produits_controles » ; un inventaire
+    déjà validé est refusé. Tout ou rien : si une ligne est refusée, rien n'est
+    appliqué.
     """
     inventaire = conn.execute(
         "SELECT * FROM inventaires WHERE id = ?", (inventaire_id,)
@@ -813,13 +832,13 @@ def valider_inventaire(
     if not lignes:
         raise ErreurStock("L'inventaire est vide.")
     # Premier passage : vérifier TOUTES les lignes (article connu, règle des
-    # produits contrôlés) avant d'appliquer la moindre écriture.
+    # stupéfiants) avant d'appliquer la moindre écriture.
     pour_lignes: list[tuple[int, int]] = []
     for ligne in lignes:
         medicament = obtenir_medicament(conn, ligne["medicament_id"])
-        if medicament["controle"] and not autorise_controles:
+        if medicament["liste"] == "stupéfiants" and not autorise_controles:
             raise ErreurStock(
-                f"« {medicament['nom']} » est un produit contrôlé : "
+                f"« {medicament['nom']} » est un stupéfiant : "
                 "la validation de cette ligne exige la permission "
                 "« gerer_produits_controles »."
             )

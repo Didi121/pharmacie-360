@@ -9,6 +9,36 @@
 
 ## À venir (non publié)
 
+### 0.14.0 — Registre des stupéfiants, append-only (2026-11-05, chantier F, issue #16)
+- **Classification réglementaire à trois listes** : le booléen `controle` est
+  remplacé par le champ `liste` (« 1 » = délivrance sur ordonnance, « 2 » = délivrance
+  libre, « stupéfiants » = permission `gerer_produits_controles` + registre). Migration
+  automatique des bases existantes : `controle = 1` → « stupéfiants », `controle = 0` →
+  liste vide (décision utilisateur : à classer plus tard), table reconstruite sans la
+  colonne. Le formulaire produit (web et terminal) et les listes affichent la
+  classification ; l'import BDPM détecte les stupéfiants par leur composition.
+- **Vente sous grille officielle** : pour `liste = stupéfiants`, la vente exige la
+  grille complète (date de prescription AAAA-MM-JJ, numéro d'ordonnance, prescripteur
+  nom/n° d'inscription à l'Ordre/contact/qualité, formation sanitaire, malade ou
+  mandataire — une zone) ; chaque champ vide est refusé avec un message en français.
+  Le caissier reste interdit (le serveur refuse même si l'écran est contourné).
+- **Table `registre_controles` append-only**, écrite dans la MÊME transaction que la
+  vente (si la ligne ne s'écrit pas, la vente n'existe pas et le stock ne bouge pas) :
+  numéro séquentiel jamais réutilisé (compteur incrémenté dans la transaction),
+  recopies figées (spécialité, DCI, forme, dosage, liste, quantité, prix unitaire entier
+  FCFA, lot `lot_id`/`numero_lot`/`date_peremption`, auteur identifiant + nom, date de
+  dispensation = date de la vente) ; aucune clé étrangère vers la table (supprimer un
+  compte, un produit, un lot ou une vente ne change aucune ligne) ; triggers SQLite :
+  tout UPDATE (même vers NULL) et tout DELETE interdits ; annuler une vente AJOUTE une
+  seconde ligne liée à la première avec la quantité rendue.
+- **Comptoir et consultation** : le web et le terminal saisissent la grille pour chaque
+  ligne « stupéfiants » avant l'encaissement ; consultation en lecture seule
+  `GET /api/registre-controles` sous la permission `gerer_produits_controles`
+  (vue web « 📒 Registre stupéfiants » + écran terminal), 401/403 sinon.
+- **Vérifié** : 29 tests du registre (REG-01 à REG-09 + grille, numérotation, migration,
+  lots multiples, API-29 à API-33, TUI-10/TUI-11), suite complète verte, captures
+  avant/après en navigateur réel (Firefox headless) dans `captures/registre-*.png`.
+
 ### 1.0.0 — Mise en service (Phase 6, en attente des actions utilisateur)
 - **Restant à faire** : installation de Tailscale (PC + téléphone, GUIDE-MAINTENANCE §9),
   activation du service systemd (`sudo systemctl enable --now pharmacie`, GUIDE-MAINTENANCE §2),

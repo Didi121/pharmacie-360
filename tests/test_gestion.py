@@ -49,6 +49,17 @@ def _ajouter_med(client, jeton: str, code: str = "CIP-X", stock: int = 10, **ext
     return r.json()["id"]
 
 
+def _grille_complete() -> dict:
+    """La grille officielle complète exigée par le chantier F (issue #16)."""
+    return {
+        "date_prescription": "2026-10-28", "numero_ordonnance": "ORD-1",
+        "prescripteur_nom": "Dr Akakpo", "prescripteur_numero": "0587-B",
+        "prescripteur_contact": "+229 97 00 11 22",
+        "prescripteur_qualite": "Médecin généraliste",
+        "formation_sanitaire": "CNHU-HKM", "patient": "Mme Soglo — +229 96 00 33 44",
+    }
+
+
 # --- E6.1 : force brute ----------------------------------------------------
 
 def test_force_brute_limitee(client):
@@ -483,26 +494,32 @@ def test_export_suggestions_csv(client):
 # --- Produits contrôlés, comptes désactivés, audit append-only (inspiré d'officine-erp) --
 
 def test_produit_controle_reserve_aux_habilités(client):
-    """Un produit contrôlé exige la permission (ou le rôle pharmacien)."""
+    """Un produit contrôlé exige la permission (ou le rôle pharmacien).
+
+    Chantier F : une vente contrôlée exige en plus la grille officielle
+    complète (ordonnance, prescripteur, malade) et une liste I ou II.
+    """
     _creer("ph")
     _creer("ven", "vendeur")
     jeton_ph = _jeton(client, "ph")
     jeton_ven = _jeton(client, "ven")
-    identifiant = _ajouter_med(client, jeton_ph, controle=True)
+    identifiant = _ajouter_med(client, jeton_ph, liste="stupéfiants")
+    ligne = {"medicament_id": identifiant, "quantite": 1,
+             "ordonnance": _grille_complete()}
     # vendeur sans habilitation → 403
     r = client.post("/api/ventes", headers=_entetes(jeton_ven),
-                    json={"lignes": [{"medicament_id": identifiant, "quantite": 1}]})
+                    json={"lignes": [ligne]})
     assert r.status_code == 403
-    # le pharmacien peut
+    # le pharmacien peut (grille complète)
     assert client.post("/api/ventes", headers=_entetes(jeton_ph),
-                       json={"lignes": [{"medicament_id": identifiant, "quantite": 1}]}).status_code == 201
+                       json={"lignes": [ligne]}).status_code == 201
     # un vendeur explicitement habilité peut aussi
     comptes = client.get("/api/auth/comptes", headers=_entetes(jeton_ph)).json()
     vendeur_id = next(c["id"] for c in comptes if c["nom_utilisateur"] == "ven")
     client.post(f"/api/auth/comptes/{vendeur_id}/permissions",
                 headers=_entetes(jeton_ph), json={"permissions": ["gerer_produits_controles"]})
     assert client.post("/api/ventes", headers=_entetes(jeton_ven),
-                       json={"lignes": [{"medicament_id": identifiant, "quantite": 1}]}).status_code == 201
+                       json={"lignes": [ligne]}).status_code == 201
 
 
 def test_caissier_ne_peut_pas_recevoir_la_permission_controlee(client):
@@ -575,7 +592,9 @@ def test_assistant_peut_dispenser_les_controles(client):
     _creer("ass", "assistant")
     jeton_ph = _jeton(client, "ph")
     jeton_ass = _jeton(client, "ass")
-    identifiant = _ajouter_med(client, jeton_ph, controle=True)
+    identifiant = _ajouter_med(client, jeton_ph, liste="stupéfiants")
+    ligne = {"medicament_id": identifiant, "quantite": 1,
+             "ordonnance": _grille_complete()}
     # préréglage assistant : caisse, mais PLUS la permission contrôlée
     connexion = client.post("/api/auth/connexion",
                             json={"nom_utilisateur": "ass", "mot_de_passe": "motdepasse123"}).json()
@@ -583,14 +602,14 @@ def test_assistant_peut_dispenser_les_controles(client):
     assert connexion["permissions"] == []
     # sans la case cochée, la vente d'un produit contrôlé est refusée
     assert client.post("/api/ventes", headers=_entetes(jeton_ass),
-                       json={"lignes": [{"medicament_id": identifiant, "quantite": 1}]}).status_code == 403
+                       json={"lignes": [ligne]}).status_code == 403
     # l'admin coche la permission → la vente passe
     comptes = client.get("/api/auth/comptes", headers=_entetes(jeton_ph)).json()
     assistant_id = next(c["id"] for c in comptes if c["nom_utilisateur"] == "ass")
     client.post(f"/api/auth/comptes/{assistant_id}/permissions",
                 headers=_entetes(jeton_ph), json={"permissions": ["gerer_produits_controles"]})
     assert client.post("/api/ventes", headers=_entetes(jeton_ass),
-                       json={"lignes": [{"medicament_id": identifiant, "quantite": 1}]}).status_code == 201
+                       json={"lignes": [ligne]}).status_code == 201
     # mais l'assistant ne gère ni les accès ni le catalogue
     assert client.get("/api/auth/comptes", headers=_entetes(jeton_ass)).status_code == 403
     assert client.post("/api/medicaments", headers=_entetes(jeton_ass), json={

@@ -7,6 +7,58 @@
 
 ---
 
+## Séance du 2026-11-05 (issue #16) — Chantier F : registre des stupéfiants, append-only ✅
+
+**Ce qui a été fait** :
+- **Classification réglementaire à trois listes (décision utilisateur en cours de
+  chantier)** : le booléen `controle` est remplacé par `liste` (« 1 » = sur
+  ordonnance, « 2 » = libre, « stupéfiants »). Migration automatique : `controle = 1`
+  → « stupéfiants », `controle = 0` → liste vide (à classer plus tard — décision
+  explicite de l'utilisateur), table `medicaments` reconstruite sans la colonne
+  (mêmes identifiants, clés étrangères préservées). Formulaire produit web + terminal
+  et listes affichent la classification ; l'import BDPM classe « stupéfiants » les
+  produits dont la composition contient une substance contrôlée connue.
+- **Vente de stupéfiant sous grille officielle** : grille exigée champ par champ
+  (date de prescription AAAA-MM-JJ, n° d'ordonnance, prescripteur nom/n° d'Ordre/
+  contact/qualité, formation sanitaire, malade/mandataire/détenteur d'animal — une
+  zone), messages français, stock intact en cas de refus. Permission
+  `gerer_produits_controles` (caissier toujours interdit, inventaires aussi).
+- **Table `registre_controles` append-only**, écrite DANS la transaction de la vente :
+  numéro séquentiel atomique (compteur `compteurs`, pas de lire-puis-écrire), recopies
+  figées (spécialité, DCI, forme, dosage, liste, quantité, prix unitaire entier, lot
+  complet, auteur id + nom, date de dispensation = date de la vente), SANS clé
+  étrangère (supprimer compte/produit/lot/vente ne change rien) ; triggers : tout
+  UPDATE et tout DELETE interdits (même vers NULL) ; annulation = seconde ligne liée
+  avec la quantité rendue, la première intacte. Une ligne vendue sur deux lots écrit
+  une ligne de registre par lot.
+- **Comptoir + consultation** : web (dialog HTML) et terminal (ModalScreen Textual)
+  saisissent la grille avant l'encaissement ; consultation lecture seule
+  `GET /api/registre-controles` (permission `gerer_produits_controles`) avec vue web
+  « 📒 Registre stupéfiants » et écran terminal, 401/403 sinon.
+
+**Décisions prises** :
+- Valeur par défaut des produits importés (`controle = 0`) : **liste vide** — réponse
+  explicite de l'utilisateur, ni « 1 » ni « 2 » ne sont appliqués.
+- Une dispensation répartie sur plusieurs lots écrit une ligne de registre PAR LOT
+  (chaque ligne porte l'identité complète de son lot, comme l'exige la grille).
+- Le retour (annulation) recopie ses champs depuis la PREMIÈRE ligne (jamais depuis
+  le catalogue) : l'écriture originale est figée pour toujours.
+- Le comptoir (web et terminal) demande la grille avant l'encaissement ; le serveur
+  reste l'autorité (il refuse une grille incomplète même si l'écran est contourné).
+
+**Tests** : 35 nouveaux (REG-01 à REG-09 + grille champ par champ, lots multiples,
+numérotation, migration, API-29 à API-33, TUI-10/TUI-11), suite complète verte
+(306 tests), captures avant/après en navigateur réel (Firefox headless, base
+temporaire) dans `captures/registre-*.png` — avant : encaissement sans grille ;
+après : grille ouverte à l'encaissement, remplie puis validée, ligne de registre
+écrite et consultée, champ « Classification réglementaire » dans le formulaire
+produit.
+
+**Prochaine étape** : revue de la PR, puis chantier suivant à la demande de
+l'utilisateur.
+
+---
+
 ## Séance du 2026-11-05 (issue #30) — Chantier J : réception multi-lots par produit ✅
 
 **Ce qui a été fait** :
