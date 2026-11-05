@@ -171,6 +171,10 @@ button:active { transform: scale(.98); }
 .saisie-lot { width: 6rem; padding: .45rem; margin: 0; }
 .saisie-peremption { width: 8.5rem; padding: .45rem; margin: 0; }
 .champs-entree { display: flex; gap: .3rem; align-items: center; flex-wrap: wrap; }
+.champs-suggestion { display: flex; gap: .4rem; align-items: center; flex-wrap: wrap; margin-top: .3rem; }
+.suggestion-ligne { align-items: flex-start; }
+.suggestion-ligne .case-a-cocher { margin-right: .4rem; margin-top: .2rem; }
+.champs-suggestion select { max-width: 14rem; }
 
 /* ---- Réception multi-lots (chantier J) ---- */
 .lots-reception { display: flex; flex-direction: column; gap: .3rem; margin-top: .4rem; }
