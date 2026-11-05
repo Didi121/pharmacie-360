@@ -41,11 +41,17 @@ def connexion(chemin: Path | None = None) -> sqlite3.Connection:
 
 def initialiser_base(chemin: Path | None = None) -> None:
     """Crée les tables si elles n'existent pas encore (sans rien écraser),
-    puis applique les migrations légères (colonnes ajoutées au fil des versions)."""
+    puis applique les migrations légères (colonnes ajoutées au fil des versions).
+
+    Les triggers append-only du journal sont posés APRÈS les migrations : la
+    migration du chantier G reconstruit la table journal des bases existantes,
+    ce qui détruirait des triggers posés avant elle.
+    """
     conn = connexion(chemin)
     try:
         conn.executescript(_chemin_schema().read_text(encoding="utf-8"))
         _migrations(conn)
+        _creer_triggers_journal(conn)
         conn.commit()
     finally:
         conn.close()
@@ -86,7 +92,7 @@ CREATE TABLE medicaments_nouvelle (
     numero_lot       TEXT NOT NULL DEFAULT '',
     date_peremption  TEXT NOT NULL DEFAULT '',
     liste            TEXT NOT NULL DEFAULT '',
-    tva_taux         INTEGER NOT NULL DEFAULT 0,
+    tva_taux         INTEGER NOT NULL DEFAULT -1,
     dci              TEXT NOT NULL DEFAULT '',
     cree_le          TEXT NOT NULL DEFAULT (datetime('now')),
     modifie_le       TEXT NOT NULL DEFAULT (datetime('now'))
@@ -101,6 +107,64 @@ CREATE TABLE medicaments_nouvelle (
 LISTE_PAR_DEFAUT_IMPORT = ""
 
 
+# Chantier G (issue #17) : DDL de la table journal SANS clé étrangère sur
+# utilisateur_id et AVEC la colonne utilisateur_nom (identifiant + nom figés
+# dans la ligne d'audit). Utilisée par la migration qui reconstruit la table
+# des bases existantes (procédure SQLite standard, mêmes identifiants).
+DDL_JOURNAL_NOUVEAU = """
+CREATE TABLE journal_nouvelle (
+    id               INTEGER PRIMARY KEY AUTOINCREMENT,
+    utilisateur_id   INTEGER,
+    utilisateur_nom  TEXT NOT NULL DEFAULT '',
+    action           TEXT NOT NULL,
+    details          TEXT NOT NULL DEFAULT '',
+    avant            INTEGER,
+    apres            INTEGER,
+    cree_le          TEXT NOT NULL DEFAULT (datetime('now'))
+);
+"""
+
+# Append-only : l'audit ne peut être ni modifié ni effacé (même en SQL direct),
+# y compris en mettant utilisateur_id à NULL — aucune exception (le SET NULL
+# automatique d'une suppression de compte n'existe plus : plus de clé
+# étrangère, la ligne garde l'identifiant et le nom figés). « IS NOT » compare
+# NULL comme une valeur : passer une colonne de NULL à un nombre (ou l'inverse)
+# est bien intercepté.
+# Posés dans initialiser_base() APRÈS les migrations (voir plus haut).
+DDL_TRIGGERS_JOURNAL = (
+    "DROP TRIGGER IF EXISTS journal_append_only_update",
+    "CREATE TRIGGER journal_append_only_update "
+    "BEFORE UPDATE ON journal "
+    "WHEN OLD.id != NEW.id "
+    "OR OLD.action != NEW.action "
+    "OR OLD.details != NEW.details "
+    "OR OLD.cree_le != NEW.cree_le "
+    "OR OLD.avant IS NOT NEW.avant "
+    "OR OLD.apres IS NOT NEW.apres "
+    "OR OLD.utilisateur_id IS NOT NEW.utilisateur_id "
+    "OR OLD.utilisateur_nom IS NOT NEW.utilisateur_nom "
+    "BEGIN "
+    "SELECT RAISE(ABORT, 'journal : append-only (UPDATE interdit)'); "
+    "END",
+    "DROP TRIGGER IF EXISTS journal_append_only_delete",
+    "CREATE TRIGGER journal_append_only_delete "
+    "BEFORE DELETE ON journal "
+    "BEGIN "
+    "SELECT RAISE(ABORT, 'journal : append-only (DELETE interdit)'); "
+    "END",
+)
+
+
+def _creer_triggers_journal(conn: sqlite3.Connection) -> None:
+    """(Re)pose les triggers append-only du journal, sur la table à jour.
+
+    Appelée après les migrations : une table reconstruite par la migration a
+    perdu ses triggers (DROP TABLE les emporte avec elle).
+    """
+    for instruction in DDL_TRIGGERS_JOURNAL:
+        conn.execute(instruction)
+
+
 def _migrations(conn: sqlite3.Connection) -> None:
     """Migrations légères : ajoute les colonnes manquantes aux bases existantes."""
     # Chantier B, PR 3 : le journal garde l'ancienne et la nouvelle quantité de
@@ -110,6 +174,28 @@ def _migrations(conn: sqlite3.Connection) -> None:
         conn.execute("ALTER TABLE journal ADD COLUMN avant INTEGER")
     if "apres" not in colonnes_journal:
         conn.execute("ALTER TABLE journal ADD COLUMN apres INTEGER")
+    if "utilisateur_nom" not in colonnes_journal:
+        # Chantier G (issue #17) : la table journal est reconstruite SANS clé
+        # étrangère sur utilisateur_id et AVEC utilisateur_nom (nom figé).
+        # Le nom est recopié depuis le compte quand il existe encore ; une
+        # ligne déjà anonymisée (compte supprimé avant cette version) garde
+        # un nom vide — l'identifiant NULL reste le seul indice.
+        # Plus de ON DELETE SET NULL : supprimer un compte ne touche plus
+        # jamais les lignes d'audit (identifiant + nom figés).
+        conn.execute("PRAGMA foreign_keys=OFF")
+        try:
+            conn.execute(DDL_JOURNAL_NOUVEAU)
+            conn.execute(
+                "INSERT INTO journal_nouvelle "
+                "(id, utilisateur_id, utilisateur_nom, action, details, avant, apres, cree_le) "
+                "SELECT j.id, j.utilisateur_id, COALESCE(u.nom_utilisateur, ''), "
+                "j.action, j.details, j.avant, j.apres, j.cree_le "
+                "FROM journal j LEFT JOIN utilisateurs u ON u.id = j.utilisateur_id"
+            )
+            conn.execute("DROP TABLE journal")
+            conn.execute("ALTER TABLE journal_nouvelle RENAME TO journal")
+        finally:
+            conn.execute("PRAGMA foreign_keys=ON")
     colonnes = {ligne["name"] for ligne in conn.execute("PRAGMA table_info(utilisateurs)")}
     if "peut_encaisser" not in colonnes:
         conn.execute(
@@ -139,8 +225,10 @@ def _migrations(conn: sqlite3.Connection) -> None:
         )
     colonnes_medicaments = {ligne["name"] for ligne in conn.execute("PRAGMA table_info(medicaments)")}
     if "tva_taux" not in colonnes_medicaments:
+        # Chantier G (issue #17) : le défaut d'un produit sans taux saisi est
+        # -1 (exonéré) — 0 n'a plus aucun sens.
         conn.execute(
-            "ALTER TABLE medicaments ADD COLUMN tva_taux INTEGER NOT NULL DEFAULT 0"
+            "ALTER TABLE medicaments ADD COLUMN tva_taux INTEGER NOT NULL DEFAULT -1"
         )
     if "dci" not in colonnes_medicaments:
         conn.execute(
@@ -169,7 +257,7 @@ def _migrations(conn: sqlite3.Connection) -> None:
                 conn.execute(f"ALTER TABLE medicaments ADD COLUMN {colonne} INTEGER")
             elif colonne in ("tva_taux",):
                 conn.execute(
-                    f"ALTER TABLE medicaments ADD COLUMN {colonne} INTEGER NOT NULL DEFAULT 0"
+                    f"ALTER TABLE medicaments ADD COLUMN {colonne} INTEGER NOT NULL DEFAULT -1"
                 )
             else:
                 conn.execute(
@@ -211,9 +299,24 @@ def _migrations(conn: sqlite3.Connection) -> None:
         )
     colonnes_lignes = {ligne["name"] for ligne in conn.execute("PRAGMA table_info(lignes_vente)")}
     if "tva_taux" not in colonnes_lignes:
+        # Ajoutée à 0 (l'ancien sens « taux global »), puis convertie juste
+        # en dessous en taux explicite : les chiffres des factures déjà émises
+        # ne changent pas.
         conn.execute(
             "ALTER TABLE lignes_vente ADD COLUMN tva_taux INTEGER NOT NULL DEFAULT 0"
         )
+    # Chantier G (issue #17) — sémantique TVA : le 0 ne veut plus rien dire.
+    # 1) Les produits à 0 (aujourd'hui « 18 % ») deviennent EXONÉRÉS (-1) : seul
+    #    un taux saisi explicitement (18, 5, …) reste taxé. C'est la décision
+    #    qui prime : tant que le comptable n'a pas tranché, rien n'est taxé.
+    conn.execute("UPDATE medicaments SET tva_taux = -1 WHERE tva_taux = 0")
+    # 2) Les lignes de vente figées à 0 ont été taxées AU MOMENT DE LA VENTE au
+    #    taux global : elles reçoivent ce taux EN CLAIR (18 par défaut), pour
+    #    que les factures déjà émises gardent exactement leurs chiffres.
+    conn.execute(
+        "UPDATE lignes_vente SET tva_taux = ? WHERE tva_taux = 0",
+        (round(config.TVA_TAUX * 100),),
+    )
     colonnes_utilisateurs = {ligne["name"] for ligne in conn.execute("PRAGMA table_info(utilisateurs)")}
     if "actif" not in colonnes_utilisateurs:
         conn.execute(

@@ -389,10 +389,10 @@ def test_entree_stock_peremption_invalide(client):
 # --- Fiscalité, marges, réception de commandes (2026-11-05) ----------------------
 
 def test_facture_fiscale_ht_tva_marge(client):
-    """La facture décompose HT / TVA (18 % en dedans) et la marge est exacte."""
+    """La facture décompose HT / TVA (18 % en dedans, taux explicite) et la marge est exacte."""
     _creer("ph")
     jeton = _jeton(client, "ph")
-    identifiant = _ajouter_med(client, jeton)   # achat 150, vente 300
+    identifiant = _ajouter_med(client, jeton, tva_taux=18)   # achat 150, vente 300, TVA 18 %
     vente = client.post("/api/ventes", headers=_entetes(jeton), json={
         "lignes": [{"medicament_id": identifiant, "quantite": 2}]}).json()
     assert vente["total_min"] == 600
@@ -645,25 +645,51 @@ def test_journal_filtre_par_auteur_et_action(client):
 # --- TVA par produit + recherche DCI (2026-11-05) --------------------------------
 
 def test_tva_par_produit(client):
-    """Un produit peut avoir son propre taux de TVA (-1 = exonéré, 0 = taux global)."""
+    """Seul un taux saisi explicitement est taxé ; le défaut est exonéré (-1) et
+    0 est refusé (chantier G, issue #17)."""
     _creer("ph")
     jeton = _jeton(client, "ph")
-    identifiant_global = _ajouter_med(client, jeton, code="CIP-GLOBAL")
+    identifiant_defaut = _ajouter_med(client, jeton, code="CIP-DEFAUT")
     identifiant_exo = _ajouter_med(client, jeton, code="CIP-EXO", tva_taux=-1)
     identifiant_5 = _ajouter_med(client, jeton, code="CIP-5", tva_taux=5)
-    # taux global (18 %) : 300 TTC → TVA 46
+    identifiant_18 = _ajouter_med(client, jeton, code="CIP-18", tva_taux=18)
+    # défaut (sans taux saisi) = exonéré : pas de TVA
     vente = client.post("/api/ventes", headers=_entetes(jeton), json={
-        "lignes": [{"medicament_id": identifiant_global, "quantite": 1}]}).json()
-    assert vente["tva_min"] == 300 - round(300 / 1.18)
-    # exonéré : pas de TVA
+        "lignes": [{"medicament_id": identifiant_defaut, "quantite": 1}]}).json()
+    assert vente["tva_min"] == 0
+    assert vente["ht_min"] == 300
+    # -1 explicite = exonéré : pas de TVA non plus
     vente = client.post("/api/ventes", headers=_entetes(jeton), json={
         "lignes": [{"medicament_id": identifiant_exo, "quantite": 1}]}).json()
     assert vente["tva_min"] == 0
     assert vente["ht_min"] == 300
+    # taux explicite 18 % : 300 TTC → TVA 46
+    vente = client.post("/api/ventes", headers=_entetes(jeton), json={
+        "lignes": [{"medicament_id": identifiant_18, "quantite": 1}]}).json()
+    assert vente["tva_min"] == 300 - round(300 / 1.18)
     # taux spécifique 5 %
     vente = client.post("/api/ventes", headers=_entetes(jeton), json={
         "lignes": [{"medicament_id": identifiant_5, "quantite": 1}]}).json()
     assert vente["tva_min"] == 300 - round(300 / 1.05)
+    # 0 n'a plus aucun sens : refusé avec un message clair.
+    r = client.post("/api/medicaments", headers=_entetes(jeton), json={
+        "code": "CIP-ZERO", "nom": "Taux zéro", "prix_achat_min": 150,
+        "prix_vente_min": 300, "stock": 5, "seuil_alerte": 5, "tva_taux": 0})
+    assert r.status_code == 400
+    assert "taux de TVA" in r.json()["detail"]
+
+
+def test_vente_sans_prix_refusee_api(client):
+    """Une vente dont le prix de vente est 0 est refusée par l'API avec un
+    message français clair (chantier G, issue #17)."""
+    _creer("ph")
+    jeton = _jeton(client, "ph")
+    identifiant = _ajouter_med(client, jeton, code="CIP-SANSPRIX",
+                               prix_achat_min=0, prix_vente_min=0)
+    r = client.post("/api/ventes", headers=_entetes(jeton), json={
+        "lignes": [{"medicament_id": identifiant, "quantite": 1}]})
+    assert r.status_code == 400
+    assert "pas de prix de vente" in r.json()["detail"]
 
 
 def test_recherche_par_dci(client):

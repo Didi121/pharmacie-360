@@ -51,8 +51,11 @@ AVOIR_PREFIXE = "A"
 
 # --- Fiscalité ---
 # Taux de TVA « en dedans » : les prix de vente sont TTC ; HT = TTC / (1 + taux).
-# 0.18 = 18 % (taux en vigueur). 0 = activité non assujettie. Chaque produit peut
-# le surcharger (champ tva_taux, 0 = taux global).
+# 0.18 = 18 % (taux en vigueur). 0 = activité non assujettie. Depuis le
+# chantier G (issue #17), la facture applique UNIQUEMENT le taux saisi sur le
+# produit : -1 = exonéré, seul un taux explicite (18, 5, …) est taxé ; le
+# taux global ci-dessous n'est plus utilisé pour les produits sans taux
+# (il sert encore à la migration des anciennes lignes de vente figées à 0).
 TVA_TAUX = float(os.getenv("PHARMACIE_TVA", "0.18"))
 
 # Le même taux de TVA en pour cent ENTIER (18 par défaut), pour calculer la TVA

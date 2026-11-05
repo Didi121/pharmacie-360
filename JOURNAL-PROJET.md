@@ -7,6 +7,54 @@
 
 ---
 
+## Séance du 2026-11-05 (issue #17) — Chantier G : journal figé, TVA, vente sans prix ✅
+
+**Ce qui a été fait** (l'import BDPM était déjà livré par la PR #26) :
+- **Journal figé** : la table `journal` n'a plus de clé étrangère sur
+  `utilisateur_id` (qui déclenchait `ON DELETE SET NULL` à la suppression d'un
+  compte) et porte une nouvelle colonne `utilisateur_nom` : l'identifiant ET le nom
+  sont recopiés au moment de l'écriture et restent figés pour toujours. Le trigger
+  append-only interdit désormais tout UPDATE de ces deux colonnes, **y compris
+  mettre `utilisateur_id` à NULL** (le SET NULL automatique était la seule
+  exception tolérée — elle n'a plus de raison d'être). Migration automatique des
+  bases existantes : table reconstruite sans FK (procédure SQLite standard, mêmes
+  identifiants), noms recopiés depuis les comptes encore existants ; le filtre du
+  journal par auteur lit le nom figé (une entrée reste attribuable après la
+  suppression du compte).
+- **Sémantique TVA (décision qui prime)** : les produits existants à `tva_taux = 0`
+  (qui voulait dire « 18 % ») sont migrés vers **-1 (exonéré)** ; le **défaut d'un
+  médicament neuf est -1** (ajout, API, web, terminal) ; **la facture applique
+  uniquement le taux saisi sur le produit** : -1 = exonéré, seul un taux explicite
+  (18, 5, …) est taxé, **0 est refusé avec un message clair**. Les lignes de vente
+  figées à 0 (taxées au taux global au moment de la vente) reçoivent ce taux
+  **en clair** (18 par défaut, `round(TVA_TAUX × 100)`) : les factures déjà émises
+  gardent exactement leurs chiffres — l'historique n'est jamais réécrit. Les
+  champs web et terminal affichent « vide = exonéré » et l'éditeur masque -1.
+- **Vente sans prix refusée** : dans `enregistrer_vente`, une ligne dont
+  `prix_vente_min` est 0 lève `ErreurVente` (« … n'a pas de prix de vente : vente
+  refusée… ») AVANT toute écriture, dans la transaction : ni vente, ni stock, ni
+  audit — y compris quand une seule ligne d'un panier mixte est à 0. L'API répond
+  400 avec ce message.
+
+**Décisions prises** :
+- Les lignes de vente historiques figées à 0 ne sont PAS migrées vers -1 (cela
+  effacerait la TVA déjà collectée) : elles reçoivent le taux global en clair, la
+  seule conversion qui laisse chaque facture passée identique au franc près.
+- Un `tva_taux = 0` saisi explicitement est REFUSÉ (400/erreur métier) plutôt que
+  silencieusement converti : « 0 n'a plus aucun sens » doit se voir, pas se deviner.
+- Le journal garde un `utilisateur_id` NULL pour les actions du système (l'auteur
+  s'affiche « — », comme avant) ; la nouvelle colonne `utilisateur_nom` reste vide
+  dans ce cas.
+
+**Tests** : 17 nouveaux/adaptés (JOU-01 à JOU-08, TVA-01 à TVA-08, VEN-14 à VEN-16),
+suite complète verte (322 tests), captures avant/après en navigateur réel (Firefox
+headless, base temporaire) : `captures/tva-avant-*.png` (formulaire « vide = taux
+global », facture TVA 46 FCFA) vs `captures/tva-apres-*.png` (formulaire « vide =
+exonéré », facture TVA 0 FCFA — même produit 300 FCFA), plus l'écran terminal
+`captures/tva-terminal-avant/après-produits.png`.
+
+**Prochaine étape** : revue de la PR, puis chantier suivant à la demande de
+l'utilisateur.
 ## Séance du 2026-11-05 (issue #33) — Chantier K : réception et entrée — prix d'achat, prix public, AIB
 
 **Ce qui a été fait** :

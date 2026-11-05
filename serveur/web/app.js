@@ -640,7 +640,7 @@ function editerProduit(identifiant) {
   $("p-lot").value = produit.numero_lot || "";
   $("p-peremption").value = produit.date_peremption || "";
   $("p-liste").value = produit.liste || "";
-  $("p-tva").value = produit.tva_taux || "";
+  $("p-tva").value = produit.tva_taux > 0 ? produit.tva_taux : "";
   $("p-dci").value = produit.dci || "";
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
@@ -661,7 +661,7 @@ async function enregistrerProduit(evenement) {
     numero_lot: $("p-lot").value.trim(),
     date_peremption: $("p-peremption").value,
     liste: $("p-liste").value,
-    tva_taux: parseInt($("p-tva").value || "0", 10),
+    tva_taux: parseInt($("p-tva").value || "-1", 10),
     dci: $("p-dci").value.trim(),
   };
   // Sans « voir_prix_achat », le prix d'achat n'est ni lu ni modifié :

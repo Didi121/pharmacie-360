@@ -114,7 +114,7 @@
               <option value="stupéfiants">Stupéfiants — registre obligatoire</option>
             </select>
           </label>
-          <input id="p-tva" type="number" min="0" max="100" placeholder="TVA % — vide = taux global · -1 = exonéré">
+          <input id="p-tva" type="number" min="-1" max="100" placeholder="TVA % — vide = exonéré · seul un taux explicite (18, 5, …) est taxé">
           <input id="p-dci" placeholder="Substances actives / DCI (ex. AMOXICILLINE)">
           <button type="submit" class="principal" id="bouton-produit">➕ Ajouter le produit</button>
           <button type="button" id="bouton-annuler-produit" class="cache">✕ Annuler la modification</button>

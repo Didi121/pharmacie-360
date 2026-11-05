@@ -66,7 +66,7 @@ CREATE TABLE IF NOT EXISTS medicaments (
     numero_lot       TEXT NOT NULL DEFAULT '',       -- n° de lot (traçabilité)
     date_peremption  TEXT NOT NULL DEFAULT '',       -- AAAA-MM-JJ (vide = inconnue)
     liste            TEXT NOT NULL DEFAULT '' CHECK (liste IN ('', '1', '2', 'stupéfiants')),  -- classification réglementaire (Bénin) : liste 1 = sur ordonnance, liste 2 = libre, stupéfiants = registre obligatoire
-    tva_taux         INTEGER NOT NULL DEFAULT 0 CHECK (tva_taux >= -1 AND tva_taux <= 100),  -- TVA du produit en % (-1 = exonéré, 0 = taux global)
+    tva_taux         INTEGER NOT NULL DEFAULT -1 CHECK (tva_taux >= -1 AND tva_taux <= 100),  -- TVA du produit en % (-1 = exonéré ; seul un taux explicite 1..100 est taxé)
     dci              TEXT NOT NULL DEFAULT '',       -- substances actives (recherche par DCI : « amoxi », « para »…)
     cree_le          TEXT NOT NULL DEFAULT (datetime('now')),
     modifie_le       TEXT NOT NULL DEFAULT (datetime('now'))
@@ -90,7 +90,7 @@ CREATE TABLE IF NOT EXISTS lignes_vente (
     quantite          INTEGER NOT NULL CHECK (quantite > 0),
     prix_unitaire_min INTEGER NOT NULL,               -- prix de vente TTC, unités mineures
     prix_achat_min    INTEGER NOT NULL DEFAULT 0,     -- prix d'achat FIGÉ à la vente (marge exacte)
-    tva_taux          INTEGER NOT NULL DEFAULT 0      -- taux de TVA du produit FIGÉ à la vente (0 = global)
+    tva_taux          INTEGER NOT NULL DEFAULT -1     -- taux de TVA du produit FIGÉ à la vente (-1 = exonéré ; seul un taux explicite est taxé)
 );
 
 -- Commandes fournisseurs : préparation, envoi, réception (entrée en stock).
@@ -207,40 +207,20 @@ CREATE TABLE IF NOT EXISTS lignes_inventaire (
 );
 
 CREATE TABLE IF NOT EXISTS journal (                 -- piste d'audit
-    id             INTEGER PRIMARY KEY AUTOINCREMENT,
-    utilisateur_id INTEGER REFERENCES utilisateurs(id) ON DELETE SET NULL,
-    action         TEXT NOT NULL,
-    details        TEXT NOT NULL DEFAULT '',
-    avant          INTEGER,                            -- ancienne quantité de stock (NULL si non pertinent)
-    apres          INTEGER,                            -- nouvelle quantité de stock (NULL si non pertinent)
-    cree_le        TEXT NOT NULL DEFAULT (datetime('now'))
+    id               INTEGER PRIMARY KEY AUTOINCREMENT,
+    utilisateur_id   INTEGER,                          -- identifiant FIGÉ de l'auteur (NULL = action du système)
+    utilisateur_nom  TEXT NOT NULL DEFAULT '',         -- nom FIGÉ de l'auteur au moment de l'écriture
+    action           TEXT NOT NULL,
+    details          TEXT NOT NULL DEFAULT '',
+    avant            INTEGER,                          -- ancienne quantité de stock (NULL si non pertinent)
+    apres            INTEGER,                          -- nouvelle quantité de stock (NULL si non pertinent)
+    cree_le          TEXT NOT NULL DEFAULT (datetime('now'))
 );
-
--- Append-only : l'audit ne peut être ni modifié ni effacé (même en SQL direct).
--- Seule exception : le SET NULL automatique de utilisateur_id (suppression d'un
--- compte, intégrité référentielle) — tout le reste est infalsifiable, y compris
--- les valeurs avant/apres. « IS NOT » compare NULL comme une valeur : passer
--- une colonne de NULL à un nombre (ou l'inverse) est bien intercepté.
-DROP TRIGGER IF EXISTS journal_append_only_update;
-CREATE TRIGGER journal_append_only_update
-BEFORE UPDATE ON journal
-WHEN OLD.id != NEW.id
-  OR OLD.action != NEW.action
-  OR OLD.details != NEW.details
-  OR OLD.cree_le != NEW.cree_le
-  OR OLD.avant IS NOT NEW.avant
-  OR OLD.apres IS NOT NEW.apres
-  OR (NEW.utilisateur_id IS NOT NULL AND OLD.utilisateur_id != NEW.utilisateur_id)
-BEGIN
-    SELECT RAISE(ABORT, 'journal : append-only (UPDATE interdit)');
-END;
-
-DROP TRIGGER IF EXISTS journal_append_only_delete;
-CREATE TRIGGER journal_append_only_delete
-BEFORE DELETE ON journal
-BEGIN
-    SELECT RAISE(ABORT, 'journal : append-only (DELETE interdit)');
-END;
+-- Aucune clé étrangère sur utilisateur_id : supprimer un compte ne change
+-- JAMAIS la ligne d'audit (l'identifiant et le nom restent figés tels qu'ils
+-- ont été écrits). Les triggers append-only sont créés dans
+-- base_donnees.py APRÈS les migrations (la migration reconstruit cette table
+-- pour les bases existantes, ce qui détruirait des triggers posés trop tôt).
 
 -- Registre officiel des produits contrôlés (chantier F, issue #16) : chaque
 -- dispensation d'un produit liste = 'stupéfiants' écrit une ligne ici, dans la

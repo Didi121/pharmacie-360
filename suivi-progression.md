@@ -367,3 +367,29 @@ complète verte, captures avant/après dans `captures/registre-*.png`.*
   le fournisseur porte un indicateur **IFU actif** (défaut actif → 1 %,
   désactivé → 5 %), réglable sur sa fiche (web). Le bloc « fiscal » de la
   réponse ne part qu'avec `voir_prix_achat` — *vérif : API-41 à API-47*
+
+## Évolution issue #17 — Chantier G : journal figé, TVA, vente sans prix (2026-11-05)
+
+- [x] **E48** **Journal figé** : plus de clé étrangère sur `journal.utilisateur_id`
+  + colonne `utilisateur_nom` (nom recopié à l'écriture). Supprimer un compte ne
+  change JAMAIS la ligne d'audit (identifiant + nom figés) ; le trigger append-only
+  interdit tout UPDATE de ces colonnes, y compris mettre `utilisateur_id` à NULL
+  (seul le SET NULL automatique d'une suppression de compte passait) ; migration
+  automatique (table reconstruite, noms recopiés depuis les comptes existants) ;
+  le filtre par auteur lit le nom figé — *vérif : tests `test_journal_compte_supprime.py`*
+- [x] **E47** **Sémantique TVA (décision qui prime)** : les `tva_taux = 0` existants
+  migrés vers **-1 (exonéré)** ; **défaut d'un médicament neuf = -1** ; la facture
+  applique **uniquement le taux saisi sur le produit** (-1 = exonéré, seul un taux
+  explicite 18, 5, … est taxé, 0 refusé avec un message clair) ; les lignes de vente
+  figées à 0 reçoivent le taux global EN CLAIR (18) : les factures déjà émises
+  gardent exactement leurs chiffres ; web et terminal : « vide = exonéré » —
+  *vérif : tests `test_tva_exoneree_et_vente_sans_prix.py`, captures `tva-*.png`*
+- [x] **E46** **Vente sans prix refusée** : une ligne dont `prix_vente_min` est 0
+  est refusée AVANT toute écriture (plus de facture nulle), message en français ;
+  rien n'est écrit (vente, stock, audit) si une seule ligne du panier est à 0 —
+  *vérif : tests core + API (`test_vente_sans_prix_refusee_api`)*
+
+*Vérif chantier G : 17 tests nouveaux/adaptés (journal figé + migration, TVA
+migration/défaut/refus de 0/facturation, vente sans prix), suite complète verte
+(322 tests), captures avant/après dans `captures/tva-*.png` et
+`captures/tva-terminal-*.png`.*

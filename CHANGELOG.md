@@ -9,6 +9,28 @@
 
 ## À venir (non publié)
 
+### 0.16.0 — Journal figé, TVA exonérée par défaut, vente à prix 0 refusée (2026-11-05, chantier G, issue #17)
+- **Journal figé** : la table `journal` n'a plus de clé étrangère sur
+  `utilisateur_id` et porte désormais `utilisateur_nom` (nom recopié au moment de
+  l'écriture). Supprimer un compte ne change JAMAIS la ligne d'audit : l'identifiant
+  et le nom restent figés. Le trigger append-only interdit tout UPDATE de ces deux
+  colonnes, y compris mettre `utilisateur_id` à NULL (seul le SET NULL automatique
+  d'une suppression de compte passait avant). Migration automatique : table
+  reconstruite, noms recopiés depuis les comptes encore existants ; le filtre par
+  auteur lit le nom figé.
+- **Sémantique TVA (décision qui prime)** : les produits existants à `tva_taux = 0`
+  (qui voulait dire « 18 % ») sont migrés vers **-1 (exonéré)** ; le **défaut d'un
+  médicament neuf est -1** ; **la facture applique uniquement le taux saisi sur le
+  produit** : -1 = exonéré, seul un taux explicite (18, 5, …) est taxé, 0 est refusé
+  avec un message clair. Les lignes de vente figées à 0 (taxées au taux global au
+  moment de la vente) reçoivent ce taux EN CLAIR (18) : les factures déjà émises
+  gardent exactement leurs chiffres. Web et terminal : « vide = exonéré ».
+- **Vente sans prix refusée** : une ligne dont `prix_vente_min` est 0 est refusée
+  AVANT toute écriture (plus de facture nulle), avec un message en français ; rien
+  n'est écrit (ni vente, ni stock, ni audit) si une seule ligne du panier est à 0.
+- **Vérifié** : tests JOU (journal figé + migration), TVA (migration, défaut -1,
+  refus de 0, facturation) et vente sans prix, suite complète verte, captures
+  avant/après dans `captures/tva-*.png` et `captures/tva-terminal-*.png`.
 ### 0.15.0 — Réception/entrée : prix d'achat, prix public, AIB (2026-11-05, chantier K, issue #33)
 - **Une seule validation** : entrée (`POST /medicaments/{id}/reapprovisionner`) et
   réception (`POST /commandes/{id}/receptionner`) appliquent stock + prix + journal

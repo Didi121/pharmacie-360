@@ -718,16 +718,18 @@ def lister_journal(
     conditions: list[str] = []
     parametres: list[object] = []
     if auteur.strip():
-        conditions.append("u.nom_utilisateur = ?")
+        # Le filtre lit le nom FIGÉ de la ligne (pas la table des comptes) :
+        # une entrée reste attribuable même après la suppression du compte.
+        conditions.append("LOWER(j.utilisateur_nom) = ?")
         parametres.append(auteur.strip().lower())
     if action.strip():
         conditions.append("j.action = ?")
         parametres.append(action.strip())
     requete = """
-        SELECT j.id, j.action, j.details, j.avant, j.apres, j.cree_le,
-               COALESCE(u.nom_utilisateur, '—') AS auteur
+        SELECT j.id, j.utilisateur_id, j.utilisateur_nom, j.action, j.details,
+               j.avant, j.apres, j.cree_le,
+               COALESCE(NULLIF(j.utilisateur_nom, ''), '—') AS auteur
         FROM journal j
-        LEFT JOIN utilisateurs u ON u.id = j.utilisateur_id
     """
     if conditions:
         requete += " WHERE " + " AND ".join(conditions)
@@ -753,11 +755,22 @@ def journaliser_sans_commit(
     avant/apres : l'ancienne et la nouvelle quantité de stock quand l'action
     fait bouger le stock (vente, entrée, réception, inventaire) — None sinon.
     Ces colonnes sont protégées par le trigger append-only comme tout le reste.
+
+    L'identifiant ET le nom de l'auteur sont FIGÉS dans la ligne (chantier G) :
+    supprimer le compte plus tard ne change rien à l'audit — la table journal
+    n'a aucune clé étrangère sur utilisateur_id.
     """
+    nom = ""
+    if utilisateur_id is not None:
+        ligne = conn.execute(
+            "SELECT nom_utilisateur FROM utilisateurs WHERE id = ?",
+            (utilisateur_id,),
+        ).fetchone()
+        nom = ligne["nom_utilisateur"] if ligne else ""
     conn.execute(
-        "INSERT INTO journal (utilisateur_id, action, details, avant, apres)"
-        " VALUES (?, ?, ?, ?, ?)",
-        (utilisateur_id, action, details, avant, apres),
+        "INSERT INTO journal (utilisateur_id, utilisateur_nom, action, details, avant, apres)"
+        " VALUES (?, ?, ?, ?, ?, ?)",
+        (utilisateur_id, nom, action, details, avant, apres),
     )
 
 

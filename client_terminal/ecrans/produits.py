@@ -41,7 +41,7 @@ class EcranProduits(Screen):
             with Horizontal():
                 yield Input(placeholder="Stock initial", id="p-stock", restrict="[0-9]*")
                 yield Input(placeholder="Seuil d'alerte", id="p-seuil", restrict="[0-9]*")
-                yield Input(placeholder="TVA % (vide = global)", id="p-tva", restrict="[0-9]*")
+                yield Input(placeholder="TVA % (vide = exonéré)", id="p-tva", restrict="[-0-9]*")
             yield Select(
                 options=list(OPTIONS_LISTE),
                 prompt="Classification réglementaire (Bénin)",
@@ -110,7 +110,7 @@ class EcranProduits(Screen):
                 "stock": int(self.query_one("#p-stock", Input).value.strip() or 0),
                 "seuil_alerte": int(self.query_one("#p-seuil", Input).value.strip() or 5),
                 "liste": liste,
-                "tva_taux": int(self.query_one("#p-tva", Input).value.strip() or 0),
+                "tva_taux": int(self.query_one("#p-tva", Input).value.strip() or -1),
             }
         except ValueError:
             self.app.notify("Valeurs invalides (nombres entiers attendus).", severity="error")
@@ -126,7 +126,9 @@ class EcranProduits(Screen):
             self.query_one("#p-seuil", Input).value = str(produit["seuil_alerte"])
             select = self.query_one("#p-liste", Select)
             select.value = produit.get("liste") or Select.BLANK
-            self.query_one("#p-tva", Input).value = str(produit.get("tva_taux") or "")
+            # -1 (exonéré) s'affiche vide : c'est le défaut, pas une saisie.
+            tva = produit.get("tva_taux", -1)
+            self.query_one("#p-tva", Input).value = "" if tva in (None, "", -1) else str(tva)
         except NoMatches:
             pass
 
