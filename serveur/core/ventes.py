@@ -1,14 +1,13 @@
 """Ventes : enregistrement d'un panier, décrément du stock, historique, statistiques.
 
 Une vente est UNE transaction : soit tout est enregistré (la vente, ses lignes,
-la décrémentation du stock, la facture normalisée et l'entrée d'audit), soit rien.
+la décrémentation du stock, la facture interne et l'entrée d'audit), soit rien.
 """
 from __future__ import annotations
 
 import sqlite3
-from datetime import datetime
 
-from . import config, facturation, partenaires, stock
+from . import config, facturation, horloge, partenaires, stock
 from .base_donnees import transaction
 from .securite import journaliser_sans_commit
 
@@ -60,7 +59,8 @@ def enregistrer_vente(
     lignes : liste de {"medicament_id": int, "quantite": int}.
     Les doublons d'un même article sont additionnés AVANT la vérification du
     stock : on ne peut jamais vendre plus que ce qui est réellement disponible.
-    Chaque vente validée reçoit une facture au numéro normalisé (MECeF local).
+    Chaque vente validée reçoit une facture interne (compteur local F-AAAA-
+    NNNNNNNNN, année de l'horloge Africa/Porto-Novo — pas une MECeF).
     """
     if not lignes:
         raise ErreurVente("Le panier est vide.")
@@ -134,7 +134,7 @@ def enregistrer_vente(
                 (quantite, medicament["id"]),
             )
         numero_facture = facturation.creer_facture_sans_commit(
-            conn, vente_id, datetime.now().strftime("%Y")
+            conn, vente_id, horloge.annee_porto_novo()
         )
         journaliser_sans_commit(
             conn, utilisateur_id, "vente",
@@ -148,15 +148,17 @@ def enregistrer_vente(
 # --- Lecture --------------------------------------------------------------
 
 def obtenir_vente(conn: sqlite3.Connection, vente_id: int) -> dict:
-    """Renvoie une vente avec ses lignes, sa facture et son client."""
+    """Renvoie une vente avec ses lignes, sa facture, son avoir éventuel et son client."""
     vente = conn.execute(
         """
         SELECT v.*, COALESCE(c.nom, '') AS client_nom, COALESCE(c.telephone, '') AS client_telephone,
                f.numero AS facture_numero, f.cree_le AS facture_cree_le,
+               a.numero AS avoir_numero,
                u.nom_utilisateur AS vendeur
         FROM ventes v
         LEFT JOIN clients c ON c.id = v.client_id
         LEFT JOIN factures f ON f.vente_id = v.id
+        LEFT JOIN avoirs a ON a.facture_id = f.id
         JOIN utilisateurs u ON u.id = v.utilisateur_id
         WHERE v.id = ?
         """,
@@ -201,6 +203,7 @@ def obtenir_vente(conn: sqlite3.Connection, vente_id: int) -> dict:
         "statut": vente["statut"],
         "facture_numero": vente["facture_numero"],
         "facture_cree_le": vente["facture_cree_le"],
+        "avoir_numero": vente["avoir_numero"],
         "cree_le": vente["cree_le"],
         "lignes": [dict(ligne) for ligne in lignes],
     }
@@ -234,23 +237,30 @@ def statistiques(conn: sqlite3.Connection) -> dict:
 
     Marge = ventes TTC - achats figés à la vente ; TVA collectée sur la journée ;
     valeur du stock = articles restants × prix d'achat courant (voir
-    stock.valeur_stock_achat).
+    stock.valeur_stock_achat). Le « jour » est celui de l'horloge unique
+    Africa/Porto-Novo : la borne du jour est la date locale courante, et la
+    date de chaque vente (stockée en UTC) est relue en heure locale — une
+    vente de 00 h 30 à Porto-Novo compte donc pour le jour de caisse déjà
+    entamé, jamais pour la veille.
     """
+    jour = horloge.date_porto_novo()
+    modificateur = horloge.modificateur_jour_local()
     nb_medicaments = conn.execute(
         "SELECT COUNT(*) AS n FROM medicaments"
     ).fetchone()["n"]
     nb_alertes = conn.execute(
         "SELECT COUNT(*) AS n FROM medicaments WHERE stock <= seuil_alerte"
     ).fetchone()["n"]
-    jour = conn.execute(
+    jour_stats = conn.execute(
         """
         SELECT COALESCE(SUM(v.total_min), 0) AS total,
                COALESCE(SUM(l.quantite * (l.prix_unitaire_min - l.prix_achat_min)), 0) AS marge,
                COUNT(DISTINCT v.id) AS nb
         FROM ventes v
         LEFT JOIN lignes_vente l ON l.vente_id = v.id
-        WHERE v.statut = 'validee' AND date(v.cree_le) = date('now')
-        """
+        WHERE v.statut = 'validee' AND date(v.cree_le, ?) = ?
+        """,
+        (modificateur, jour),
     ).fetchone()
     # TVA collectée : somme des TVA par ligne (chaque ligne a son taux figé).
     lignes_jour = conn.execute(
@@ -258,8 +268,9 @@ def statistiques(conn: sqlite3.Connection) -> dict:
         SELECT l.quantite, l.prix_unitaire_min, l.tva_taux
         FROM ventes v
         JOIN lignes_vente l ON l.vente_id = v.id
-        WHERE v.statut = 'validee' AND date(v.cree_le) = date('now')
-        """
+        WHERE v.statut = 'validee' AND date(v.cree_le, ?) = ?
+        """,
+        (modificateur, jour),
     ).fetchall()
     tva_jour = 0
     for ligne in lignes_jour:
@@ -268,10 +279,10 @@ def statistiques(conn: sqlite3.Connection) -> dict:
     return {
         "nb_medicaments": nb_medicaments,
         "nb_alertes": nb_alertes,
-        "total_ventes_jour_min": jour["total"],
-        "marge_jour_min": jour["marge"],
+        "total_ventes_jour_min": jour_stats["total"],
+        "marge_jour_min": jour_stats["marge"],
         "tva_jour_min": tva_jour,
-        "nb_ventes_jour": jour["nb"],
+        "nb_ventes_jour": jour_stats["nb"],
         "valeur_stock_achat_min": stock.valeur_stock_achat(conn),
     }
 
@@ -279,22 +290,25 @@ def statistiques(conn: sqlite3.Connection) -> dict:
 def rapport_caisse(conn: sqlite3.Connection) -> dict:
     """Le rapport de caisse du jour : encaissements valides par mode de paiement.
 
-    Même convention de « jour » que le tableau de bord (date de la vente =
-    jour courant, dates stockées en UTC). Les ventes annulées ne comptent pas
-    dans les encaissements ; les annulations du jour sont données à part
-    (nombre et montant remboursé) pour rapprocher le tiroir-caisse à la
-    fermeture. Le montant remboursé s'appuie sur le texte exact de l'entrée
-    d'audit écrite par annuler_vente() (couplage couvert par
-    test_rapport_caisse_annulations) : le journal date l'annulation, la
-    table des ventes porte le montant.
+    Même convention de « jour » que le tableau de bord : borne et dates relues
+    en heure locale (horloge unique Africa/Porto-Novo, dates stockées en UTC).
+    Les ventes annulées ne comptent pas dans les encaissements ; les
+    annulations du jour sont données à part (nombre et montant remboursé) pour
+    rapprocher le tiroir-caisse à la fermeture. Le montant remboursé s'appuie
+    sur le texte exact de l'entrée d'audit écrite par annuler_vente() (couplage
+    couvert par test_rapport_caisse_annulations) : le journal date l'annulation,
+    la table des ventes porte le montant.
     """
+    jour = horloge.date_porto_novo()
+    modificateur = horloge.modificateur_jour_local()
     lignes = conn.execute(
         """
         SELECT mode_paiement, COUNT(*) AS nombre, SUM(total_min) AS total_min
         FROM ventes
-        WHERE statut = 'validee' AND date(cree_le) = date('now')
+        WHERE statut = 'validee' AND date(cree_le, ?) = ?
         GROUP BY mode_paiement
-        """
+        """,
+        (modificateur, jour),
     ).fetchall()
     par_mode: dict[str, dict[str, int]] = {
         mode: {"nombre": 0, "total_min": 0} for mode in MODES_PAIEMENT
@@ -309,8 +323,9 @@ def rapport_caisse(conn: sqlite3.Connection) -> dict:
     nb_annulations = conn.execute(
         """
         SELECT COUNT(*) AS n FROM journal
-        WHERE action = 'annulation_vente' AND date(cree_le) = date('now')
-        """
+        WHERE action = 'annulation_vente' AND date(cree_le, ?) = ?
+        """,
+        (modificateur, jour),
     ).fetchone()["n"]
     rembourse = conn.execute(
         """
@@ -318,8 +333,9 @@ def rapport_caisse(conn: sqlite3.Connection) -> dict:
         FROM journal j
         JOIN ventes v
           ON j.details = 'Annulation de la vente n°' || v.id || ' (stock restauré)'
-        WHERE j.action = 'annulation_vente' AND date(j.cree_le) = date('now')
-        """
+        WHERE j.action = 'annulation_vente' AND date(j.cree_le, ?) = ?
+        """,
+        (modificateur, jour),
     ).fetchone()["total_min"]
     return {
         "modes": par_mode,
@@ -338,10 +354,13 @@ def annuler_vente(
     *,
     utilisateur_id: int | None = None,
 ) -> dict:
-    """Annule une vente : stock restauré, statut « annulee », audit.
+    """Annule une vente : avoir créé, stock restauré, statut « annulee », audit.
 
     La facture et les lignes restent en base (l'historique est intact) : le
-    statut « annulee » et l'entrée d'audit tracent l'opération.
+    statut « annulee » et l'entrée d'audit tracent l'opération. Un avoir
+    A-AAAA-NNNNNNNNN est créé et lié à la facture — son numéro ne réutilise
+    jamais celui de la facture (séquence distincte, année de l'horloge
+    Africa/Porto-Novo).
     ⚠ Le texte exact de l'entrée d'audit ci-dessous est relu par
     rapport_caisse() pour totaliser les remboursements du jour
     (test_rapport_caisse_annulations).
@@ -355,6 +374,9 @@ def annuler_vente(
         "SELECT medicament_id, quantite FROM lignes_vente WHERE vente_id = ?",
         (vente_id,),
     ).fetchall()
+    facture = conn.execute(
+        "SELECT id, numero FROM factures WHERE vente_id = ?", (vente_id,)
+    ).fetchone()
     with transaction(conn):
         conn.execute(
             "UPDATE ventes SET statut = 'annulee' WHERE id = ?", (vente_id,)
@@ -363,6 +385,10 @@ def annuler_vente(
             conn.execute(
                 "UPDATE medicaments SET stock = stock + ?, modifie_le = datetime('now') WHERE id = ?",
                 (ligne["quantite"], ligne["medicament_id"]),
+            )
+        if facture:
+            facturation.creer_avoir_sans_commit(
+                conn, facture["id"], horloge.annee_porto_novo()
             )
         journaliser_sans_commit(
             conn, utilisateur_id, "annulation_vente",

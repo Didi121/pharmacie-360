@@ -1,11 +1,13 @@
-"""Facturation normalisée (MECeF local).
+"""Facturation interne (compteur local, pas de MECeF).
 
-Chaque vente validée reçoit un numéro de facture unique et séquentiel par
-année : F-AAAA-NNNNNNNNN (ex. F-2026-000000042).
+Chaque vente validée reçoit un numéro de facture interne unique et
+séquentiel par année : F-AAAA-NNNNNNNNN (ex. F-2026-000000042). Ce n'est
+PAS une facture normalisée MECeF : pas d'IFU, de NIM, de code SECeF ni de
+QR tant que l'API DGI n'est pas branchée (voir plan-pharmacie.md §14).
 
-⚠ Le format exact du numéro normalisé est confirmé lors de l'immatriculation
-de l'établissement auprès de l'administration fiscale (mécanisme MECeF) ;
-seul le préfixe/masque est à adapter ici (voir config.py et le plan §14).
+À l'annulation d'une vente, un avoir A-AAAA-NNNNNNNNN est créé, lié à la
+facture annulée. Sa séquence est distincte : le numéro de l'avoir n'est
+jamais celui de la facture.
 """
 from __future__ import annotations
 
@@ -14,18 +16,36 @@ import sqlite3
 from . import config
 
 
-def prochain_numero_facture(conn: sqlite3.Connection, annee: str) -> str:
-    """Réserve la séquence suivante de l'année et renvoie le numéro normalisé."""
+def _prochain_numero(conn: sqlite3.Connection, cle: str, prefixe: str, annee: str) -> str:
+    """Réserve la valeur suivante d'un compteur annuel et renvoie le numéro complet.
+
+    Une seule requête « insert ou mise à jour » : la réservation est atomique,
+    deux ventes simultanées ne peuvent pas recevoir le même numéro.
+    """
     ligne = conn.execute(
-        "SELECT valeur FROM compteurs WHERE cle = ?", (f"facture-{annee}",)
+        "SELECT valeur FROM compteurs WHERE cle = ?", (cle,)
     ).fetchone()
     valeur = (ligne["valeur"] if ligne else 0) + 1
     conn.execute(
         "INSERT INTO compteurs (cle, valeur) VALUES (?, ?) "
         "ON CONFLICT(cle) DO UPDATE SET valeur = excluded.valeur",
-        (f"facture-{annee}", valeur),
+        (cle, valeur),
     )
-    return f"{config.FACTURE_PREFIXE}-{annee}-{valeur:09d}"
+    return f"{prefixe}-{annee}-{valeur:09d}"
+
+
+def prochain_numero_facture(conn: sqlite3.Connection, annee: str) -> str:
+    """Réserve la séquence suivante de l'année et renvoie le numéro de facture interne."""
+    return _prochain_numero(conn, f"facture-{annee}", config.FACTURE_PREFIXE, annee)
+
+
+def prochain_numero_avoir(conn: sqlite3.Connection, annee: str) -> str:
+    """Réserve la séquence d'avoirs suivante de l'année et renvoie son numéro.
+
+    Séquence distincte de celle des factures : A-AAAA-NNNNNNNNN ne réutilise
+    jamais le numéro de la facture annulée.
+    """
+    return _prochain_numero(conn, f"avoir-{annee}", config.AVOIR_PREFIXE, annee)
 
 
 def creer_facture_sans_commit(conn: sqlite3.Connection, vente_id: int, annee: str) -> str:
@@ -38,8 +58,30 @@ def creer_facture_sans_commit(conn: sqlite3.Connection, vente_id: int, annee: st
     return numero
 
 
+def creer_avoir_sans_commit(conn: sqlite3.Connection, facture_id: int, annee: str) -> str:
+    """Crée l'avoir d'une facture annulée (dans la transaction en cours).
+
+    L'avoir est lié à la facture (facture_id) : au plus un avoir par
+    facture, car une vente ne s'annule qu'une fois.
+    """
+    numero = prochain_numero_avoir(conn, annee)
+    conn.execute(
+        "INSERT INTO avoirs (facture_id, numero) VALUES (?, ?)",
+        (facture_id, numero),
+    )
+    return numero
+
+
 def obtenir_facture(conn: sqlite3.Connection, vente_id: int) -> dict | None:
     ligne = conn.execute(
         "SELECT * FROM factures WHERE vente_id = ?", (vente_id,)
+    ).fetchone()
+    return dict(ligne) if ligne else None
+
+
+def obtenir_avoir(conn: sqlite3.Connection, facture_id: int) -> dict | None:
+    """L'avoir d'une facture, s'il existe (une facture annulée a le sien)."""
+    ligne = conn.execute(
+        "SELECT * FROM avoirs WHERE facture_id = ?", (facture_id,)
     ).fetchone()
     return dict(ligne) if ligne else None

@@ -28,7 +28,8 @@ import sys
 source, destination = sys.argv[1], sys.argv[2]
 # La méthode backup() copie la base de façon cohérente, même si le serveur
 # écrit en même temps (c'est la façon officielle de sauvegarder SQLite).
-sqlite3.connect(source).backup(sqlite3.connect(destination))
+# timeout=5 : attendre jusqu'à 5 s si la base est verrouillée un court instant.
+sqlite3.connect(source, timeout=5).backup(sqlite3.connect(destination, timeout=5))
 print("Sauvegarde créée :", destination)
 PY
 

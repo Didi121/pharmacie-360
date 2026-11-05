@@ -154,6 +154,44 @@ Colonne "Vérifié" à cocher quand le test est écrit ET passe.
 | AUT-16 | `test_dernier_pharmacien_protege_via_api` | retrait `gerer_acces` et désactivation via l'API | 400 avec message clair | ✅ |
 | AUT-17 | `test_migration_base_existante_conserve_le_preset` | base existante (ancien schéma) | colonnes ajoutées à 0 = préréglage, comptes et droits conservés | ✅ |
 
+### HOR — Horloge unique Africa/Porto-Novo (issue #14, chantier D)
+
+| ID | Test | Ce qui est vérifié | Résultat attendu | Vérifié |
+|---|---|---|---|---|
+| HOR-01 | `test_heure_porto_novo_decale_une_heure` | la conversion UTC → heure locale | 00 h 30 UTC = 01 h 30 locale (UTC+1) | ✅ |
+| HOR-02 | `test_heure_porto_novo_sans_fuseau_lu_comme_utc` | un datetime sans fuseau | lu comme UTC (convention des dates stockées) | ✅ |
+| HOR-03 | `test_annee_porto_novo_bascule_a_minuit_locale` | le basculement d'année | 31 déc. 23 h 30 UTC → année 2026 | ✅ |
+| HOR-04 | `test_date_porto_novo_bascule_a_minuit_locale` | le basculement de jour | 31 déc. 23 h 30 UTC → 1er janv. | ✅ |
+| HOR-05 | `test_modificateur_jour_local` | la conversion SQLite d'un jour UTC | date('23:30', modificateur) = lendemain | ✅ |
+| HOR-06 | `test_heure_porto_novo_par_defaut_present` | l'appel sans argument | heure présente, avec fuseau | ✅ |
+
+### AVO — Facture interne et avoirs (issue #14, chantier D)
+
+| ID | Test | Ce qui est vérifié | Résultat attendu | Vérifié |
+|---|---|---|---|---|
+| AVO-01 | `test_facture_suit_l_annee_de_l_horloge` | l'année du numéro de facture | F-2025-…-001 puis F-2026-…-001 (séquence par année) | ✅ |
+| AVO-02 | `test_annulation_cree_avoir_lie_a_la_facture` | l'avoir à l'annulation | A-AAAA-NNNNNNNNN lié à la facture, visible au détail | ✅ |
+| AVO-03 | `test_avoir_ne_reutilise_pas_le_numero_de_facture` | numéro jamais réutilisé | avoir ≠ numéro de facture, suite des factures intacte | ✅ |
+| AVO-04 | `test_avoirs_sequentiels_par_annee` | la séquence des avoirs | …-000000001 puis …-000000002 | ✅ |
+| AVO-05 | `test_un_seul_avoir_par_facture` | double annulation refusée | une seule ligne d'avoir par facture | ✅ |
+| AVO-06 | `test_annulation_sans_facture_reste_possible` | vente ancienne sans facture | annulation OK, sans avoir | ✅ |
+| AVO-07 | `test_prochain_numero_avoir_format` | le compteur d'avoirs | A-2026-…-001, puis 002, puis A-2027-…-001 | ✅ |
+
+### BDD — Connexion SQLite (issue #14, chantier D)
+
+| ID | Test | Ce qui est vérifié | Résultat attendu | Vérifié |
+|---|---|---|---|---|
+| BDD-01 | `test_connexion_attend_5_secondes_si_verrouillee` | l'option de connexion | `sqlite3.connect(..., timeout=5)` | ✅ |
+| BDD-02 | `test_migration_cree_la_table_des_avoirs` | base d'avant le chantier D | table `avoirs` créée au démarrage, sans perte | ✅ |
+
+### VEN — ventes (complément chantier D : jour de caisse)
+
+| ID | Test | Ce qui est vérifié | Résultat attendu | Vérifié |
+|---|---|---|---|---|
+| VEN-11 | `test_statistiques_jour_de_l_horloge` | le « jour » des statistiques | suit l'horloge locale, pas l'UTC | ✅ |
+| VEN-12 | `test_vente_de_23h30_utc_compte_pour_le_lendemain_local` | le scénario de l'issue (23 h UTC) | la vente compte pour le lendemain local, pas la veille | ✅ |
+| VEN-13 | `test_rapport_caisse_jour_de_l_horloge` | le « jour » du rapport de caisse | suit l'horloge locale, pas l'UTC | ✅ |
+
 ### TUI — client terminal (phase 3, tests **manuels** sur le PC)
 
 | ID | Scénario | Comment vérifier | Vérifié |

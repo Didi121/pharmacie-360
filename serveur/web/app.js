@@ -985,7 +985,7 @@ async function chargerDetailVente(identifiant) {
     )).join("");
     $("detail-vente").innerHTML =
       "<div class='carte facture' id='facture-a-imprimer'>" +
-      "<h2>🧾 Facture " + echapper(v.facture_numero) + "</h2>" +
+      "<h2>🧾 Facture interne " + echapper(v.facture_numero) + "</h2>" +
       "<p class='detail'>Date : " + v.cree_le.slice(0, 16).replace("T", " ") + "</p>" +
       "<p class='detail'>Vendeur : " + echapper(v.vendeur) + "</p>" +
       (v.client_nom ? "<p class='detail'>Client : " + echapper(v.client_nom) +
@@ -997,7 +997,8 @@ async function chargerDetailVente(identifiant) {
       "<p class='detail'>Marge : " + formaterPrix(v.marge_min) + "</p>" +
       "<p class='detail'>Paiement : " + v.mode_paiement +
         (v.reference_paiement ? " · réf. " + echapper(v.reference_paiement) : "") + "</p>" +
-      (v.statut === "annulee" ? "<p class='stock-faible'>⚠ VENTE ANNULÉE</p>" : "") +
+      (v.statut === "annulee" ? "<p class='stock-faible'>⚠ VENTE ANNULÉE — Avoir " +
+        echapper(v.avoir_numero || "—") + "</p>" : "") +
       "</div>" +
       "<button onclick='window.print()'>🖨 Imprimer la facture</button>" +
       "<button onclick=\"document.getElementById('detail-vente').innerHTML=''\">✕ Fermer</button>";
@@ -1010,8 +1011,9 @@ async function chargerDetailVente(identifiant) {
 async function annulerVente(identifiant, bouton) {
   if (bouton.dataset.confirme === "1") {
     try {
-      await api("/ventes/" + identifiant + "/annuler", { method: "POST" });
-      afficherToast("Vente annulée — stock restauré ✓");
+      const vente = await api("/ventes/" + identifiant + "/annuler", { method: "POST" });
+      afficherToast("Vente annulée — avoir " + (vente.avoir_numero || "—") +
+        " créé, stock restauré ✓");
       chargerVentes();
       $("detail-vente").innerHTML = "";
     } catch (erreur) {
@@ -1363,8 +1365,8 @@ async function encaisser() {
         client_telephone: $("client-tel").value.trim(),
       }),
     });
-    afficherToast("Vente enregistrée — Facture " + vente.facture_numero + " ✓");
-    $("facture-encaissee").textContent = "Facture : " + vente.facture_numero +
+    afficherToast("Vente enregistrée — Facture interne " + vente.facture_numero + " ✓");
+    $("facture-encaissee").textContent = "Facture interne : " + vente.facture_numero +
       " · " + formaterPrix(vente.total_min) + " · " + vente.mode_paiement;
     $("client-nom").value = ""; $("client-tel").value = "";
     $("paiement-reference").value = "";

@@ -223,3 +223,20 @@ de l'utilisateur.
   `reinitialiser_mot_de_passe` sont supprimées) ; le web suit les modules pour tous les
   rôles et la réponse de connexion renvoie les permissions — *vérif : 17 tests bonus,
   166 tests verts*
+
+## Évolution issue #14 — Chantier D : horloge unique, facture interne, avoirs (2026-11-04)
+
+- [x] **E31** **Horloge unique `Africa/Porto-Novo`** : le jour de caisse, l'année des
+  numéros, le rapport de caisse et les statistiques partagent la même heure locale
+  (UTC+1, `serveur/core/horloge.py`) — une vente enregistrée entre minuit et 1 h au
+  Bénin (23 h UTC) compte pour le jour de caisse entamé, plus jamais pour la veille ;
+  le numéro de facture ne dépend plus de l'heure du PC. **`sqlite3.connect(..., timeout=5)`**
+  sur la connexion du serveur et le script de sauvegarde (une base verrouillée fait
+  attendre jusqu'à 5 s). **Libellé « Facture interne »** (web + terminal) : ce n'est pas
+  une MECeF — pas d'IFU, de NIM, de SECeF ni de QR tant que l'API DGI n'est pas
+  branchée, `F-AAAA-NNNNNNNNN` reste un compteur local. **Avoir `A-AAAA-NNNNNNNNN`**
+  créé à l'annulation et lié à la facture (table `avoirs`, séquence distincte : le
+  numéro de la facture n'est jamais réutilisé, un seul avoir par facture), visible au
+  détail de la vente et dans la notification d'annulation. **TVA non touchée** (la
+  règle « 0 = 18 % » attend le chantier G) — *vérif : 18 tests bonus, suite complète
+  verte, web vérifié en navigateur réel, captures avant/après dans `captures/`*

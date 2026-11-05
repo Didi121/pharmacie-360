@@ -268,9 +268,10 @@ CREATE TABLE IF NOT EXISTS journal (                   -- piste d'audit
 
 > **Note (revue 2026-11-04)** : le bloc ci-dessus est le **socle initial**. Le schéma
 > complet et à jour — tables `fournisseurs`, `clients`, `commandes`/`lignes_commande`,
-> `factures`, `compteurs`, colonnes de traçabilité (`numero_lot`, `date_peremption`,
-> `controle`, `tva_taux`, `dci`, `statut`…) et triggers d'audit append-only — vit dans
-> `serveur/core/schema.sql`, qui **fait foi**. Les évolutions sont consignées au §14.
+> `factures`, `avoirs`, `compteurs`, colonnes de traçabilité (`numero_lot`,
+> `date_peremption`, `controle`, `tva_taux`, `dci`, `statut`…) et triggers d'audit
+> append-only — vit dans `serveur/core/schema.sql`, qui **fait foi**. Les évolutions
+> sont consignées au §14.
 
 ---
 
@@ -296,10 +297,10 @@ Tous les échanges passent par **JSON** sur HTTP(S). Authentification par en-tê
 | POST | `/api/inventaire` | pharmacien | Enregistrer un inventaire (stocks comptés → écarts journalisés) |
 | GET/POST/PUT/DELETE | `/api/fournisseurs` | GET connecté, écritures pharmacien | Fiches fournisseurs |
 | GET/DELETE | `/api/clients` | pharmacien | Fiches clients |
-| POST | `/api/ventes` | connecté | Enregistrer une vente (panier, mode de paiement, client, facture normalisée) |
+| POST | `/api/ventes` | connecté | Enregistrer une vente (panier, mode de paiement, client, facture interne) |
 | GET | `/api/ventes` | pharmacien | Historique des ventes |
-| GET | `/api/ventes/{id}` | pharmacien | Détail d'une vente (facture, client, lignes) |
-| POST | `/api/ventes/{id}/annuler` | pharmacien | Annuler une vente (retour : stock restauré) |
+| GET | `/api/ventes/{id}` | pharmacien | Détail d'une vente (facture, avoir, client, lignes) |
+| POST | `/api/ventes/{id}/annuler` | pharmacien | Annuler une vente (retour : avoir créé, stock restauré) |
 | GET | `/api/analyses/ventes` | module ventes | Analyse des ventes : filtres (période, produit, client, mode de paiement, opérateur), totaux et regroupements |
 | GET | `/api/export/ventes` | pharmacien | Export CSV enrichi des ventes (mêmes filtres que l'analyse) |
 | GET | `/api/stats` | pharmacien | Chiffres du tableau de bord |
@@ -454,6 +455,20 @@ l'utilisateur) et la phase 6 est en cours (voir `suivi-progression.md` : **39/45
 §2, §6, §9 et §10.
 
 ## 14. Évolutions du plan (consignées au fil de l'eau)
+
+- **2026-11-04 (issue #14, chantier D)** — Horloge unique, facture honnête, avoirs :
+  (1) **une seule horloge `Africa/Porto-Novo`** (`serveur/core/horloge.py`, UTC+1 sans
+  changement d'heure) pour la facture (année du numéro), le rapport de caisse et les
+  statistiques — les dates restent stockées en UTC, mais le « jour de caisse » d'une
+  vente est relu en heure locale (`date(cree_le, <modificateur>)`) : une vente de
+  00 h 30 à Porto-Novo ne tombe plus sur la veille ; (2) **`sqlite3.connect(..., timeout=5)`**
+  sur la connexion du serveur et la sauvegarde (la base verrouillée fait attendre 5 s) ;
+  (3) **libellé « Facture interne »** : `F-AAAA-NNNNNNNNN` est un compteur local, pas une
+  MECeF (ni IFU, ni NIM, ni SECeF, ni QR tant que l'API DGI n'est pas branchée) ;
+  (4) **avoir `A-AAAA-NNNNNNNNN`** à l'annulation : table `avoirs` liée à `factures`
+  (un seul avoir par facture), séquence distincte de celle des factures — le numéro de
+  la facture annulée n'est jamais réutilisé. TVA inchangée (règle « 0 = 18 % » conservée
+  jusqu'au chantier G, qui migrera les 0 vers -1).
 
 - **2026-11-04 (issue #8)** — Analyse et export des ventes (E29, périmètre réduit par
   l'utilisateur aux ventes) : `GET /api/analyses/ventes` (filtres période/produit/client/

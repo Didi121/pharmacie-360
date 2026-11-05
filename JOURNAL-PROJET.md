@@ -7,6 +7,65 @@
 
 ---
 
+## Séance du 2026-11-04 (issue #14) — Chantier D : horloge unique, facture interne, avoirs ✅
+
+**Ce qui a été fait** :
+- Demande de l'utilisateur (audit de sécurité, issue #14) : (1) une seule horloge
+  `Africa/Porto-Novo` pour la facture, le rapport de caisse et les statistiques +
+  `sqlite3.connect(..., timeout=5)` ; (2) la facture n'est pas une MECeF : afficher
+  « Facture interne » tant que l'API DGI n'est pas branchée ; (3) à l'annulation,
+  créer un avoir `A-AAAA-NNNNNNNNN` lié à la facture, sans réutiliser son numéro.
+  **TVA non touchée** : la règle « 0 = 18 % » reste en place jusqu'au chantier G.
+- **Horloge unique** (`serveur/core/horloge.py`, zoneinfo de la stdlib, aucune
+  dépendance ajoutée) : `heure_porto_novo()`, `annee_porto_novo()`,
+  `date_porto_novo()` et `modificateur_jour_local()` (modificateur SQLite qui relit
+  une date stockée en UTC comme un jour de Porto-Novo, UTC+1 sans heure d'été).
+  La facture numérote avec l'année locale (plus d'heure du PC) ; le rapport de
+  caisse et les statistiques bornent le jour en local ET relisent la date de chaque
+  vente en local — le scénario exact de l'issue est testé : une vente de 23 h 30 UTC
+  (00 h 30 à Porto-Novo) compte pour le lendemain local, plus jamais pour la veille.
+  Les dates restent STOCKÉES en UTC (convention inchangée, les filtres d'analyse ne
+  sont pas concernés par ce chantier).
+- **`timeout=5`** sur la connexion SQLite du serveur et sur le script de sauvegarde :
+  une base verrouillée (sauvegarde en cours, écriture simultanée) fait attendre
+  jusqu'à 5 s au lieu d'échouer immédiatement.
+- **« Facture interne »** : libellé affiché sur le détail de facture web (impression),
+  la notification d'encaissement web et terminal, et les textes techniques
+  (docstrings, schéma, config) — plus de « facture normalisée » ni de « MECeF local ».
+- **Avoir** : table `avoirs` (id, facture_id unique, numero unique, cree_le) créée
+  automatiquement sur les bases existantes au démarrage (schéma rejoué, testé) ;
+  séquence d'avoirs distincte (`avoir-AAAA` dans `compteurs`) : `A-AAAA-NNNNNNNNN`
+  ne réutilise jamais le numéro de la facture et la suite des factures n'est pas
+  perturbée ; un seul avoir par facture (une vente ne s'annule qu'une fois, testé) ;
+  une vente ancienne sans facture reste annulable, sans avoir. L'avoir apparaît au
+  détail de la vente (`avoir_numero`) et dans la notification d'annulation web.
+- **Tests** : 18 nouveaux (HOR-01 à HOR-06, AVO-01 à AVO-07, BDD-01/02, VEN-11 à
+  VEN-13) sur base temporaire — suite complète verte, aucune donnée réelle touchée,
+  aucune dépendance ajoutée, montants entiers inchangés, TVA inchangée. Web vérifié
+  en navigateur réel (Firefox headless) : captures avant/après dans `captures/`.
+- Documents mis à jour : `suivi-progression.md` (E31), `plan-tests.md` (HOR, AVO, BDD,
+  VEN-11 à VEN-13), `CHANGELOG.md` (0.11.0), ce journal, `plan-pharmacie.md` (§5, §6,
+  §14).
+
+**Décisions prises** :
+- L'avoir a **sa propre séquence** par année (compteur `avoir-AAAA`), distincte de
+  celle des factures : le numéro de la facture annulée n'est jamais réutilisé et la
+  numérotation des factures reste continue (pas de trous).
+- L'année de l'avoir est celle de l'horloge locale au moment de l'annulation
+  (cohérente avec la règle « un document porte l'année de sa création »).
+- Le texte exact de l'entrée d'audit d'annulation n'est pas modifié : le rapport de
+  caisse s'appuie dessus pour totaliser les remboursements (couplage documenté et
+  testé) ; la trace de l'avoir vit dans la table `avoirs`.
+- Les dates restent stockées en UTC ; seule la borne du « jour de caisse » passe à
+  l'heure locale. Les filtres de l'analyse des ventes gardent leurs dates telles que
+  saisies (hors périmètre du chantier, à revoir avec le chantier B si besoin).
+
+**Prochaine étape** : chantier B de l'issue #12 (table `lots` + journal avant/après),
+puis le chantier G (TVA : migration des 0 vers -1, défaut -1, seul un taux explicite
+est taxé).
+
+---
+
 ## Séance du 2026-11-04 (issue #11) — Chantier A : autorisations explicites par rôle ✅
 
 **Ce qui a été fait** :

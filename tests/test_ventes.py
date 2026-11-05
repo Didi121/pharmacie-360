@@ -1,7 +1,9 @@
 """Tests des ventes (VEN-01 à VEN-10) — voir plan-tests.md."""
+from datetime import datetime
+
 import pytest
 
-from serveur.core import partenaires, stock, ventes
+from serveur.core import horloge, partenaires, stock, ventes
 from serveur.core.base_donnees import transaction
 
 
@@ -165,3 +167,66 @@ def test_client_valide_avec_la_vente(conn, pharmacien, paracetamol):
             "SELECT COUNT(*) AS n FROM journal WHERE action = 'ajout_client'"
         ).fetchone()["n"] == 1
     )
+
+
+# --- Issue #14 (chantier D) : le jour de caisse suit l'horloge Africa/Porto-Novo ---
+
+def test_statistiques_jour_de_l_horloge(conn, pharmacien, paracetamol, monkeypatch):
+    """Les statistiques du jour suivent l'horloge locale, pas l'heure UTC de SQLite."""
+    vente = ventes.enregistrer_vente(
+        conn, [{"medicament_id": paracetamol, "quantite": 1}], pharmacien
+    )
+    # Le jour de caisse local de la vente, dérivé de SA date (stockée en UTC).
+    jour_local = horloge.date_porto_novo(datetime.fromisoformat(vente["cree_le"]))
+    monkeypatch.setattr(horloge, "date_porto_novo", lambda: "2030-01-01")
+    stats = ventes.statistiques(conn)
+    assert stats["nb_ventes_jour"] == 0
+    assert stats["total_ventes_jour_min"] == 0
+    monkeypatch.setattr(horloge, "date_porto_novo", lambda: jour_local)
+    stats = ventes.statistiques(conn)
+    assert stats["nb_ventes_jour"] == 1
+    assert stats["total_ventes_jour_min"] == 300
+
+
+def test_vente_de_23h30_utc_compte_pour_le_lendemain_local(conn, pharmacien, paracetamol, monkeypatch):
+    """Le scénario exact de l'issue : entre minuit et 1 h à Porto-Novo.
+
+    La vente est enregistrée à 23 h 30 UTC le 1er janvier (donc 00 h 30 locale
+    le 2 janvier). Elle doit compter pour le jour de caisse du 2 janvier,
+    pas pour la veille.
+    """
+    vente = ventes.enregistrer_vente(
+        conn, [{"medicament_id": paracetamol, "quantite": 2}], pharmacien,
+        mode_paiement="especes",
+    )
+    conn.execute("UPDATE ventes SET cree_le = ? WHERE id = ?",
+                 ("2026-01-01 23:30:00", vente["id"]))
+    conn.commit()
+    monkeypatch.setattr(horloge, "date_porto_novo", lambda: "2026-01-02")
+    stats = ventes.statistiques(conn)
+    assert stats["nb_ventes_jour"] == 1
+    assert stats["total_ventes_jour_min"] == 600
+    rapport = ventes.rapport_caisse(conn)
+    assert rapport["nb_ventes_jour"] == 1
+    assert rapport["modes"]["especes"] == {"nombre": 1, "total_min": 600}
+    # La veille, en heure locale, cette vente n'existe pas.
+    monkeypatch.setattr(horloge, "date_porto_novo", lambda: "2026-01-01")
+    assert ventes.statistiques(conn)["nb_ventes_jour"] == 0
+    assert ventes.rapport_caisse(conn)["nb_ventes_jour"] == 0
+
+
+def test_rapport_caisse_jour_de_l_horloge(conn, pharmacien, paracetamol, monkeypatch):
+    """Le rapport de caisse du jour suit lui aussi l'horloge locale."""
+    vente = ventes.enregistrer_vente(
+        conn, [{"medicament_id": paracetamol, "quantite": 2}], pharmacien,
+        mode_paiement="especes",
+    )
+    jour_local = horloge.date_porto_novo(datetime.fromisoformat(vente["cree_le"]))
+    monkeypatch.setattr(horloge, "date_porto_novo", lambda: "2030-01-01")
+    rapport = ventes.rapport_caisse(conn)
+    assert rapport["nb_ventes_jour"] == 0
+    assert rapport["modes"]["especes"] == {"nombre": 0, "total_min": 0}
+    monkeypatch.setattr(horloge, "date_porto_novo", lambda: jour_local)
+    rapport = ventes.rapport_caisse(conn)
+    assert rapport["nb_ventes_jour"] == 1
+    assert rapport["modes"]["especes"] == {"nombre": 1, "total_min": 600}

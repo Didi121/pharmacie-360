@@ -92,14 +92,25 @@ CREATE TABLE IF NOT EXISTS lignes_commande (
     quantite       INTEGER NOT NULL CHECK (quantite > 0)
 );
 
--- Factures normalisées : chaque vente validée reçoit un numéro unique
--- (format MECeF local : F-AAAA-NNNNNNNNN — à confirmer lors de l'immatriculation
--- auprès de l'administration fiscale, voir plan §14 et GUIDE-MAINTENANCE).
+-- Factures internes : chaque vente validée reçoit un numéro unique et
+-- séquentiel par année (compteur local F-AAAA-NNNNNNNNN — pas de MECeF :
+-- ni IFU, ni NIM, ni SECeF, ni QR tant que l'API DGI n'est pas branchée).
 CREATE TABLE IF NOT EXISTS factures (
     id       INTEGER PRIMARY KEY AUTOINCREMENT,
     vente_id INTEGER NOT NULL UNIQUE REFERENCES ventes(id),
     numero   TEXT NOT NULL UNIQUE,
     cree_le  TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+-- Avoirs (notes de crédit) : créés à l'annulation d'une vente, liés à la
+-- facture annulée. Numéro A-AAAA-NNNNNNNNN, séquence distincte de celle des
+-- factures (le numéro de la facture n'est jamais réutilisé). Une facture ne
+-- peut avoir qu'un seul avoir (une vente ne s'annule qu'une fois).
+CREATE TABLE IF NOT EXISTS avoirs (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    facture_id INTEGER NOT NULL UNIQUE REFERENCES factures(id),
+    numero     TEXT NOT NULL UNIQUE,
+    cree_le    TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
 -- Compteurs internes (séquence de facturation par année).

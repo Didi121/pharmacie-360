@@ -20,6 +20,8 @@ def connexion(chemin: Path | None = None) -> sqlite3.Connection:
     """Ouvre une connexion SQLite correctement configurée.
 
     - WAL : lectures et écritures simultanées sans blocage.
+    - timeout : attend jusqu'à 5 s si la base est verrouillée (ex. la
+      sauvegarde automatique en cours) au lieu d'échouer immédiatement.
     - foreign_keys : les relations entre tables sont vérifiées.
     - row_factory : chaque ligne se lit par nom de colonne (ligne["nom"]).
     """
@@ -30,7 +32,7 @@ def connexion(chemin: Path | None = None) -> sqlite3.Connection:
     # check_same_thread=False : FastAPI peut exécuter une route asynchrone dans un
     # autre thread que la dépendance qui a ouvert la connexion. Sans danger ici :
     # chaque requête possède SA propre connexion (jamais d'accès concurrent).
-    conn = sqlite3.connect(str(chemin), check_same_thread=False)
+    conn = sqlite3.connect(str(chemin), timeout=5, check_same_thread=False)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA journal_mode=WAL")
     conn.execute("PRAGMA foreign_keys=ON")
