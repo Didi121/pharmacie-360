@@ -91,11 +91,20 @@ def _entier_positif(valeur: object, libelle: str) -> int:
 
 
 def _taux_tva(valeur: object) -> int:
-    """Le taux de TVA du produit en % (-1 = exonéré, 0 = taux global, 1..100)."""
-    if valeur in (None, "", 0):
-        return 0
-    if isinstance(valeur, bool) or not isinstance(valeur, int) or not (-1 <= valeur <= 100):
-        raise ErreurStock("Le taux de TVA doit être -1 (exonéré), 0 (taux global) ou entre 1 et 100.")
+    """Le taux de TVA du produit en % (chantier G) : -1 = exonéré, ou un taux
+    explicite entre 1 et 100. Vide = -1 (le défaut d'un médicament neuf).
+    0 n'a plus aucun sens : refusé avec un message clair."""
+    if valeur in (None, ""):
+        return -1
+    if (
+        isinstance(valeur, bool)
+        or not isinstance(valeur, int)
+        or not (-1 <= valeur <= 100)
+        or valeur == 0
+    ):
+        raise ErreurStock(
+            "Le taux de TVA doit être -1 (exonéré) ou un taux explicite entre 1 et 100."
+        )
     return valeur
 
 
@@ -141,7 +150,7 @@ def valider_medicament(
     date_peremption: str = "",
     fournisseur_id: object = None,
     liste: str = "",
-    tva_taux: object = 0,
+    tva_taux: object = -1,
     dci: str = "",
 ) -> dict:
     """Vérifie les champs d'un médicament et renvoie les valeurs normalisées."""
@@ -531,11 +540,15 @@ def ajouter_medicament(
     numero_lot: str = "",
     date_peremption: str = "",
     liste: str = "",
-    tva_taux: object = 0,
+    tva_taux: object = -1,
     dci: str = "",
     utilisateur_id: int | None = None,
 ) -> int:
-    """Ajoute un médicament et renvoie son identifiant."""
+    """Ajoute un médicament et renvoie son identifiant.
+
+    Le défaut du taux de TVA est -1 (exonéré) : un médicament neuf n'est taxé
+    qu'après la saisie d'un taux explicite (18, 5, …).
+    """
     valeurs = valider_medicament(
         code, nom, prix_achat_min, prix_vente_min, stock, seuil_alerte,
         numero_lot=numero_lot, date_peremption=date_peremption,
@@ -609,7 +622,7 @@ def modifier_medicament(
         date_peremption=fusion.get("date_peremption", ""),
         fournisseur_id=fusion.get("fournisseur_id"),
         liste=fusion.get("liste", ""),
-        tva_taux=fusion.get("tva_taux", 0),
+        tva_taux=fusion.get("tva_taux", -1),
         dci=fusion.get("dci", ""),
     )
     # Suivi des prix : tout changement d'achat ou de vente est journalisé (ancien → nouveau).
@@ -674,7 +687,7 @@ def reapprovisionner(
     numero_lot: str = "",
     date_peremption: str = "",
     fournisseur_id: object = None,
-    tva_taux: object = 0,
+    tva_taux: object = -1,
     dci: str = "",
     prix_achat_min: object = None,
     prix_vente_min: object = None,

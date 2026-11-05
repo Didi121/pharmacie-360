@@ -15,11 +15,11 @@ MODES_PAIEMENT: tuple[str, ...] = ("especes", "momo", "carte")
 
 
 def taux_ligne(tva_taux: int) -> float:
-    """Le taux effectif d'une ligne : -1 = exonéré, 0 = taux global, sinon le taux."""
-    if tva_taux == -1:
+    """Le taux effectif d'une ligne (chantier G) : -1 = exonéré ; seul un taux
+    explicite (1..100) est taxé. 0 n'a plus aucun sens : il n'est jamais taxé
+    (et n'existe plus en base après la migration)."""
+    if tva_taux is None or tva_taux <= 0:
         return 0.0
-    if tva_taux == 0:
-        return config.TVA_TAUX
     return tva_taux / 100
 
 
@@ -61,6 +61,8 @@ def enregistrer_vente(
     chaque ligne dont le produit est un stupéfiant (liste = « stupéfiants »).
     Les doublons d'un même article sont additionnés AVANT la vérification du
     stock : on ne peut jamais vendre plus que ce qui est réellement disponible.
+    Une ligne dont le prix de vente est 0 est REFUSÉE (chantier G) : plus
+    aucune vente ne part à facture nulle.
     Chaque vente validée reçoit une facture interne (compteur local F-AAAA-
     NNNNNNNNN, année de l'horloge Africa/Porto-Novo — pas une MECeF).
 
@@ -112,6 +114,14 @@ def enregistrer_vente(
                 medicament = stock.obtenir_medicament(conn, medicament_id)
             except stock.MedicamentIntrouvable as exc:
                 raise ErreurVente(str(exc)) from exc
+            # Chantier G (issue #17) : une vente dont le prix de vente est 0
+            # partait à facture nulle — elle est désormais refusée, AVANT toute
+            # écriture (la transaction n'a encore rien fait).
+            if medicament["prix_vente_min"] <= 0:
+                raise ErreurVente(
+                    f"« {medicament['nom']} » n'a pas de prix de vente : "
+                    "vente refusée (saisissez d'abord un prix avant de vendre)."
+                )
             # Règle réglementaire : stupéfiants (liste = « stupéfiants »)
             # réservés aux comptes habilités.
             if medicament["liste"] == "stupéfiants" and not autorise_controles:
@@ -250,7 +260,8 @@ def obtenir_vente(conn: sqlite3.Connection, vente_id: int) -> dict:
         (ligne["prix_unitaire_min"] - ligne["prix_achat_min"]) * ligne["quantite"]
         for ligne in lignes
     )
-    # Fiscalité par ligne : chaque ligne a SON taux (figé à la vente, 0 = global).
+    # Fiscalité par ligne : chaque ligne a SON taux (figé à la vente) :
+    # -1 = exonéré, seul un taux explicite (18, 5, …) est taxé (chantier G).
     ht_total, tva_total = 0, 0
     for ligne in lignes:
         ttc_ligne = ligne["prix_unitaire_min"] * ligne["quantite"]

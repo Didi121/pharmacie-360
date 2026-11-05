@@ -457,6 +457,21 @@ l'utilisateur) et la phase 6 est en cours (voir `suivi-progression.md` : **39/45
 
 ## 14. Évolutions du plan (consignées au fil de l'eau)
 
+- **2026-11-05 (issue #17, chantier G)** — Journal figé, TVA, vente sans prix :
+  (1) **journal** : plus de clé étrangère sur `journal.utilisateur_id` + nouvelle
+  colonne `utilisateur_nom` (nom recopié au moment de l'écriture) — supprimer un
+  compte ne change jamais la ligne d'audit (identifiant + nom figés) ; le trigger
+  append-only interdit tout UPDATE de ces colonnes, y compris vers NULL ; migration
+  automatique (table reconstruite, noms recopiés depuis les comptes existants).
+  (2) **sémantique TVA — décision qui prime** : les `tva_taux = 0` existants sont
+  migrés vers **-1 (exonéré)** ; le **défaut d'un médicament neuf est -1** ; la
+  facture applique **uniquement le taux saisi sur le produit** : -1 = exonéré, seul
+  un taux explicite (18, 5, …) est taxé, 0 est refusé avec un message clair. Les
+  lignes de vente figées à 0 reçoivent le taux global en clair (18) : les factures
+  déjà émises gardent exactement leurs chiffres. Web et terminal : « vide = exonéré ».
+  (3) **vente sans prix refusée** : une ligne dont `prix_vente_min` est 0 est refusée
+  avant toute écriture (plus de facture nulle).
+
 - **2026-11-05 (issue #16, chantier F)** — Registre des stupéfiants, append-only :
   la classification réglementaire béninoise remplace le booléen `controle` : champ
   **`liste`** sur le produit (« 1 » = délivrance sur ordonnance, « 2 » = délivrance

@@ -255,6 +255,42 @@ Colonne "Vérifié" à cocher quand le test est écrit ET passe.
 | VEN-12 | `test_vente_de_23h30_utc_compte_pour_le_lendemain_local` | le scénario de l'issue (23 h UTC) | la vente compte pour le lendemain local, pas la veille | ✅ |
 | VEN-13 | `test_rapport_caisse_jour_de_l_horloge` | le « jour » du rapport de caisse | suit l'horloge locale, pas l'UTC | ✅ |
 
+### JOU / TVA / VEN — chantier G (issue #17, tests **automatiques**)
+
+#### JOU — journal figé (`tests/test_journal_compte_supprime.py`)
+
+| ID | Test | Ce qui est vérifié | Résultat attendu | Vérifié |
+|---|---|---|---|---|
+| JOU-01 | `test_colonne_utilisateur_nom_existe` | la colonne du nom figé | présente sur la table journal | ✅ |
+| JOU-02 | `test_journal_sans_cle_etrangere_sur_utilisateur_id` | le schéma du journal | plus de REFERENCES utilisateurs | ✅ |
+| JOU-03 | `test_update_utilisateur_id_vers_null_refuse` | l'UPDATE vers NULL | refusé par le trigger append-only | ✅ |
+| JOU-04 | `test_update_utilisateur_id_vers_un_autre_refuse` | l'UPDATE vers un autre identifiant | refusé | ✅ |
+| JOU-05 | `test_update_utilisateur_nom_refuse` | l'UPDATE du nom figé | refusé | ✅ |
+| JOU-06 | `test_suppression_compte_conserve_identifiant_et_nom` | la suppression du compte auteur | la ligne d'audit reste identique (id + nom figés), le filtre par auteur la retrouve | ✅ |
+| JOU-07 | `test_ligne_systeme_sans_auteur` | une entrée du système (id NULL) | affichée « — » | ✅ |
+| JOU-08 | `test_migration_reconstruit_le_journal_sans_fk` | une ancienne base (FK ON DELETE SET NULL) | table reconstruite sans FK, noms recopiés, suppression du compte sans effet | ✅ |
+
+#### TVA — sémantique du taux (`tests/test_tva_exoneree_et_vente_sans_prix.py` + API)
+
+| ID | Test | Ce qui est vérifié | Résultat attendu | Vérifié |
+|---|---|---|---|---|
+| TVA-01 | `test_taux_ligne_exonere_et_taux_explicites` | le taux effectif | -1 → 0 ; 18 → 0,18 ; 5 → 0,05 ; 0 jamais taxé | ✅ |
+| TVA-02 | `test_defaut_medicament_neuf_exonere` | le défaut d'un produit neuf | `tva_taux = -1` | ✅ |
+| TVA-03 | `test_taux_zero_refuse_avec_message_clair` | la saisie de 0 | refusée (message français) | ✅ |
+| TVA-04 | `test_facture_exoneree_sans_tva` | une vente exonérée | TVA 0, HT = TTC | ✅ |
+| TVA-05 | `test_facture_taxe_uniquement_le_taux_explicite` | un taux explicite (18) | TVA calculée au taux saisi | ✅ |
+| TVA-06 | `test_migration_produits_zero_vers_exoneres` | une ancienne base (0) | produit → -1 ; ligne figée → 18 ; chiffres de l'ancienne facture inchangés | ✅ |
+| TVA-07 | `test_tva_par_produit` (API) | défaut, -1, 18, 5 et refus de 0 | défaut et -1 exonérés ; 18 et 5 taxés ; 0 → 400 | ✅ |
+| TVA-08 | `test_facture_fiscale_ht_tva_marge` (API) | la facture avec taux explicite 18 | HT / TVA / marge exacts | ✅ |
+
+#### VEN — vente sans prix
+
+| ID | Test | Ce qui est vérifié | Résultat attendu | Vérifié |
+|---|---|---|---|---|
+| VEN-14 | `test_vente_sans_prix_refusee` | une vente dont `prix_vente_min = 0` | refusée avant toute écriture (vente, stock, audit) | ✅ |
+| VEN-15 | `test_vente_panier_mixte_sans_prix_rien_n_est_ecrit` | un panier avec une ligne à 0 | toute la vente refusée, stock intact | ✅ |
+| VEN-16 | `test_vente_sans_prix_refusee_api` (API) | la route de vente | 400 avec message en français | ✅ |
+
 ### TUI — client terminal (phase 3, tests **manuels** sur le PC)
 
 | ID | Scénario | Comment vérifier | Vérifié |

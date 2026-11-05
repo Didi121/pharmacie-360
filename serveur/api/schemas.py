@@ -63,7 +63,7 @@ class DemandeMedicament(BaseModel):
     numero_lot: str = Field(default="", max_length=100)
     date_peremption: str = Field(default="", max_length=10)
     liste: str = Field(default="", max_length=12)
-    tva_taux: int = Field(default=0, ge=-1, le=100)
+    tva_taux: int = Field(default=-1, ge=-1, le=100)
     dci: str = Field(default="", max_length=500)
 
 
