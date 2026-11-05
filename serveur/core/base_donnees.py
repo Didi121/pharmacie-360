@@ -183,6 +183,11 @@ def _migrations(conn: sqlite3.Connection) -> None:
                 "UPDATE medicaments SET liste = ? WHERE controle = 0 AND liste = ''",
                 (LISTE_PAR_DEFAUT_IMPORT,),
             )
+        # SQLite ignore PRAGMA foreign_keys=OFF s'il y a déjà une transaction
+        # ouverte (les ALTER / UPDATE ci-dessus en ont ouvert une). Il faut
+        # valider d'abord, sinon le DROP TABLE medicaments échoue à cause des
+        # lots / ventes / commandes qui référencent encore l'ancienne table.
+        conn.commit()
         conn.execute("PRAGMA foreign_keys=OFF")
         try:
             conn.execute(DDL_MEDICAMENTS_NOUVEAU)
@@ -197,6 +202,7 @@ def _migrations(conn: sqlite3.Connection) -> None:
             )
             conn.execute("DROP TABLE medicaments")
             conn.execute("ALTER TABLE medicaments_nouvelle RENAME TO medicaments")
+            conn.commit()
         finally:
             conn.execute("PRAGMA foreign_keys=ON")
     elif "liste" not in colonnes_medicaments:
@@ -219,6 +225,7 @@ def _migrations(conn: sqlite3.Connection) -> None:
         "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'utilisateurs'"
     ).fetchone()
     if sql_table and "assistant" not in (sql_table["sql"] or ""):
+        conn.commit()
         conn.execute("PRAGMA foreign_keys=OFF")
         try:
             conn.execute(DDL_UTILISATEURS_NOUVEAU)
@@ -232,6 +239,7 @@ def _migrations(conn: sqlite3.Connection) -> None:
             )
             conn.execute("DROP TABLE utilisateurs")
             conn.execute("ALTER TABLE utilisateurs_nouvelle RENAME TO utilisateurs")
+            conn.commit()
         finally:
             conn.execute("PRAGMA foreign_keys=ON")
     # Table lots : au premier démarrage, chaque article qui a encore un stock
