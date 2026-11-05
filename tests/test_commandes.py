@@ -64,12 +64,46 @@ def test_suggestion_propose_les_produits_sous_seuil(tmp_path, monkeypatch):
     assert suggestions[0]["a_commander"] == 18
 
 
-def test_suggestion_ignore_sans_fournisseur(tmp_path, monkeypatch):
+def test_suggestion_ignore_catalogue_fantome(tmp_path, monkeypatch):
+    """Import BDPM sans lot ni vente ni fournisseur : pas dans les suggestions."""
     client, jeton = _contexte(tmp_path, monkeypatch)
     client.post("/api/medicaments", headers=_entetes(jeton), json={
         "code": "SANS-F", "nom": "X", "prix_achat_min": 0, "prix_vente_min": 0,
         "stock": 0, "seuil_alerte": 10})
     assert client.get("/api/suggestions", headers=_entetes(jeton)).json() == []
+
+
+def test_suggestion_sans_fournisseur_si_stock(tmp_path, monkeypatch):
+    """Un article en stock bas apparaît même sans fournisseur déjà rattaché."""
+    client, jeton = _contexte(tmp_path, monkeypatch)
+    r = client.post("/api/medicaments", headers=_entetes(jeton), json={
+        "code": "LIBRE", "nom": "Amoxi", "prix_achat_min": 100, "prix_vente_min": 200,
+        "stock": 2, "seuil_alerte": 10})
+    assert r.status_code == 201
+    suggestions = client.get("/api/suggestions", headers=_entetes(jeton)).json()
+    assert len(suggestions) == 1
+    assert suggestions[0]["code"] == "LIBRE"
+    assert suggestions[0]["fournisseur_id"] is None
+    assert suggestions[0]["a_commander"] == 18
+
+
+def test_commande_chez_ubipharm_sans_rattachement_prealable(tmp_path, monkeypatch):
+    client, jeton = _contexte(tmp_path, monkeypatch)
+    fournisseurs = client.get("/api/fournisseurs", headers=_entetes(jeton)).json()
+    ubi = next(f["id"] for f in fournisseurs if f["nom"] == "UBIPHARM")
+    med = client.post("/api/medicaments", headers=_entetes(jeton), json={
+        "code": "CIP-U", "nom": "Sirop", "prix_achat_min": 50, "prix_vente_min": 100,
+        "stock": 1, "seuil_alerte": 5}).json()["id"]
+    r = client.post("/api/commandes", headers=_entetes(jeton), json={
+        "fournisseur_id": ubi,
+        "lignes": [{"medicament_id": med, "quantite": 9}],
+        "memoriser_fournisseur": True,
+    })
+    assert r.status_code == 201
+    assert r.json()["fournisseur_nom"] == "UBIPHARM"
+    fiche = client.get("/api/medicaments", headers=_entetes(jeton)).json()
+    article = next(m for m in fiche if m["id"] == med)
+    assert article["fournisseur_id"] == ubi
 
 
 def test_cycle_commande_brouillon_envoyee_recue(tmp_path, monkeypatch):

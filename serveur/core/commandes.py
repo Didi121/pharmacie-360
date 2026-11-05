@@ -1,8 +1,9 @@
 """Commandes fournisseurs : préparation, envoi, réception, suggestions.
 
-La suggestion de fin de journée propose, pour chaque produit rattaché à un
-fournisseur, la quantité à commander pour couvrir le besoin estimé :
-besoin = max(seuil d'alerte × 2, ventes des 7 derniers jours).
+La suggestion de fin de journée propose la quantité à commander pour couvrir
+le besoin estimé : besoin = max(seuil d'alerte × 2, ventes des 7 derniers jours).
+Le fournisseur se choisit à la validation (UBIPHARM, LABOREX…), pas obligatoirement
+avant sur la fiche produit.
 """
 from __future__ import annotations
 
@@ -24,17 +25,20 @@ class ErreurCommande(Exception):
 def suggestions(conn: sqlite3.Connection) -> list[dict]:
     """Les produits à commander, avec la quantité suggérée.
 
-    Seuls les produits rattachés à un fournisseur sont proposés (on ne peut
-    commander que chez un fournisseur connu).
+    Un produit sans fournisseur apparaît quand même : l'opérateur choisit le
+    grossiste au moment de valider. Les références du catalogue jamais reçues,
+    jamais vendues et sans fournisseur (import BDPM fantôme) sont exclues pour
+    ne pas noyer l'écran sous 12 000 lignes.
     """
     lignes = conn.execute(
         f"""
         SELECT m.id, m.code, m.nom, {_stock_lots('m')} AS stock, m.seuil_alerte,
                m.fournisseur_id, f.nom AS fournisseur_nom,
                COALESCE(SUM(CASE WHEN v.statut = 'validee' AND v.cree_le >= datetime('now', '-7 days')
-                                 THEN l.quantite ELSE 0 END), 0) AS ventes_7j
+                                 THEN l.quantite ELSE 0 END), 0) AS ventes_7j,
+               EXISTS (SELECT 1 FROM lots lo WHERE lo.medicament_id = m.id) AS a_deja_eu_lot
         FROM medicaments m
-        JOIN fournisseurs f ON f.id = m.fournisseur_id
+        LEFT JOIN fournisseurs f ON f.id = m.fournisseur_id
         LEFT JOIN lignes_vente l ON l.medicament_id = m.id
         LEFT JOIN ventes v ON v.id = l.vente_id
         GROUP BY m.id
@@ -47,6 +51,14 @@ def suggestions(conn: sqlite3.Connection) -> list[dict]:
         a_commander = max(0, besoin - ligne["stock"])
         if a_commander <= 0:
             continue
+        # Catalogue importé jamais touché : pas dans les suggestions.
+        if (
+            ligne["fournisseur_id"] is None
+            and ligne["ventes_7j"] == 0
+            and ligne["stock"] == 0
+            and not ligne["a_deja_eu_lot"]
+        ):
+            continue
         resultat.append({
             "medicament_id": ligne["id"],
             "code": ligne["code"],
@@ -57,7 +69,7 @@ def suggestions(conn: sqlite3.Connection) -> list[dict]:
             "besoin": besoin,
             "a_commander": a_commander,
             "fournisseur_id": ligne["fournisseur_id"],
-            "fournisseur_nom": ligne["fournisseur_nom"],
+            "fournisseur_nom": ligne["fournisseur_nom"] or "",
         })
     return resultat
 
@@ -70,8 +82,13 @@ def creer_commande(
     lignes: list[dict],
     *,
     utilisateur_id: int | None = None,
+    memoriser_fournisseur: bool = False,
 ) -> dict:
-    """Crée une commande « brouillon » chez un fournisseur."""
+    """Crée une commande « brouillon » chez un fournisseur.
+
+    Si memoriser_fournisseur est vrai, chaque article de la commande reçoit
+    ce fournisseur comme fournisseur habituel (prochaines suggestions).
+    """
     fournisseur = conn.execute(
         "SELECT * FROM fournisseurs WHERE id = ?", (fournisseur_id,)
     ).fetchone()
@@ -103,6 +120,12 @@ def creer_commande(
                 "INSERT INTO lignes_commande (commande_id, medicament_id, quantite) VALUES (?, ?, ?)",
                 (commande_id, medicament_id, quantite),
             )
+            if memoriser_fournisseur:
+                conn.execute(
+                    "UPDATE medicaments SET fournisseur_id = ?, modifie_le = datetime('now') "
+                    "WHERE id = ?",
+                    (fournisseur_id, medicament_id),
+                )
         journaliser_sans_commit(
             conn, utilisateur_id, "creation_commande",
             f"Commande n°{commande_id} chez « {fournisseur['nom']} » ({len(lignes)} ligne(s))",

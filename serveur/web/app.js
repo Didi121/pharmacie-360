@@ -725,22 +725,46 @@ async function supprimerFournisseur(identifiant, bouton) {
 // --- Commandes fournisseurs + suggestion de fin de journée ---------------------
 let suggestionsCache = [];
 
+let fournisseursSuggestions = [];
+
+function optionsFournisseursSuggestion(selectionId) {
+  const vide = "<option value=''>Choisir le grossiste…</option>";
+  return vide + fournisseursSuggestions.map((f) => (
+    "<option value='" + f.id + "'" +
+    (selectionId && String(selectionId) === String(f.id) ? " selected" : "") +
+    ">" + echapper(f.nom) + "</option>"
+  )).join("");
+}
+
 async function chargerCommandes() {
   $("resultat-commandes").textContent = "";
   try {
-    suggestionsCache = await api("/suggestions");
+    const [suggestions, commandes, fournisseurs] = await Promise.all([
+      api("/suggestions"),
+      api("/commandes"),
+      api("/fournisseurs"),
+    ]);
+    suggestionsCache = suggestions;
+    fournisseursSuggestions = fournisseurs;
+    $("import-fournisseur").innerHTML = "<option value=''>Fournisseur…</option>" +
+      fournisseurs.map((f) => "<option value='" + f.id + "'>" + echapper(f.nom) + "</option>").join("");
+
     $("liste-suggestions").innerHTML = suggestionsCache.map((s) => (
-      "<li><div class='infos'><div class='nom'>" + echapper(s.nom) + "</div>" +
+      "<li class='suggestion-ligne' data-medicament='" + s.medicament_id + "'>" +
+      "<label class='case-a-cocher'><input type='checkbox' data-inclure-suggestion checked title='Commander'></label>" +
+      "<div class='infos'><div class='nom'>" + echapper(s.nom) + " <span class='detail'>(" + echapper(s.code) + ")</span></div>" +
       "<div class='detail'>stock " + s.stock + " · ventes 7 j : " + s.ventes_7j +
-      " · besoin " + s.besoin + " · fournisseur : " + echapper(s.fournisseur_nom) + "</div></div>" +
-      "<span class='stock-faible'>+ " + s.a_commander + "</span></li>"
+      " · besoin " + s.besoin + "</div>" +
+      "<div class='champs-suggestion'>" +
+      "<input type='number' min='1' class='saisie-quantite' data-qte-suggestion value='" + s.a_commander + "' title='Quantité'>" +
+      "<select data-fournisseur-suggestion>" + optionsFournisseursSuggestion(s.fournisseur_id) + "</select>" +
+      "</div></div></li>"
     )).join("");
     if (suggestionsCache.length === 0) {
       $("liste-suggestions").innerHTML = "<li class='sous-titre'>Rien à commander : le stock couvre les besoins 🎉</li>";
     }
     $("bouton-creer-commandes").classList.toggle("cache", suggestionsCache.length === 0);
 
-    const commandes = await api("/commandes");
     $("liste-commandes").innerHTML = commandes.map((c) => (
       "<li class='" + (c.statut === "recue" ? "vente-annulee" : "") + "'>" +
       "<div class='infos'><div class='nom'>n° " + c.id + " · " + echapper(c.fournisseur_nom) + "</div>" +
@@ -756,33 +780,55 @@ async function chargerCommandes() {
     if (commandes.length === 0) {
       $("liste-commandes").innerHTML = "<li class='sous-titre'>Aucune commande pour l'instant.</li>";
     }
-
-    // menu des fournisseurs pour l'import CSV
-    const fournisseurs = await api("/fournisseurs");
-    $("import-fournisseur").innerHTML = "<option value=''>Fournisseur…</option>" +
-      fournisseurs.map((f) => "<option value='" + f.id + "'>" + echapper(f.nom) + "</option>").join("");
   } catch (erreur) {
     afficherToast(erreur.message, true);
   }
 }
 
 async function creerCommandesSuggestions() {
-  // Groupe les suggestions par fournisseur : une commande par fournisseur.
+  // L'opérateur a ajusté / refusé / choisi le grossiste ligne par ligne.
   const parFournisseur = {};
-  for (const s of suggestionsCache) {
-    (parFournisseur[s.fournisseur_id] = parFournisseur[s.fournisseur_id] || []).push(s);
+  const noms = {};
+  for (const li of document.querySelectorAll("#liste-suggestions .suggestion-ligne")) {
+    const inclure = li.querySelector("[data-inclure-suggestion]");
+    if (!inclure || !inclure.checked) continue;
+    const quantite = parseInt(li.querySelector("[data-qte-suggestion]").value, 10);
+    const fournisseurId = parseInt(li.querySelector("[data-fournisseur-suggestion]").value, 10);
+    const medicamentId = parseInt(li.dataset.medicament, 10);
+    if (!quantite || quantite <= 0) {
+      afficherToast("Quantité invalide sur une ligne cochée.", true);
+      return;
+    }
+    if (!fournisseurId) {
+      afficherToast("Choisissez un grossiste pour chaque ligne cochée (UBIPHARM, LABOREX…).", true);
+      return;
+    }
+    const select = li.querySelector("[data-fournisseur-suggestion]");
+    const nom = select.options[select.selectedIndex].textContent;
+    noms[fournisseurId] = nom;
+    (parFournisseur[fournisseurId] = parFournisseur[fournisseurId] || []).push({
+      medicament_id: medicamentId,
+      quantite,
+    });
   }
+  const ids = Object.keys(parFournisseur);
+  if (ids.length === 0) {
+    afficherToast("Aucune ligne sélectionnée.", true);
+    return;
+  }
+  const memoriser = $("memoriser-fournisseur-suggestions").checked;
   const crees = [];
-  for (const [fournisseurId, items] of Object.entries(parFournisseur)) {
+  for (const fournisseurId of ids) {
     try {
       await api("/commandes", {
         method: "POST",
         body: JSON.stringify({
           fournisseur_id: parseInt(fournisseurId, 10),
-          lignes: items.map((s) => ({ medicament_id: s.medicament_id, quantite: s.a_commander })),
+          lignes: parFournisseur[fournisseurId],
+          memoriser_fournisseur: memoriser,
         }),
       });
-      crees.push(items[0].fournisseur_nom);
+      crees.push(noms[fournisseurId]);
     } catch (erreur) {
       afficherToast(erreur.message, true);
       return;

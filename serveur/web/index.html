@@ -138,9 +138,10 @@
       <div id="vue-commandes" class="vue-interne cache">
         <h2>📦 Commandes fournisseurs</h2>
         <h3>💡 Suggestion de fin de journée</h3>
-        <p class="sous-titre">Produits à réapprovisionner (besoin = max(seuil × 2, ventes sur 7 jours)).</p>
+        <p class="sous-titre">Liste complète à ajuster : cochez, changez la quantité, choisissez le grossiste (UBIPHARM, LABOREX…), puis validez. Pas besoin d'ouvrir chaque fiche produit avant.</p>
         <ul id="liste-suggestions" class="liste"></ul>
-        <button id="bouton-creer-commandes" class="principal">📦 Créer les commandes (une par fournisseur)</button>
+        <label class="case-a-cocher"><input type="checkbox" id="memoriser-fournisseur-suggestions" checked> Mémoriser le fournisseur choisi sur la fiche produit</label>
+        <button id="bouton-creer-commandes" class="principal">📦 Valider et créer les commandes</button>
         <button id="bouton-export-suggestions">⬇ Exporter les suggestions (CSV)</button>
         <p id="resultat-commandes" class="sous-titre"></p>
         <h3>➕ Importer une commande (CSV : <code>code;quantite</code>)</h3>

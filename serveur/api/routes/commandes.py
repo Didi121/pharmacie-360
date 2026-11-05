@@ -55,6 +55,7 @@ def creer(
             conn, demande.fournisseur_id,
             [ligne.model_dump() for ligne in demande.lignes],
             utilisateur_id=autorise["id"],
+            memoriser_fournisseur=demande.memoriser_fournisseur,
         )
     except commandes.ErreurCommande as exc:
         raise HTTPException(

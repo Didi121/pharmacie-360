@@ -160,6 +160,7 @@ class LigneCommande(BaseModel):
 class DemandeCommande(BaseModel):
     fournisseur_id: int = Field(gt=0)
     lignes: list[LigneCommande] = Field(min_length=1)
+    memoriser_fournisseur: bool = False
 
 
 class DemandeStatutCommande(BaseModel):
