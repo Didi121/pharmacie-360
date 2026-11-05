@@ -133,6 +133,11 @@ Colonne "Vérifié" à cocher quand le test est écrit ET passe.
 | API-21 | `test_inactivite_refusee_par_le_serveur` | l'inactivité est jugée par le serveur | `derniere_activite` dépassée → 401 « expirée » | ✅ |
 | API-22 | `test_chaque_requete_rafraichit_derniere_activite` | chaque requête rafraîchit `derniere_activite` | la valeur change | ✅ |
 | API-23 | `test_connexion_cree_et_nettoie_les_sessions` | la connexion crée une ligne par jeton et clôture les expirées | 3 lignes, l'expirée clôturée, l'ancien jeton expiré → 401 | ✅ |
+| API-24 | `test_reception_deux_lots_meme_produit` | deux lignes de réception du même produit (chantier J) | deux lots distincts, stock = somme, une entrée de journal par lot | ✅ |
+| API-25 | `test_reception_quantite_negative_ou_nulle_refusee` | un lot à quantité 0 est refusé | 422, rien n'entre en stock (tout ou rien) | ✅ |
+| API-26 | `test_medicaments_renvoie_fournisseur_id_et_nom` | `GET /api/medicaments` renvoie le fournisseur | `fournisseur_id` et `fournisseur_nom` corrects | ✅ |
+| API-27 | `test_medicament_sans_fournisseur_fournisseur_nom_vide` | un article sans fournisseur | `fournisseur_nom` vide, aucune erreur | ✅ |
+| API-28 | `test_terminal_deux_entrees_creent_deux_lots` | deux entrées successives du terminal | deux lots distincts, stock = somme | ✅ |
 
 ### ANA — Analyses et exports des ventes (issue #8, tests **automatiques**)
 
@@ -229,6 +234,7 @@ Colonne "Vérifié" à cocher quand le test est écrit ET passe.
 | TUI-06 | Une vente complète fonctionne | panier → encaissement → le stock affiché diminue | ✅ |
 | TUI-07 | L'interface ne se fige jamais | pendant un appel réseau lent, l'écran reste réactif (vérifié automatiquement : réponse 0,4 s pendant un appel de 2 s) | ✅ |
 | TUI-08 | Cohérence avec le web | une vente au terminal est visible sur le web (et inversement) | ✅ |
+| TUI-09 | `test_terminal_entree_vide_lot_pour_le_lot_suivant` (chantier J) | après une entrée, lot/péremption se vident (le lot suivant du même article se saisit sans re-soumettre le précédent) | champs vidés, sélection et quantité conservées | ✅ |
 
 ### WEB — client web (phase 4, tests **manuels**) — vérifiés dans un vrai navigateur (Firefox headless 360 px, `scripts/verifier_web.py`) ; à reconfirmer au doigt sur ton téléphone
 
@@ -242,6 +248,7 @@ Colonne "Vérifié" à cocher quand le test est écrit ET passe.
 | WEB-06 | Mise en page étroite | aucun défilement horizontal, boutons larges | ✅ |
 | WEB-07 | Temps réel | une vente faite au terminal apparaît sur le web sans recharger la page | ✅ |
 | WEB-08 | Session côté serveur (chantier C) | le jeton est dans `sessionStorage` (pas `localStorage`) ; la déconnexion révoque la session ; un onglet rouvert redemande la connexion ; un jeton révoqué répond 401 | ✅ |
+| WEB-09 | Réception multi-lots (chantier J) | CSV à deux lignes du même code → deux lignes de lot ; « + Ajouter un lot » ; total reçu comparé au commandé (⚠ si différent) ; validation → un lot par ligne dans la base temporaire | ✅ |
 
 ### IA — assistant (phase 5)
 

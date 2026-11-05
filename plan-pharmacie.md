@@ -457,6 +457,21 @@ l'utilisateur) et la phase 6 est en cours (voir `suivi-progression.md` : **39/45
 
 ## 14. Évolutions du plan (consignées au fil de l'eau)
 
+- **2026-11-05 (issue #30, chantier J)** — Réception multi-lots par produit :
+  le backend `receptionner_commande` acceptait déjà plusieurs lignes pour un même
+  produit ; **l'écran web** (`ouvrirReception`) propose maintenant, pour chaque ligne
+  de commande, un bouton **« + Ajouter un lot »** (lot, péremption, quantité par lot),
+  affiche le **total reçu par produit comparé au commandé** (⚠ si différent, jamais
+  bloquant tant que chaque quantité > 0) et la validation **envoie une ligne par lot**.
+  Le **CSV de réception** (`code;quantite;lot;peremption`) crée **un lot par ligne du
+  même code** (plus d'écrasement de la ligne précédente), documenté dans l'aide du
+  formulaire. **Terminal** : l'écran d'entrée en stock accepte un lot par entrée
+  (répéter pour plusieurs lots du même article, expliqué à l'écran) et vide
+  lot/péremption après chaque entrée réussie (pas de re-soumission du lot précédent
+  par mégarde). **Fournisseur** : `GET /api/medicaments` renvoie **`fournisseur_nom`**
+  (jointure `fournisseurs`) en plus de `fournisseur_id`, affiché dans la liste stock,
+  les entrées et le détail produit du web.
+
 - **2026-11-05 (issue #13, chantier C)** — Sessions révocables côté serveur :
   **table `sessions`** (`utilisateur_id`, `jti`, `expire_le`, `revoquee_le`,
   `derniere_activite`), créée automatiquement au démarrage sur les bases existantes

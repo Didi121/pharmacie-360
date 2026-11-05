@@ -283,6 +283,7 @@ async function chargerStock() {
         "<li>" +
         "<div class='infos'><div class='nom'>" + echapper(m.nom) + "</div>" +
         "<div class='detail'>" + echapper(m.code) + (m.forme ? " · " + echapper(m.forme) : "") +
+        (m.fournisseur_nom ? " · fournisseur : " + echapper(m.fournisseur_nom) : "") +
         " · stock : <span data-stock='" + m.id + "'>" + m.stock + "</span></div></div>" +
         "<span class='prix" + faible + "'>" + formaterPrix(m.prix_vente_min) + "</span>" +
         "<button class='bouton-ajouter' data-ajouter='" + m.id + "' title='Ajouter au panier'>➕</button>" +
@@ -315,7 +316,7 @@ async function chargerEntrees() {
       "<li>" +
       "<div class='infos'><div class='nom'>" + echapper(m.nom) + "</div>" +
       "<div class='detail'>" + echapper(m.code) + " · stock actuel : " + m.stock +
-      (m.fournisseur_id ? " · fournisseur n°" + m.fournisseur_id : "") +
+      (m.fournisseur_nom ? " · fournisseur : " + echapper(m.fournisseur_nom) : "") +
       (m.numero_lot ? " · lot " + echapper(m.numero_lot) : "") +
       (m.date_peremption ? " · péremption " + m.date_peremption : "") + "</div></div>" +
       "<div class='champs-entree'>" +
@@ -504,6 +505,7 @@ async function chargerProduits() {
         " · vente " + formaterPrix(m.prix_vente_min) +
         (avecCouts ? " · marge " + formaterPrix(marge) + " (" + margePourcent + " %)" : "") +
         " · stock " + m.stock + " (seuil " + m.seuil_alerte + ")" +
+        (m.fournisseur_nom ? " · fournisseur : " + echapper(m.fournisseur_nom) : "") +
         (m.numero_lot ? " · lot " + echapper(m.numero_lot) : "") +
         (m.date_peremption ? " · péremption " + m.date_peremption : "") +
         "</div></div>" +
@@ -821,23 +823,59 @@ async function chargerDetailCommande(identifiant) {
   }
 }
 
-// --- Réception guidée (quantités réelles + lot/péremption) --------------------
+// --- Réception guidée (quantités réelles + lot/péremption, un ou plusieurs lots) --
+function htmlLigneLot(valeurs) {
+  // Une ligne de lot : quantité + n° de lot + péremption. Chaque lot reçu
+  // devient une ligne distincte envoyée au backend (un lot par ligne).
+  valeurs = valeurs || {};
+  return (
+    "<div class='lot-reception' data-lot-reception>" +
+    "<input class='saisie-quantite' type='number' min='1' value='" + (valeurs.quantite || "") + "' data-quantite-reception>" +
+    "<input class='saisie-lot' placeholder='N° lot' value='" + echapper(valeurs.numero_lot || "") + "' data-champ-lot-reception>" +
+    "<input class='saisie-peremption' type='date' value='" + (valeurs.date_peremption || "") + "' data-peremption-reception>" +
+    "</div>"
+  );
+}
+
+function majTotalReception(ligne) {
+  // Le total reçu de la ligne, comparé au commandé : avertissement (⚠) si
+  // différent, jamais bloquant (seule chaque quantité > 0 est exigée).
+  const commande = parseInt(ligne.dataset.commande, 10) || 0;
+  let total = 0;
+  for (const champ of ligne.querySelectorAll("[data-quantite-reception]")) {
+    total += parseInt(champ.value || "0", 10);
+  }
+  const affichage = ligne.querySelector("[data-total-reception]");
+  if (!affichage) return;
+  affichage.textContent = "reçu : " + total + " / commandé " + commande + (total === commande ? " ✓" : " ⚠");
+  affichage.className = "total-reception" + (total === commande ? "" : " avertissement");
+}
+
+function ajouterLot(identifiant) {
+  // Une ligne de lot de plus pour le produit (commande reçue en plusieurs lots).
+  const ligne = document.querySelector('[data-ligne-reception][data-medicament="' + identifiant + '"]');
+  if (!ligne) return;
+  ligne.querySelector(".lots-reception").insertAdjacentHTML("beforeend", htmlLigneLot({}));
+  majTotalReception(ligne);
+}
+
 async function ouvrirReception(identifiant) {
   try {
     const c = await api("/commandes/" + identifiant);
     $("reception-commande").innerHTML =
       "<div class='carte' id='reception-formulaire'>" +
       "<h3>📥 Réception de la commande n° " + c.id + " — " + echapper(c.fournisseur_nom) + "</h3>" +
-      "<p class='sous-titre'>Saisir la quantité réellement livrée, le lot et la péremption.</p>" +
-      "<label>Remplir depuis un CSV (code;quantite;lot;peremption) : <input type='file' id='fichier-reception' accept='.csv,text/csv'></label>" +
+      "<p class='sous-titre'>Saisir la quantité réellement livrée, le lot et la péremption. " +
+      "Un article reçu en plusieurs lots : « + Ajouter un lot ».</p>" +
+      "<label>Remplir depuis un CSV (code;quantite;lot;peremption) — plusieurs lignes du même code créent plusieurs lots : " +
+      "<input type='file' id='fichier-reception' accept='.csv,text/csv'></label>" +
       c.lignes.map((l) => (
-        "<li class='detail' data-ligne-reception data-medicament='" + l.medicament_id + "'>" +
+        "<li class='detail' data-ligne-reception data-medicament='" + l.medicament_id + "' data-commande='" + l.quantite + "'>" +
         "<div class='nom'>" + echapper(l.nom) + " (" + echapper(l.code) + ") — commandé : " + l.quantite + "</div>" +
-        "<div class='champs-entree'>" +
-        "<input class='saisie-quantite' type='number' min='1' value='" + l.quantite + "' data-quantite-reception> " +
-        "<input class='saisie-lot' placeholder='N° lot' data-lot-reception> " +
-        "<input class='saisie-peremption' type='date' data-peremption-reception>" +
-        "</div></li>"
+        "<div class='lots-reception'>" + htmlLigneLot({ quantite: l.quantite }) + "</div>" +
+        "<div class='total-reception' data-total-reception>reçu : " + l.quantite + " / commandé " + l.quantite + " ✓</div>" +
+        "<button class='bouton-lot' data-ajouter-lot='" + l.medicament_id + "'>+ Ajouter un lot</button>" +
+        "</li>"
       )).join("") +
       "<button id='bouton-valider-reception' class='principal' data-commande='" + c.id + "'>✅ Valider la réception (entrée en stock)</button>" +
       "<button onclick=\"document.getElementById('reception-commande').innerHTML=''\">✕ Fermer</button>" +
@@ -849,26 +887,45 @@ async function ouvrirReception(identifiant) {
 }
 
 async function validerReception(identifiant) {
+  // Une ligne envoyée PAR LOT : le backend traite chaque lot séparément.
+  // Une ligne de lot entièrement vide est ignorée ; un lot rempli exige une
+  // quantité > 0. Un total différent du commandé avertit, sans bloquer.
   const lignes = [];
+  let ecart = false;
   for (const bloc of document.querySelectorAll("[data-ligne-reception]")) {
-    const quantite = parseInt(bloc.querySelector("[data-quantite-reception]").value, 10);
-    if (!quantite || quantite <= 0) {
-      afficherToast("Quantité invalide pour une ligne.", true);
-      return;
+    const commande = parseInt(bloc.dataset.commande, 10) || 0;
+    let total = 0;
+    for (const lotBloc of bloc.querySelectorAll("[data-lot-reception]")) {
+      const quantiteTexte = lotBloc.querySelector("[data-quantite-reception]").value.trim();
+      const lot = lotBloc.querySelector("[data-champ-lot-reception]").value.trim();
+      const peremption = lotBloc.querySelector("[data-peremption-reception]").value;
+      if (!quantiteTexte && !lot && !peremption) continue;  // ligne de lot inutilisée
+      const quantite = parseInt(quantiteTexte, 10);
+      if (!quantite || quantite <= 0) {
+        afficherToast("Quantité invalide pour un lot (chaque lot reçu doit être > 0).", true);
+        return;
+      }
+      total += quantite;
+      lignes.push({
+        medicament_id: parseInt(bloc.dataset.medicament, 10),
+        quantite,
+        numero_lot: lot,
+        date_peremption: peremption,
+      });
     }
-    lignes.push({
-      medicament_id: parseInt(bloc.dataset.medicament, 10),
-      quantite,
-      numero_lot: bloc.querySelector("[data-lot-reception]").value.trim(),
-      date_peremption: bloc.querySelector("[data-peremption-reception]").value,
-    });
+    if (total !== commande) ecart = true;
+  }
+  if (lignes.length === 0) {
+    afficherToast("Aucun lot saisi : rien à réceptionner.", true);
+    return;
   }
   try {
     await api("/commandes/" + identifiant + "/receptionner", {
       method: "POST",
       body: JSON.stringify({ lignes }),
     });
-    afficherToast("Réception enregistrée — stock entré ✓");
+    afficherToast("Réception enregistrée — stock entré ✓" +
+      (ecart ? " (quantité différente du commandé : avertissement non bloquant)" : ""));
     $("reception-commande").innerHTML = "";
     chargerCommandes();
   } catch (erreur) {
@@ -942,33 +999,44 @@ async function importerCommandeCsv() {
 }
 
 async function importerReceptionCsv(evenement) {
-  // Remplit le formulaire de réception depuis code;quantite;lot;peremption
+  // Remplit le formulaire de réception depuis code;quantite;lot;peremption.
+  // Plusieurs lignes du même code = plusieurs lots : la première ligne du CSV
+  // remplit la première ligne de lot du produit, chaque ligne suivante du même
+  // code AJOUTE une ligne de lot (jamais d'écrasement).
   const fichier = evenement.target.files[0];
   if (!fichier) return;
   const texte = await fichier.text();
   const lignes = parserCsv(texte);
   const blocs = document.querySelectorAll("[data-ligne-reception]");
-  const parMedicament = new Map();
-  // On retrouve le code de chaque ligne via la commande courante (déjà chargée dans chargerCommandes ? non : recharger).
+  let commande = null;
   try {
-    const commande = await api("/commandes/" + $("bouton-valider-reception").dataset.commande);
-    for (const l of commande.lignes) {
-      parMedicament.set(String(l.medicament_id), l);
-    }
+    commande = await api("/commandes/" + $("bouton-valider-reception").dataset.commande);
   } catch (_) { /* formulaire déjà fermé */ }
-  let remplis = 0;
-  for (const [code, quantite, lot, peremption] of lignes) {
+  const codeVersBloc = new Map();
+  if (commande) {
     for (const bloc of blocs) {
-      const commandeLigne = parMedicament.get(bloc.dataset.medicament);
-      if (commandeLigne && commandeLigne.code === code) {
-        bloc.querySelector("[data-quantite-reception]").value = quantite || "";
-        bloc.querySelector("[data-lot-reception]").value = lot || "";
-        bloc.querySelector("[data-peremption-reception]").value = peremption || "";
-        remplis += 1;
-        break;
-      }
+      const ligne = commande.lignes.find((l) => String(l.medicament_id) === bloc.dataset.medicament);
+      if (ligne) codeVersBloc.set(ligne.code, bloc);
     }
   }
+  const dejaPose = new Map();   // bloc → nombre de lignes CSV déjà posées dessus
+  let remplis = 0;
+  for (const [code, quantite, lot, peremption] of lignes) {
+    const bloc = codeVersBloc.get(code);
+    if (!bloc) continue;
+    const numero = dejaPose.get(bloc) || 0;
+    let lotBloc = bloc.querySelectorAll("[data-lot-reception]")[numero];
+    if (!lotBloc) {
+      ajouterLot(bloc.dataset.medicament);
+      lotBloc = bloc.querySelectorAll("[data-lot-reception]")[numero];
+    }
+    lotBloc.querySelector("[data-quantite-reception]").value = quantite || "";
+    lotBloc.querySelector("[data-champ-lot-reception]").value = lot || "";
+    lotBloc.querySelector("[data-peremption-reception]").value = peremption || "";
+    dejaPose.set(bloc, numero + 1);
+    remplis += 1;
+  }
+  for (const bloc of blocs) majTotalReception(bloc);
   afficherToast(remplis > 0 ? "CSV appliqué : " + remplis + " ligne(s) ✓" : "Aucune ligne reconnue.", !remplis);
 }
 
@@ -1563,6 +1631,7 @@ document.addEventListener("click", (evenement) => {
   if (cible.dataset.exporterCommande) telechargerCsv("/export/commandes/" + cible.dataset.exporterCommande, "commande-" + cible.dataset.exporterCommande + ".csv");
   if (cible.dataset.receptionnerCommande) ouvrirReception(cible.dataset.receptionnerCommande);
   if (cible.id === "bouton-valider-reception") validerReception(cible.dataset.commande);
+  if (cible.dataset.ajouterLot) ajouterLot(cible.dataset.ajouterLot);
   if (cible.dataset.reinitMdp) reinitialiserMotDePasse(cible.dataset.reinitMdp);
   if (cible.dataset.basculerActivation) {
     basculerActivation(cible.dataset.basculerActivation, cible.textContent.trim() === "▶");
@@ -1578,6 +1647,14 @@ document.addEventListener("change", (evenement) => {
   if (cible.dataset.compteModule) enregistrerModules(cible.dataset.compteModule);
   if (cible.dataset.comptePermission) enregistrerPermissions(cible.dataset.comptePermission);
   if (cible.id === "fichier-reception") importerReceptionCsv(evenement);
+});
+
+// La saisie d'une quantité de lot met à jour le total reçu de la ligne
+// (comparé au commandé : ⚠ si différent, jamais bloquant).
+document.addEventListener("input", (evenement) => {
+  if (!evenement.target.matches || !evenement.target.matches("[data-quantite-reception]")) return;
+  const ligne = evenement.target.closest("[data-ligne-reception]");
+  if (ligne) majTotalReception(ligne);
 });
 
 // --- Démarrage ---------------------------------------------------------------

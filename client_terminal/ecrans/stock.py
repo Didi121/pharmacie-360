@@ -36,6 +36,12 @@ class EcranStock(Screen):
                     yield Input(placeholder="N° lot", id="lot")
                     yield Input(placeholder="Péremption AAAA-MM-JJ", id="peremption")
                     yield Button("➕ Entrée", id="entree")
+                # Multi-lots : une entrée par lot ; répéter pour le même article.
+                yield Static(
+                    "Multi-lots : une entrée par lot — répéter pour recevoir "
+                    "plusieurs lots du même article.",
+                    id="aide-lots",
+                )
             yield DataTable(id="tableau")
             yield Static("", id="etat")
             yield Button("Retour", id="retour")
@@ -102,6 +108,11 @@ class EcranStock(Screen):
         if lot:
             message += f" (lot {lot})"
         self.app.notify(message, severity="information")
+        # Les champs lot/péremption se vident : le lot suivant du même article
+        # se saisit immédiatement, sans risque de re-soumettre le lot précédent
+        # par mégarde (le même numéro compléterait le même lot, silencieusement).
+        self.query_one("#lot", Input).value = ""
+        self.query_one("#peremption", Input).value = ""
         self.charger(recherche)
 
     @work(exclusive=True)

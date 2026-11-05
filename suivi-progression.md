@@ -280,3 +280,23 @@ de l'utilisateur.
 
 *Vérif chantier C : 20 tests bonus (SEC-11 à SEC-24 + API-18 à API-23), suite
 complète verte (265 tests), WEB-08 vérifié en navigateur réel avec captures.*
+
+## Évolution issue #30 — Chantier J : réception multi-lots par produit (2026-11-05)
+
+- [x] **E38** **Réception web multi-lots** : dans la réception d'une commande,
+  chaque ligne de produit propose « + Ajouter un lot » (lot, péremption, quantité
+  par lot) ; le total reçu par produit est affiché et comparé au commandé
+  (⚠ si différent, jamais bloquant tant que chaque quantité > 0) ; la validation
+  envoie une ligne PAR LOT (le backend existant les traite) ; le CSV de réception
+  (`code;quantite;lot;peremption`) crée un lot par ligne du même code (plus
+  d'écrasement), documenté dans l'aide du formulaire — *vérif : API-24, API-25,
+  captures avant/après en navigateur réel*
+- [x] **E39** **Terminal aligné + fournisseur visible** : l'écran terminal d'entrée
+  en stock accepte un lot par entrée (répéter pour plusieurs lots du même article,
+  expliqué à l'écran) et vide lot/péremption après chaque entrée réussie ;
+  `GET /api/medicaments` renvoie `fournisseur_nom` en plus de `fournisseur_id`,
+  affiché dans la liste stock, les entrées et le détail produit du web — *vérif :
+  API-26 à API-28, TUI-09, captures avant/après en navigateur réel*
+
+*Vérif chantier J : 6 tests bonus (API-24 à API-28 + TUI-09), suite complète verte
+(271 tests), captures avant/après dans `captures/reception-*.png`.*

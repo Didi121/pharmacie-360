@@ -49,6 +49,10 @@ Screen {
     color: #666666;
     margin-top: 1;
 }
+#aide-lots {
+    color: #666666;
+    margin-top: 0;
+}
 #panier {
     height: auto;
     min-height: 1;

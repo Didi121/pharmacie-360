@@ -172,6 +172,13 @@ button:active { transform: scale(.98); }
 .saisie-peremption { width: 8.5rem; padding: .45rem; margin: 0; }
 .champs-entree { display: flex; gap: .3rem; align-items: center; flex-wrap: wrap; }
 
+/* ---- Réception multi-lots (chantier J) ---- */
+.lots-reception { display: flex; flex-direction: column; gap: .3rem; margin-top: .4rem; }
+.lot-reception { display: flex; gap: .3rem; align-items: center; flex-wrap: wrap; }
+.total-reception { margin-top: .4rem; font-size: .85rem; color: var(--doux); }
+.total-reception.avertissement { font-weight: 700; text-transform: uppercase; }
+.bouton-lot { padding: .35rem .7rem; font-size: .8rem; margin-top: .4rem; }
+
 /* ---- Tableau de bord ---- */
 .grille-statistiques { display: grid; grid-template-columns: repeat(2, 1fr); gap: .6rem; margin-bottom: 1rem; }
 .stat { border: 1px solid var(--bord); padding: .8rem; text-align: center; }
