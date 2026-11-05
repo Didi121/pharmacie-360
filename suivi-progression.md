@@ -257,3 +257,26 @@ de l'utilisateur.
   de l'achat × 1,31 (entiers, 131/100). Saisie d'achat sans prix de vente → PPV
   calculé. Prix de vente explicite conservé. Web et terminal proposent le public
   au fil de la saisie — *vérif : tests `test_prix_public_*` verts*
+
+## Évolution issue #13 — Chantier C : sessions révocables côté serveur (2026-11-05)
+
+- [x] **E34** **Table `sessions` + jti** : chaque jeton porte un `jti` aléatoire et
+  une ligne en base (`utilisateur_id`, `jti`, `expire_le`, `revoquee_le`,
+  `derniere_activite`) ; créée automatiquement au démarrage sur les bases existantes
+  (anciens jetons sans `jti` refusés → reconnexion unique) — *vérif : tests
+  SEC-11 à SEC-18, API-23*
+- [x] **E35** **Révocation** : la connexion ouvre la ligne (et clôture les sessions
+  déjà expirées du compte) ; la déconnexion (nouvelle route `POST /api/auth/deconnexion`,
+  appelée par le bouton « sortie » du web), le changement de mot de passe, la
+  réinitialisation et la désactivation révoquent les sessions concernées — *vérif :
+  tests SEC-14, SEC-19 à SEC-23, API-18 à API-20*
+- [x] **E36** **Inactivité contrôlée par le serveur** : chaque requête rafraîchit
+  `derniere_activite` ; un jti resté sans requête au-delà de `PHARMACIE_INACTIVITE`
+  (15 min par défaut) est rejeté (401). Le minuteur local du web (ancien E6.3) est
+  retiré — *vérif : tests SEC-13, SEC-15 à SEC-17, API-21 à API-22*
+- [x] **E37** **Jeton en `sessionStorage` côté web** : le jeton disparaît à la
+  fermeture de l'onglet au lieu de survivre dans `localStorage` ; le terminal garde
+  le sien en mémoire (inchangé, comme demandé) — *vérif : WEB-08 (navigateur réel)*
+
+*Vérif chantier C : 20 tests bonus (SEC-11 à SEC-24 + API-18 à API-23), suite
+complète verte (265 tests), WEB-08 vérifié en navigateur réel avec captures.*

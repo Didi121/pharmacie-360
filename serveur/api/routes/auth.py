@@ -38,7 +38,12 @@ def connexion(
             status_code=status.HTTP_401_UNAUTHORIZED, detail=str(exc)
         ) from exc
     securite.reinitialiser_echecs_connexion(cle)
-    jeton = securite.creer_jeton(utilisateur["id"], utilisateur["role"])
+    jeton, jti = securite.creer_jeton(utilisateur["id"], utilisateur["role"])
+    # La connexion clôt les sessions déjà expirées du compte (ménage), puis
+    # ouvre LA ligne `sessions` de ce jeton : à partir d'ici, le serveur peut
+    # le révoquer et contrôler son inactivité.
+    securite.revoquer_sessions_expirees(conn, utilisateur["id"])
+    securite.ouvrir_session(conn, utilisateur["id"], jti)
     modules = securite.modules_utilisateur(conn, utilisateur["id"])
     permissions = securite.permissions_utilisateur(conn, utilisateur["id"])
     securite.journaliser(
@@ -52,6 +57,24 @@ def connexion(
         modules=modules,
         permissions=permissions,
     )
+
+
+@routeur.post("/deconnexion")
+def deconnexion(
+    utilisateur: dict = Depends(dependances.utilisateur_courant),
+    conn: sqlite3.Connection = Depends(dependances.obtenir_connexion),
+):
+    """Révoque la session courante : le jeton cesse de fonctionner, même copié.
+
+    C'est le pendant serveur du bouton « sortie » du client web : le navigateur
+    oublie le jeton, et le serveur marque la ligne `sessions` comme révoquée.
+    """
+    securite.revoquer_session(conn, utilisateur["jti"])
+    securite.journaliser(
+        conn, utilisateur["id"], "deconnexion",
+        f"Déconnexion de « {utilisateur['nom_utilisateur']} »",
+    )
+    return {"etat": "ok"}
 
 
 @routeur.get("/comptes")

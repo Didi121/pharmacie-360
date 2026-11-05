@@ -6,12 +6,15 @@
    ============================================================ */
 
 // --- État de la session ----------------------------------------------
+// Le jeton vit dans sessionStorage (et non plus localStorage) : il disparaît
+// quand l'onglet se ferme, au lieu de survivre dans le navigateur. Un onglet
+// rouvert affiche donc l'écran de connexion (chantier C, issue #13).
 const etat = {
-  jeton: localStorage.getItem("pharmacie_jeton") || null,
-  nom: localStorage.getItem("pharmacie_nom") || "",
-  role: localStorage.getItem("pharmacie_role") || "",
-  modules: JSON.parse(localStorage.getItem("pharmacie_modules") || "[]"),
-  permissions: JSON.parse(localStorage.getItem("pharmacie_permissions") || "[]"),
+  jeton: sessionStorage.getItem("pharmacie_jeton") || null,
+  nom: sessionStorage.getItem("pharmacie_nom") || "",
+  role: sessionStorage.getItem("pharmacie_role") || "",
+  modules: JSON.parse(sessionStorage.getItem("pharmacie_modules") || "[]"),
+  permissions: JSON.parse(sessionStorage.getItem("pharmacie_permissions") || "[]"),
   monnaie: {
     code: "XOF", symbole: "FCFA", divisions: 1,
     coefficient_prix_public: { numerateur: 131, denominateur: 100 },
@@ -93,17 +96,11 @@ async function api(chemin, options = {}) {
   return reponse.json();
 }
 
-// --- Déconnexion automatique après inactivité (E6.3) --------------------
-let dernierInstantActif = Date.now();
-for (const type of ["click", "keydown", "touchstart"]) {
-  document.addEventListener(type, () => { dernierInstantActif = Date.now(); }, true);
-}
-setInterval(() => {
-  if (etat.jeton && Date.now() - dernierInstantActif > 15 * 60 * 1000) {
-    deconnecter();
-    afficherToast("Déconnecté (15 min d'inactivité).", true);
-  }
-}, 30000);
+// --- Inactivité -----------------------------------------------------------
+// Plus de minuteur local : l'inactivité est jugée PAR LE SERVEUR (chantier C).
+// Chaque requête rafraîchit `derniere_activite` de la table `sessions` ; un
+// jeton resté sans requête au-delà du délai est rejeté (401 → déconnexion).
+// Un onglet fermé cesse ses requêtes, donc sa session expire d'elle-même.
 
 // --- Navigation entre les écrans ---------------------------------------
 // Les modules renvoyés par le serveur (déjà résolus : liste explicite OU
@@ -187,11 +184,11 @@ async function seConnecter(evenement) {
     etat.role = donnees.role;
     etat.modules = donnees.modules || [];
     etat.permissions = donnees.permissions || [];
-    localStorage.setItem("pharmacie_jeton", donnees.jeton);
-    localStorage.setItem("pharmacie_nom", donnees.nom_utilisateur);
-    localStorage.setItem("pharmacie_role", donnees.role);
-    localStorage.setItem("pharmacie_modules", JSON.stringify(etat.modules));
-    localStorage.setItem("pharmacie_permissions", JSON.stringify(etat.permissions));
+    sessionStorage.setItem("pharmacie_jeton", donnees.jeton);
+    sessionStorage.setItem("pharmacie_nom", donnees.nom_utilisateur);
+    sessionStorage.setItem("pharmacie_role", donnees.role);
+    sessionStorage.setItem("pharmacie_modules", JSON.stringify(etat.modules));
+    sessionStorage.setItem("pharmacie_permissions", JSON.stringify(etat.permissions));
     $("vue-connexion").classList.add("cache");
     $("vue-app").classList.remove("cache");
     $("champ-mot-de-passe").value = "";
@@ -203,10 +200,20 @@ async function seConnecter(evenement) {
 }
 
 function deconnecter() {
+  const jeton = etat.jeton;
   etat.jeton = null;
-  localStorage.removeItem("pharmacie_jeton");
+  sessionStorage.removeItem("pharmacie_jeton");
   $("vue-app").classList.add("cache");
   $("vue-connexion").classList.remove("cache");
+  // La déconnexion révoque la session CÔTÉ SERVEUR : le jeton, même copié,
+  // est refusé à la prochaine requête. L'appel est envoyé sans attendre (si
+  // le serveur est injoignable, la session expirera d'elle-même).
+  if (jeton) {
+    fetch("/api/auth/deconnexion", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + jeton },
+    }).catch(() => {});
+  }
 }
 
 // --- Tableau de bord -----------------------------------------------------

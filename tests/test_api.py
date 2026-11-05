@@ -273,3 +273,123 @@ def test_stats_endpoint(client, jeton_pharmacien, jeton_vendeur):
     assert corps["total_ventes_jour_min"] == 600
     # Valeur du stock au prix d'achat : 50 - 2 vendues = 48 × 150 FCFA.
     assert corps["valeur_stock_achat_min"] == 48 * 150
+
+
+# --- Sessions révocables (chantier C, issue #13) ----------------------------
+
+def _sessions(client) -> list[dict]:
+    """Les lignes de la table `sessions` de la base temporaire du test."""
+    conn = base_donnees.connexion()
+    try:
+        lignes = conn.execute(
+            "SELECT * FROM sessions ORDER BY id"
+        ).fetchall()
+        return [dict(ligne) for ligne in lignes]
+    finally:
+        conn.close()
+
+
+def _modifier_session(client, jti: str, colonne: str, valeur: str) -> None:
+    """Modifie directement une ligne `sessions` (le test simule l'écoulement du temps)."""
+    conn = base_donnees.connexion()
+    try:
+        conn.execute(
+            f"UPDATE sessions SET {colonne} = datetime('now', ?) WHERE jti = ?",
+            (valeur, jti),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+
+# API-18 : la déconnexion révoque le jeton côté serveur (même copié, il meurt).
+def test_deconnexion_revoque_le_jeton(client, jeton_pharmacien):
+    reponse = client.post("/api/auth/deconnexion", headers=_entetes(jeton_pharmacien))
+    assert reponse.status_code == 200
+    reponse = client.get("/api/medicaments", headers=_entetes(jeton_pharmacien))
+    assert reponse.status_code == 401
+    assert "révoquée" in reponse.json()["detail"]
+    # La ligne `sessions` porte bien la date de révocation.
+    assert all(s["revoquee_le"] for s in _sessions(client))
+
+
+# API-19 : changer son mot de passe révoque toutes les sessions du compte.
+def test_changement_mot_de_passe_revoque_toutes_les_sessions(client):
+    _creer_compte("dr.api")
+    jeton1 = _connecter(client, "dr.api")
+    jeton2 = _connecter(client, "dr.api")  # un second appareil
+    reponse = client.post(
+        "/api/auth/mot_de_passe",
+        headers=_entetes(jeton1),
+        json={"mot_de_passe_actuel": "motdepasse123", "nouveau_mot_de_passe": "nouveaumdp456"},
+    )
+    assert reponse.status_code == 200
+    # Les deux jetons sont révoqués (y compris celui qui a servi au changement).
+    assert client.get("/api/medicaments", headers=_entetes(jeton1)).status_code == 401
+    assert client.get("/api/medicaments", headers=_entetes(jeton2)).status_code == 401
+    # On se reconnecte avec le nouveau mot de passe.
+    reponse = client.post(
+        "/api/auth/connexion",
+        json={"nom_utilisateur": "dr.api", "mot_de_passe": "nouveaumdp456"},
+    )
+    assert reponse.status_code == 200
+
+
+# API-20 : désactiver un compte révoque ses sessions.
+def test_desactivation_revoque_les_sessions(client, jeton_pharmacien, jeton_vendeur):
+    # Identifiant du vendeur de la fixture.
+    reponse = client.get("/api/auth/comptes", headers=_entetes(jeton_pharmacien))
+    vendeur_api = next(
+        c for c in reponse.json() if c["nom_utilisateur"] == "vendeur.api"
+    )
+    reponse = client.post(
+        f"/api/auth/comptes/{vendeur_api['id']}/activation",
+        headers=_entetes(jeton_pharmacien),
+        json={"actif": False},
+    )
+    assert reponse.status_code == 200
+    reponse = client.get("/api/medicaments", headers=_entetes(jeton_vendeur))
+    assert reponse.status_code == 401
+
+
+# API-21 : l'inactivité est jugée par le serveur (derniere_activite dépassée → 401).
+def test_inactivite_refusee_par_le_serveur(client, jeton_pharmacien):
+    _modifier_session(
+        client, _sessions(client)[0]["jti"], "derniere_activite", "-901 seconds"
+    )
+    reponse = client.get("/api/medicaments", headers=_entetes(jeton_pharmacien))
+    assert reponse.status_code == 401
+    assert "expirée" in reponse.json()["detail"]
+
+
+# API-22 : chaque requête rafraîchit derniere_activite.
+def test_chaque_requete_rafraichit_derniere_activite(client, jeton_pharmacien):
+    _modifier_session(client, _sessions(client)[0]["jti"], "derniere_activite", "-60 seconds")
+    avant = _sessions(client)[0]["derniere_activite"]
+    assert client.get("/api/medicaments", headers=_entetes(jeton_pharmacien)).status_code == 200
+    assert _sessions(client)[0]["derniere_activite"] != avant
+
+
+# API-23 : la connexion crée une ligne de session par jeton, et clôture les expirées.
+def test_connexion_cree_et_nettoie_les_sessions(client):
+    _creer_compte("dr.api")
+    jeton1 = _connecter(client, "dr.api")
+    jeton2 = _connecter(client, "dr.api")
+    lignes = _sessions(client)
+    assert len(lignes) == 2
+    assert lignes[0]["jti"] != lignes[1]["jti"]
+    assert all(not ligne["revoquee_le"] for ligne in lignes)
+    # L'un des deux jetons est arrivé à échéance : la prochaine connexion le
+    # clôture et ouvre une nouvelle ligne (jamais de vieille ligne « active »).
+    _modifier_session(client, lignes[0]["jti"], "expire_le", "-1 second")
+    _connecter(client, "dr.api")
+    lignes = _sessions(client)
+    assert len(lignes) == 3
+    par_jti = {ligne["jti"]: ligne for ligne in lignes}
+    assert par_jti[lignes[0]["jti"]]["revoquee_le"]  # l'expirée a été clôturée
+    assert not par_jti[lignes[1]["jti"]]["revoquee_le"]  # la valable reste ouverte
+    actives = [l for l in lignes if not l["revoquee_le"]]
+    assert len(actives) == 2
+    # L'ancien jeton expiré est refusé ; le jeton valable fonctionne toujours.
+    assert client.get("/api/medicaments", headers=_entetes(jeton1)).status_code == 401
+    assert client.get("/api/medicaments", headers=_entetes(jeton2)).status_code == 200

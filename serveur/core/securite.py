@@ -2,7 +2,10 @@
 
 Principes :
 - Les mots de passe ne sont JAMAIS stockés en clair (hachage bcrypt).
-- La connexion délivre un jeton signé (JWT), valable une durée limitée.
+- La connexion délivre un jeton signé (JWT), valable une durée limitée,
+  qui porte un identifiant unique « jti ». Chaque jti a UNE ligne dans la
+  table `sessions` : le serveur peut donc RÉVOQUER un jeton (déconnexion,
+  changement de mot de passe, désactivation) et juger l'INACTIVITÉ lui-même.
 - Quatre rôles, chacun avec des préréglages de modules et de permissions ;
   une liste explicite (modules_explicites / permissions_explicites = 1)
   remplace le préréglage pour TOUS les rôles, pharmacien compris.
@@ -11,6 +14,7 @@ Principes :
 """
 from __future__ import annotations
 
+import secrets
 import sqlite3
 import time
 from collections import defaultdict
@@ -201,25 +205,127 @@ def authentifier(
 
 # --- Jetons (JWT) ---------------------------------------------------------
 
-def creer_jeton(utilisateur_id: int, role: str) -> str:
-    """Délivre un jeton signé, valable DUREE_JETON_S secondes."""
+def creer_jeton(utilisateur_id: int, role: str) -> tuple[str, str]:
+    """Délivre un jeton signé (valable DUREE_JETON_S) et renvoie (jeton, jti).
+
+    Le « jti » (JWT ID) est un identifiant aléatoire propre à CE jeton : la
+    ligne correspondante de la table `sessions` (créée par ouvrir_session)
+    permet au serveur de le révoquer ou de juger son inactivité.
+    """
     maintenant = int(time.time())
+    jti = secrets.token_hex(16)  # 32 caractères hexadécimaux aléatoires (stdlib)
     contenu = {
         "sub": str(utilisateur_id),  # « sub » = l'identifiant du sujet (l'utilisateur)
         "role": role,
+        "jti": jti,                   # identifiant unique de session
         "iat": maintenant,            # émis à
         "exp": maintenant + config.DUREE_JETON_S,  # expire à
     }
-    return jwt.encode(contenu, config.SECRET, algorithm="HS256")
+    return jwt.encode(contenu, config.SECRET, algorithm="HS256"), jti
 
 
 def decoder_jeton(jeton: str) -> dict:
-    """Vérifie la signature et l'expiration d'un jeton ; renvoie {id, role}."""
+    """Vérifie la signature et l'expiration d'un jeton ; renvoie {id, role, jti}.
+
+    Un jeton émis avant la table `sessions` (sans jti) est refusé : chacun se
+    reconnecte une fois après la mise à jour.
+    """
     try:
         contenu = jwt.decode(jeton, config.SECRET, algorithms=["HS256"])
     except jwt.PyJWTError as exc:
         raise ErreurAuthentification("Jeton invalide ou expiré.") from exc
-    return {"id": int(contenu["sub"]), "role": contenu["role"]}
+    if "jti" not in contenu:
+        raise ErreurAuthentification("Jeton invalide ou expiré.")
+    return {
+        "id": int(contenu["sub"]),
+        "role": contenu["role"],
+        "jti": contenu["jti"],
+    }
+
+
+# --- Sessions (table `sessions`) ------------------------------------------
+
+def ouvrir_session(conn: sqlite3.Connection, utilisateur_id: int, jti: str) -> None:
+    """Crée la ligne `sessions` d'une connexion : expire_le = maintenant + durée du jeton."""
+    with transaction(conn):
+        conn.execute(
+            "INSERT INTO sessions (utilisateur_id, jti, expire_le)"
+            " VALUES (?, ?, datetime('now', ?))",
+            (utilisateur_id, jti, f"+{config.DUREE_JETON_S} seconds"),
+        )
+
+
+def valider_session(conn: sqlite3.Connection, jti: str) -> None:
+    """Refuse un jti inconnu, révoqué, expiré ou inactif ; sinon met à jour
+    `derniere_activite`. C'est LE contrôle d'inactivité côté serveur : chaque
+    requête rafraîchit la ligne, et au-delà de DUREE_INACTIVITE_S sans requête
+    le jeton est rejeté, même si sa signature et son expiration sont valables.
+    """
+    ligne = conn.execute(
+        "SELECT revoquee_le FROM sessions WHERE jti = ?", (jti,)
+    ).fetchone()
+    if ligne is None:
+        raise ErreurAuthentification("Session inconnue : reconnectez-vous.")
+    if ligne["revoquee_le"]:
+        raise ErreurAuthentification("Session révoquée : reconnectez-vous.")
+    encore_valable = conn.execute(
+        "SELECT 1 FROM sessions WHERE jti = ? AND expire_le > datetime('now')"
+        " AND derniere_activite >= datetime('now', ?)",
+        (jti, f"-{config.DUREE_INACTIVITE_S} seconds"),
+    ).fetchone()
+    if encore_valable is None:
+        raise ErreurAuthentification("Session expirée : reconnectez-vous.")
+    with transaction(conn):
+        conn.execute(
+            "UPDATE sessions SET derniere_activite = datetime('now') WHERE jti = ?",
+            (jti,),
+        )
+
+
+def revoquer_session(conn: sqlite3.Connection, jti: str) -> int:
+    """Révoque UNE session précise (déconnexion de l'appareil qui porte le jeton)."""
+    with transaction(conn):
+        curseur = conn.execute(
+            "UPDATE sessions SET revoquee_le = datetime('now')"
+            " WHERE jti = ? AND revoquee_le = ''",
+            (jti,),
+        )
+    return curseur.rowcount
+
+
+def revoquer_sessions_sans_commit(conn: sqlite3.Connection, utilisateur_id: int) -> int:
+    """Révoque toutes les sessions actives d'un compte SANS valider : à utiliser
+    au milieu d'une transaction (changement de mot de passe, désactivation…)."""
+    curseur = conn.execute(
+        "UPDATE sessions SET revoquee_le = datetime('now')"
+        " WHERE utilisateur_id = ? AND revoquee_le = ''",
+        (utilisateur_id,),
+    )
+    return curseur.rowcount
+
+
+def revoquer_sessions(conn: sqlite3.Connection, utilisateur_id: int) -> int:
+    """Révoque TOUTES les sessions actives d'un compte (changement ou
+    réinitialisation du mot de passe, désactivation) : même un jeton copié
+    dans un autre navigateur cesse immédiatement de fonctionner."""
+    with transaction(conn):
+        return revoquer_sessions_sans_commit(conn, utilisateur_id)
+
+
+def revoquer_sessions_expirees(conn: sqlite3.Connection, utilisateur_id: int) -> int:
+    """À la connexion : clôture les sessions DÉJÀ expirées du compte.
+
+    Simple ménage pour que le futur tableau de bord « qui est connecté » (qui
+    lira `derniere_activite`) ne voie pas de vieilles lignes comme actives.
+    """
+    with transaction(conn):
+        curseur = conn.execute(
+            "UPDATE sessions SET revoquee_le = datetime('now')"
+            " WHERE utilisateur_id = ? AND revoquee_le = ''"
+            " AND expire_le <= datetime('now')",
+            (utilisateur_id,),
+        )
+    return curseur.rowcount
 
 
 def exiger_role(utilisateur: dict, role_requis: str) -> dict:
@@ -265,16 +371,17 @@ def compte_existe(conn: sqlite3.Connection, utilisateur_id: int) -> bool:
 
 
 def droits_utilisateur(conn: sqlite3.Connection, utilisateur_id: int) -> dict | None:
-    """Les droits courants du compte (rôle + modules + permissions), ou None si
+    """Les droits courants du compte (nom, rôle + modules + permissions), ou None si
     supprimé OU désactivé (la session est alors révoquée)."""
     ligne = conn.execute(
-        "SELECT role, modules, modules_explicites, permissions, permissions_explicites,"
-        " actif FROM utilisateurs WHERE id = ?",
+        "SELECT nom_utilisateur, role, modules, modules_explicites, permissions,"
+        " permissions_explicites, actif FROM utilisateurs WHERE id = ?",
         (utilisateur_id,),
     ).fetchone()
     if ligne is None or not ligne["actif"]:
         return None
     return {
+        "nom_utilisateur": ligne["nom_utilisateur"],
         "role": ligne["role"],
         "modules": modules_utilisateur_depuis_ligne(ligne),
         "permissions": permissions_utilisateur_depuis_ligne(ligne),
@@ -516,6 +623,10 @@ def basculer_activation(
         conn.execute(
             "UPDATE utilisateurs SET actif = ? WHERE id = ?", (valeur, utilisateur_id)
         )
+        # Désactiver un compte révoque toutes ses sessions (table `sessions`) :
+        # un jeton déjà délivré est refusé à la prochaine requête, même copié.
+        if not actif:
+            revoquer_sessions_sans_commit(conn, utilisateur_id)
         journaliser_sans_commit(
             conn, par_utilisateur_id,
             "activation_compte" if actif else "desactivation_compte",
@@ -547,6 +658,10 @@ def changer_mot_de_passe(
             "UPDATE utilisateurs SET mot_de_passe_hash = ? WHERE id = ?",
             (hache, utilisateur_id),
         )
+        # Le changement de mot de passe révoque TOUTES les sessions du compte,
+        # y compris celle en cours : un jeton copié cesse de fonctionner et on
+        # se reconnecte avec le nouveau mot de passe.
+        revoquer_sessions_sans_commit(conn, utilisateur_id)
         journaliser_sans_commit(
             conn, utilisateur_id, "changement_mot_de_passe",
             f"Changement de mot de passe de « {ligne['nom_utilisateur']} »",
@@ -573,6 +688,9 @@ def reinitialiser_mot_de_passe(
             "UPDATE utilisateurs SET mot_de_passe_hash = ? WHERE id = ?",
             (hache, utilisateur_id),
         )
+        # Même règle que pour un changement volontaire : la réinitialisation
+        # révoque toutes les sessions du compte.
+        revoquer_sessions_sans_commit(conn, utilisateur_id)
         journaliser_sans_commit(
             conn, par_utilisateur_id, "reinitialisation_mot_de_passe",
             f"Réinitialisation du mot de passe de « {ligne['nom_utilisateur']} »",

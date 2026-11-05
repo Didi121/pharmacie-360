@@ -7,6 +7,44 @@
 
 ---
 
+## Séance du 2026-11-05 (issue #13) — Chantier C : sessions révocables côté serveur ✅
+
+**Ce qui a été fait** :
+- Table **`sessions`** (`utilisateur_id`, `jti`, `expire_le`, `revoquee_le`,
+  `derniere_activite`), créée automatiquement au démarrage sur les bases existantes ;
+  chaque jeton porte un `jti` aléatoire (`secrets.token_hex`, stdlib). Anciens jetons
+  sans `jti` refusés → reconnexion unique après la mise à jour.
+- **Révocation** : connexion → ligne ouverte (sessions déjà expirées du compte
+  clôturées) ; `POST /api/auth/deconnexion` (appelée par le bouton « sortie » du web),
+  changement de mot de passe, réinitialisation et désactivation → sessions révoquées.
+  Un jeton copié cesse immédiatement de fonctionner.
+- **Inactivité contrôlée par le serveur** : `derniere_activite` rafraîchie à chaque
+  requête ; au-delà de `PHARMACIE_INACTIVITE` (900 s par défaut) → 401. Le minuteur
+  local du web (E6.3) est retiré. Le jeton web passe en `sessionStorage` ; le terminal
+  garde le sien en mémoire (inchangé, comme demandé).
+
+**Décisions prises** :
+- Délai d'inactivité = 15 minutes (aligné sur l'ancien minuteur du web E6.3),
+  réglable par `PHARMACIE_INACTIVITE`.
+- Le changement de mot de passe révoque TOUTES les sessions, y compris celle en
+  cours : on se reconnecte avec le nouveau mot de passe (la seule façon de tuer un
+  jeton copié qui partage le même `jti`).
+- Une page web ouverte continue d'être « active » (le rafraîchissement temps réel
+  de 10 s est une requête) : l'inactivité serveur s'applique dès que l'onglet cesse
+  ses requêtes (fermeture, sommeil). Comportement voulu par la demande
+  (« chaque requête » met à jour `derniere_activite`).
+
+**Tests** : 265 verts (20 nouveaux : SEC-11 à SEC-24, API-18 à API-23), captures
+avant/après en navigateur réel (Firefox headless) dans `captures/sessions-*.png` :
+avant → jeton en `localStorage`, onglet rouvert connecté, jeton encore valide après
+« sortie » (200) ; après → jeton en `sessionStorage`, onglet rouvert déconnecté,
+jeton révoqué après « sortie » (401).
+
+**Prochaine étape** : chantier suivant selon le plan (tableau de bord #9 s'appuiera
+sur `derniere_activite`).
+
+---
+
 ## Séance du 2026-11-05 — Coefficient 1,31 du prix public
 
 **Ce qui a été fait** :
