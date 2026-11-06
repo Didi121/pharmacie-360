@@ -9,6 +9,16 @@
 
 ## À venir (non publié)
 
+### 0.17.0 — TVA ligne ajustable, migrations versionnées, doc à jour (2026-11-06)
+- **TVA à la réception/entrée (chantier P, #43)** : champ par lot — taux du produit (défaut),
+  exonéré, ou taux explicite 1–100 %. N'altère jamais `medicaments.tva_taux`.
+- **Migrations numérotées (chantier R, #46)** : `PRAGMA user_version`, module
+  `serveur/core/migrations.py`, version courante = 1.
+- **Documentation de pilotage (chantier Q, #45)** : README / CHANGELOG / suivi alignés
+  sur le code réel.
+
+## Historique récent (publié)
+
 ### 0.16.0 — Journal figé, TVA exonérée par défaut, vente à prix 0 refusée (2026-11-05, chantier G, issue #17)
 - **Journal figé** : la table `journal` n'a plus de clé étrangère sur
   `utilisateur_id` et porte désormais `utilisateur_nom` (nom recopié au moment de

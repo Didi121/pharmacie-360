@@ -98,6 +98,9 @@ class DemandeReapprovisionnement(BaseModel):
     prix_achat_min: int | None = Field(default=None, ge=0)
     prix_vente_min: int | None = Field(default=None, ge=0)
     montant_ht_min: int | None = Field(default=None, ge=0)
+    # Chantier P (#43) : None = taux du produit ; -1 = exonéré ligne ;
+    # 1..100 = taux explicite. Ne modifie jamais medicaments.tva_taux.
+    tva_ligne: int | None = Field(default=None, ge=-1, le=100)
 
 
 class DemandeOrdonnance(BaseModel):
@@ -187,6 +190,7 @@ class LigneReception(BaseModel):
     prix_achat_min: int | None = Field(default=None, ge=0)
     prix_vente_min: int | None = Field(default=None, ge=0)
     montant_ht_min: int | None = Field(default=None, ge=0)
+    tva_ligne: int | None = Field(default=None, ge=-1, le=100)
 
 
 class DemandeReception(BaseModel):

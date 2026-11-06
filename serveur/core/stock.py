@@ -695,6 +695,7 @@ def reapprovisionner(
     prix_achat_min: object = None,
     prix_vente_min: object = None,
     montant_ht_min: object = None,
+    tva_ligne: object = None,
     appliquer_prix_achat: bool = True,
 ) -> dict:
     """Ajoute du stock à un médicament (entrée directe) et renvoie l'article à jour.
@@ -712,7 +713,9 @@ def reapprovisionner(
       serveur calcule quantité × prix d'achat appliqué ;
     - l'AIB (acompte sur impôt) et la TVA sont calculés et ENREGISTRÉS dans la
       même transaction (table factures_fournisseurs), puis renvoyés sous la clé
-      « fiscal ».
+      « fiscal » ;
+    - tva_ligne (facultatif, chantier P) : None = taux du produit, -1 = exonéré
+      pour cette ligne, 1..100 = taux explicite. Ne modifie JAMAIS le produit.
 
     appliquer_prix_achat=False (compte sans la permission « voir_prix_achat ») :
     l'entrée reste possible (quantité, lot, péremption, prix public) mais le
@@ -743,6 +746,13 @@ def reapprovisionner(
         # l'entrée se fait quand même, les prix d'achat ne bougent pas.
         prix_achat_min = None
         montant_ht_min = None
+    try:
+        tva_effective, libelle_tva = fiscalite.resoudre_tva_ligne(
+            medicament["tva_taux"],
+            None if tva_ligne is None else int(tva_ligne),
+        )
+    except (TypeError, ValueError) as exc:
+        raise ErreurStock(str(exc)) from exc
     # Prix appliqués à la ligne : l'achat saisi (ou l'existant), et la vente
     # saisie — sinon recalculée × 1,31 si un achat est saisi — sinon l'existante.
     achat_final = medicament["prix_achat_min"] if prix_achat_min is None else prix_achat_min
@@ -792,7 +802,7 @@ def reapprovisionner(
         montants = fiscalite.enregistrer_ligne_facture_sans_commit(
             conn, facture_id=facture_id, medicament_id=medicament_id,
             quantite=quantite, prix_achat_min=achat_final,
-            tva_taux_produit=medicament["tva_taux"], montant_ht_min=montant_ht,
+            tva_taux_produit=tva_effective, montant_ht_min=montant_ht,
             ifu_actif=fiscalite.ifu_fournisseur_connu(conn, fournisseur_facture),
         )
         fiscalite.cloturer_facture_sans_commit(conn, facture_id, [montants])
@@ -814,6 +824,8 @@ def reapprovisionner(
             changements.append(
                 f"prix de vente : {medicament['prix_vente_min']} → {vente_final}"
             )
+        if tva_ligne is not None:
+            changements.append(f"TVA ligne : {libelle_tva}")
         if changements:
             details += " (" + "; ".join(changements) + ")"
         if montant_ht > 0:

@@ -102,8 +102,8 @@
 ### Bilan des tâches
 
 - Total : **45 tâches** (T0.1 → T6.6)
-- Terminées : **39/45**
-- Tests vérifiés : **73/76** (voir `plan-tests.md`)
+- Terminées : **phases 0–4 validées** ; évolutions E jusqu'à E49+ (voir sections ci-dessous)
+- Tests vérifiés : **356+** (suite pytest complète ; le plan d'origine citait 76)
 
 ---
 
@@ -409,3 +409,19 @@ migration/défaut/refus de 0/facturation, vente sans prix), suite complète vert
   modifié) — *vérif : suite complète verte (349 tests), captures avant/après
   en navigateur réel `captures/chantier-o-*.png` (mobile 360 px réels + bureau
   1280 px), aucun défilement horizontal à 360 px, WEB-11*
+
+
+## Évolution issue #43 — Chantier P : TVA ajustable à la réception/entrée (2026-11-06)
+
+- [x] **E50** **TVA ligne** : à la réception et à l'entrée, choix « taux du produit » /
+  « exonéré » / taux saisi (1–100). Ne modifie jamais le produit. Journal note
+  l'ajustement — *vérif : `tests/test_tva_ligne_reception.py`*
+
+## Évolution issue #46 — Chantier R : migrations numérotées (2026-11-06)
+
+- [x] **E51** **`PRAGMA user_version`** + `serveur/core/migrations.py` (version 1 =
+  état courant) — *vérif : `tests/test_migrations.py`*
+
+## Évolution issue #45 — Chantier Q : documentation de pilotage (2026-11-06)
+
+- [x] **E52** **README / CHANGELOG / suivi / JOURNAL** alignés sur le code réel

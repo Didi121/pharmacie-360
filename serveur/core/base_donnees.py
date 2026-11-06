@@ -41,16 +41,18 @@ def connexion(chemin: Path | None = None) -> sqlite3.Connection:
 
 def initialiser_base(chemin: Path | None = None) -> None:
     """Crée les tables si elles n'existent pas encore (sans rien écraser),
-    puis applique les migrations légères (colonnes ajoutées au fil des versions).
+    puis applique les migrations numérotées (voir ``migrations.py``).
 
     Les triggers append-only du journal sont posés APRÈS les migrations : la
     migration du chantier G reconstruit la table journal des bases existantes,
     ce qui détruirait des triggers posés avant elle.
     """
+    from . import migrations
+
     conn = connexion(chemin)
     try:
         conn.executescript(_chemin_schema().read_text(encoding="utf-8"))
-        _migrations(conn)
+        migrations.appliquer(conn)
         _creer_triggers_journal(conn)
         conn.commit()
     finally:

@@ -281,12 +281,17 @@ def receptionner_commande(
         prix_achat = ligne.get("prix_achat_min")
         prix_vente = ligne.get("prix_vente_min")
         montant_ht = ligne.get("montant_ht_min")
+        tva_ligne = ligne.get("tva_ligne")
         if prix_achat is not None:
             prix_achat = _entier_prix(prix_achat, "Le prix d'achat")
         if prix_vente is not None:
             prix_vente = _entier_prix(prix_vente, "Le prix de vente")
         if montant_ht is not None:
             montant_ht = _entier_prix(montant_ht, "Le montant HT")
+        if tva_ligne is not None:
+            if isinstance(tva_ligne, bool) or not isinstance(tva_ligne, int):
+                raise ErreurCommande("Le taux de TVA de la ligne doit être un entier.")
+            tva_ligne = int(tva_ligne)
         if not appliquer_prix_achat:
             prix_achat = None
             montant_ht = None
@@ -298,6 +303,7 @@ def receptionner_commande(
             "prix_achat_min": prix_achat,
             "prix_vente_min": prix_vente,
             "montant_ht_min": montant_ht,
+            "tva_ligne": tva_ligne,
         })
     # L'AIB suit l'IFU du fournisseur de la COMMANDE (la facture est la sienne).
     ifu_actif = fiscalite.ifu_fournisseur_connu(conn, commande["fournisseur_id"])
@@ -379,10 +385,16 @@ def receptionner_commande(
                 if ligne["montant_ht_min"] is None
                 else ligne["montant_ht_min"]
             )
+            try:
+                tva_effective, libelle_tva = fiscalite.resoudre_tva_ligne(
+                    medicament["tva_taux"], ligne["tva_ligne"]
+                )
+            except ValueError as exc:
+                raise ErreurCommande(str(exc)) from exc
             montants = fiscalite.enregistrer_ligne_facture_sans_commit(
                 conn, facture_id=facture_id, medicament_id=medicament_id,
                 quantite=quantite, prix_achat_min=achat_final,
-                tva_taux_produit=medicament["tva_taux"], montant_ht_min=montant_ht,
+                tva_taux_produit=tva_effective, montant_ht_min=montant_ht,
                 ifu_actif=ifu_actif,
             )
             montants_lignes.append(montants)
@@ -404,6 +416,8 @@ def receptionner_commande(
                 changements.append(
                     f"prix de vente : {medicament['prix_vente_min']} → {vente_final}"
                 )
+            if ligne["tva_ligne"] is not None:
+                changements.append(f"TVA ligne : {libelle_tva}")
             if changements:
                 details += " (" + "; ".join(changements) + ")"
             if montant_ht > 0:
