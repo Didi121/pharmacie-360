@@ -171,7 +171,38 @@ button:active { transform: scale(.98); }
 .saisie-lot { width: 6rem; padding: .45rem; margin: 0; }
 .saisie-peremption { width: 8.5rem; padding: .45rem; margin: 0; }
 .saisie-prix { width: 6.5rem; padding: .45rem; margin: 0; }  /* prix d'achat / PP / HT (chantier K) */
-.champs-entree { display: flex; gap: .3rem; align-items: center; flex-wrap: wrap; }
+
+/* ---- Champs d'entrée et lots de réception (chantier O, issue #42) ----
+   Libellé visible au-dessus de chaque champ (plus de devinette de placeholder).
+   Le bloc de saisie est une grille : les colonnes prennent l'espace disponible
+   (deux par ligne sur un téléphone de 360 px, une ligne aérée sur bureau) et
+   le retour à la ligne est propre, sans débordement. */
+.champ {
+  display: flex;
+  flex-direction: column;
+  gap: .25rem;
+  margin: 0;
+  font-size: .75rem;
+  color: var(--doux);
+  text-transform: uppercase;
+  letter-spacing: .02em;
+}
+.champ input { width: 100%; margin-top: 0; padding: .5rem; }
+.champs-entree {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
+  gap: .6rem;                      /* espacement ≥ 0,5 rem demandé */
+  align-items: end;
+  flex: 1 1 100%;
+  min-width: 0;
+  margin-top: .5rem;
+}
+.champs-entree .bouton-ajouter { justify-self: stretch; }
+
+/* Ligne d'entrée en stock : le nom de l'article sur sa propre ligne, les
+   champs en dessous, toute la largeur — aéré sur mobile comme sur bureau. */
+.liste li.ligne-entree { flex-wrap: wrap; align-items: stretch; }
+.liste .ligne-entree .infos { flex: 1 1 100%; min-width: 0; }
 .champs-suggestion { display: flex; gap: .4rem; align-items: center; flex-wrap: wrap; margin-top: .3rem; }
 .suggestion-ligne { align-items: flex-start; }
 .suggestion-ligne .case-a-cocher { margin-right: .4rem; margin-top: .2rem; }
@@ -185,12 +216,42 @@ button:active { transform: scale(.98); }
   align-self: center;
 }
 
-/* ---- Réception multi-lots (chantier J) ---- */
-.lots-reception { display: flex; flex-direction: column; gap: .3rem; margin-top: .4rem; }
-.lot-reception { display: flex; gap: .3rem; align-items: center; flex-wrap: wrap; }
-.total-reception { margin-top: .4rem; font-size: .85rem; color: var(--doux); }
-.total-reception.avertissement { font-weight: 700; text-transform: uppercase; }
-.bouton-lot { padding: .35rem .7rem; font-size: .8rem; margin-top: .4rem; }
+/* ---- Réception multi-lots (chantier J, aérée au chantier O) ---- */
+.lots-reception { display: flex; flex-direction: column; gap: .6rem; margin-top: .6rem; }
+.lot-reception {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
+  gap: .6rem;
+  align-items: end;
+  border: 1px solid var(--bord);   /* chaque lot reçu dans son propre bloc */
+  padding: .6rem;
+}
+.total-reception {
+  margin-top: .6rem;
+  padding-top: .4rem;
+  border-top: 1px solid var(--bord);
+  font-size: .9rem;
+  font-weight: 700;                /* total reçu/commandé mis en évidence */
+  color: var(--texte);
+}
+.total-reception.avertissement { text-transform: uppercase; }
+.bouton-lot {
+  display: block;
+  width: 100%;                     /* « + Ajouter un lot » bien visible */
+  padding: .6rem 1rem;
+  font-size: .9rem;
+  font-weight: 700;
+  margin-top: .6rem;
+}
+
+/* La ligne d'un produit du formulaire de réception : séparée et lisible. */
+[data-ligne-reception] { list-style: none; margin-bottom: 1rem; }
+[data-ligne-reception] .nom {
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--texte);
+  margin-bottom: .2rem;
+}
 
 /* ---- Tableau de bord ---- */
 .grille-statistiques { display: grid; grid-template-columns: repeat(2, 1fr); gap: .6rem; margin-bottom: 1rem; }
