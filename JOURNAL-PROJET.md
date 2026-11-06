@@ -7,6 +7,44 @@
 
 ---
 
+## Séance du 2026-11-06 (issue #42) — Chantier O : formulaires réception/entrées aérés, libellés visibles
+
+**Ce qui a été fait** :
+- **Libellés visibles** : sur l'écran Entrées et le formulaire de réception,
+  chaque champ (Quantité, N° de lot, Péremption, Achat si « voir_prix_achat »,
+  Prix public, Montant HT) est maintenant un `label.champ` avec son libellé
+  au-dessus — les placeholders deviennent de simples indications
+  « Facultatif ». Les attributs `data-*` (contrats JS) ne changent pas.
+- **Blocs aérés en grille** (`style.css`) : `.champs-entree` et `.lot-reception`
+  passent en `display: grid` avec `repeat(auto-fit, minmax(8.5rem, 1fr))` et un
+  écart de 0,6 rem (≥ 0,5 rem demandé) : deux champs larges par ligne sur un
+  téléphone de 360 px, une ligne aérée sur bureau, retour à la ligne propre
+  sans débordement. La ligne de l'écran Entrées empile le nom de l'article
+  au-dessus des champs (classe `ligne-entree`).
+- **Un bloc par lot reçu** : bordure autour de chaque `.lot-reception`, bouton
+  « + Ajouter un lot » sur toute la largeur, total reçu/commandé en gras avec
+  filet (⚠ conservé si différent). Mise en évidence du nom de l'article dans
+  le formulaire de réception.
+- **Aucun comportement modifié** : uniquement de la mise en forme (HTML des
+  formulaires + CSS). Les largeurs `.saisie-*` restent inchangées pour les
+  autres écrans (inventaire, suggestions) — elles sont neutralisées dans la
+  grille par `.champ input { width: 100% }`.
+- **Vérification en navigateur réel** (`scripts/capturer_chantier_o.py`,
+  Firefox headless, base temporaire) : captures avant/après de l'écran Entrées
+  et du formulaire de réception (deux lots, total ⚠ 17/12) à **360 px** et
+  **1280 px** dans `captures/chantier-o-*.png` ; aucun défilement horizontal à
+  360 px. Détail technique : Firefox headless impose 500 px de largeur
+  minimale de fenêtre — le mobile est donc capturé dans un iframe de 360 px
+  (page-outil temporaire créée puis supprimée par le script) et seule l'image
+  de l'iframe est enregistrée.
+
+**Tests** : suite complète verte (349 tests), aucun test modifié (les
+comportements ne changent pas). Suivi : WEB-11 coché, tâche E49 cochée.
+
+**Prochaine étape** : reconfirmation tactile sur téléphone (WEB-06 et WEB-11).
+
+---
+
 ## Séance du 2026-11-05 (issue #17) — Chantier G : journal figé, TVA, vente sans prix ✅
 
 **Ce qui a été fait** (l'import BDPM était déjà livré par la PR #26) :

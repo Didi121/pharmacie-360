@@ -323,6 +323,7 @@ Colonne "Vérifié" à cocher quand le test est écrit ET passe.
 | WEB-08 | Session côté serveur (chantier C) | le jeton est dans `sessionStorage` (pas `localStorage`) ; la déconnexion révoque la session ; un onglet rouvert redemande la connexion ; un jeton révoqué répond 401 | ✅ |
 | WEB-09 | Réception multi-lots (chantier J) | CSV à deux lignes du même code → deux lignes de lot ; « + Ajouter un lot » ; total reçu comparé au commandé (⚠ si différent) ; validation → un lot par ligne dans la base temporaire | ✅ |
 | WEB-10 | Entrées/réception avec prix et AIB (chantier K) | aux entrées et à la réception : PP toujours saisissable, achat/HT seulement avec « voir_prix_achat » ; la validation (un clic) affiche HT/TVA/AIB/TTC ; la fiche fournisseur porte la case « IFU actif » | ✅ |
+| WEB-11 | Formulaires réception/entrées aérés (chantier O) | libellés visibles au-dessus de chaque champ (Quantité, N° de lot, Péremption, Achat, Prix public, Montant HT), champs larges et espacés (≥ 0,5 rem), un bloc bordé par lot reçu, « + Ajouter un lot » bien visible, total reçu/commandé en gras ; à 360 px aucun défilement horizontal ; captures avant/après `captures/chantier-o-*.png` | ✅ |
 
 ### IA — assistant (phase 5)
 
@@ -369,9 +370,9 @@ Colonne "Vérifié" à cocher quand le test est écrit ET passe.
 | ANA | 18 | 0 | 18 | 18/18 ✅ |
 | AUT | 17 | 0 | 17 | 17/17 ✅ |
 | TUI | 0 | 8 | 8 | 8/8 ✅ |
-| WEB | 0 | 8 | 8 | 8/8 ✅ |
+| WEB | 0 | 9 | 9 | 9/9 ✅ |
 | IA | 0 | 6 | 6 | 5/6 🔄 |
 | SYS | 0 | 6 | 6 | 4/6 🔄 |
-| **Total** | **104** | **28** | **132** | **129/132** |
+| **Total** | **104** | **29** | **133** | **130/133** |
 
 Mettre à jour cette ligne à chaque session : `129/132 tests vérifiés`.

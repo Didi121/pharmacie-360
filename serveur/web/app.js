@@ -363,18 +363,32 @@ async function chargerStock() {
 function htmlChampsEntree(medicament, prixGardes) {
   // prixGardes : les prix déjà saisis (ou {}) — l'écran se rafraîchit toutes
   // les 10 secondes et il ne faut pas effacer une saisie en cours.
+  // Chantier O (issue #42) : chaque champ porte son LIBELLÉ visible au-dessus
+  // (plus de devinette de placeholder) et le bloc s'aère en grille.
   prixGardes = prixGardes || {};
   return (
     "<div class='champs-entree'>" +
+    "<label class='champ'>Quantité" +
     "<input class='saisie-quantite' type='number' min='1' value='1' data-quantite-entree='" + medicament.id + "'>" +
-    "<input class='saisie-lot' placeholder='N° lot' data-lot-entree='" + medicament.id + "' value='" + echapper(medicament.numero_lot || "") + "'>" +
+    "</label>" +
+    "<label class='champ'>N° de lot" +
+    "<input class='saisie-lot' data-lot-entree='" + medicament.id + "' value='" + echapper(medicament.numero_lot || "") + "'>" +
+    "</label>" +
+    "<label class='champ'>Péremption" +
     "<input class='saisie-peremption' type='date' data-peremption-entree='" + medicament.id + "' value='" + medicament.date_peremption + "'>" +
+    "</label>" +
     (peutVoirCouts()
-      ? "<input class='saisie-prix' type='number' min='0' placeholder='Achat (FCFA)' data-achat-entree='" + medicament.id + "' value='" + (prixGardes["achat-" + medicament.id] || "") + "'>"
+      ? "<label class='champ'>Achat (FCFA)" +
+        "<input class='saisie-prix' type='number' min='0' placeholder='Facultatif' data-achat-entree='" + medicament.id + "' value='" + (prixGardes["achat-" + medicament.id] || "") + "'>" +
+        "</label>"
       : "") +
-    "<input class='saisie-prix' type='number' min='0' placeholder='PP (FCFA)' data-pp-entree='" + medicament.id + "' value='" + (prixGardes["pp-" + medicament.id] || "") + "'>" +
+    "<label class='champ'>Prix public (FCFA)" +
+    "<input class='saisie-prix' type='number' min='0' placeholder='Facultatif' data-pp-entree='" + medicament.id + "' value='" + (prixGardes["pp-" + medicament.id] || "") + "'>" +
+    "</label>" +
     (peutVoirCouts()
-      ? "<input class='saisie-prix' type='number' min='0' placeholder='HT (FCFA)' data-ht-entree='" + medicament.id + "' value='" + (prixGardes["ht-" + medicament.id] || "") + "'>"
+      ? "<label class='champ'>Montant HT (FCFA)" +
+        "<input class='saisie-prix' type='number' min='0' placeholder='Facultatif' data-ht-entree='" + medicament.id + "' value='" + (prixGardes["ht-" + medicament.id] || "") + "'>" +
+        "</label>"
       : "") +
     "<button class='bouton-ajouter' data-entrer='" + medicament.id + "' title=\"Valider l'entrée\">➕</button>" +
     "</div>"
@@ -400,7 +414,9 @@ async function chargerEntrees() {
     $("entree-fournisseur").innerHTML = "<option value=''>Fournisseur de la réception…</option>" +
       fournisseurs.map((f) => "<option value='" + f.id + "'>" + echapper(f.nom) + "</option>").join("");
     $("liste-entrees").innerHTML = medicaments.map((m) => (
-      "<li>" +
+      // Chantier O (issue #42) : le nom de l'article sur sa propre ligne et
+      // les champs de saisie en dessous, toute la largeur (voir style.css).
+      "<li class='ligne-entree'>" +
       "<div class='infos'><div class='nom'>" + echapper(m.nom) + "</div>" +
       "<div class='detail'>" + echapper(m.code) + " · stock actuel : " + m.stock +
       (m.fournisseur_nom ? " · fournisseur : " + echapper(m.fournisseur_nom) : "") +
@@ -1020,18 +1036,32 @@ function htmlLigneLot(valeurs) {
   // (chantier K). Chaque lot reçu devient une ligne distincte envoyée au
   // backend (un lot par ligne). Le prix public est TOUJOURS saisissable ;
   // l'achat et le HT seulement avec « voir_prix_achat ».
+  // Chantier O (issue #42) : chaque champ porte son LIBELLÉ visible au-dessus
+  // et chaque lot forme son propre bloc (bordure, voir style.css).
   valeurs = valeurs || {};
   return (
     "<div class='lot-reception' data-lot-reception>" +
+    "<label class='champ'>Quantité" +
     "<input class='saisie-quantite' type='number' min='1' value='" + (valeurs.quantite || "") + "' data-quantite-reception>" +
-    "<input class='saisie-lot' placeholder='N° lot' value='" + echapper(valeurs.numero_lot || "") + "' data-champ-lot-reception>" +
+    "</label>" +
+    "<label class='champ'>N° de lot" +
+    "<input class='saisie-lot' value='" + echapper(valeurs.numero_lot || "") + "' data-champ-lot-reception>" +
+    "</label>" +
+    "<label class='champ'>Péremption" +
     "<input class='saisie-peremption' type='date' value='" + (valeurs.date_peremption || "") + "' data-peremption-reception>" +
+    "</label>" +
     (peutVoirCouts()
-      ? "<input class='saisie-prix' type='number' min='0' placeholder='Achat (FCFA)' data-achat-reception>"
+      ? "<label class='champ'>Achat (FCFA)" +
+        "<input class='saisie-prix' type='number' min='0' placeholder='Facultatif' data-achat-reception>" +
+        "</label>"
       : "") +
-    "<input class='saisie-prix' type='number' min='0' placeholder='PP (FCFA)' data-pp-reception>" +
+    "<label class='champ'>Prix public (FCFA)" +
+    "<input class='saisie-prix' type='number' min='0' placeholder='Facultatif' data-pp-reception>" +
+    "</label>" +
     (peutVoirCouts()
-      ? "<input class='saisie-prix' type='number' min='0' placeholder='HT (FCFA)' data-ht-reception>"
+      ? "<label class='champ'>Montant HT (FCFA)" +
+        "<input class='saisie-prix' type='number' min='0' placeholder='Facultatif' data-ht-reception>" +
+        "</label>"
       : "") +
     "</div>"
   );

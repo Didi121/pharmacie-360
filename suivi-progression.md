@@ -393,3 +393,19 @@ complète verte, captures avant/après dans `captures/registre-*.png`.*
 migration/défaut/refus de 0/facturation, vente sans prix), suite complète verte
 (322 tests), captures avant/après dans `captures/tva-*.png` et
 `captures/tva-terminal-*.png`.*
+
+## Évolution issue #42 — Chantier O : formulaires réception/entrées aérés, libellés visibles (2026-11-06)
+
+- [x] **E49** **Formulaires aérés avec libellés visibles** : sur l'écran
+  Entrées et le formulaire de réception, chaque champ (Quantité, N° de lot,
+  Péremption, Achat si `voir_prix_achat`, Prix public, Montant HT) porte son
+  libellé au-dessus — plus de devinette de placeholder. Les blocs de saisie
+  passent en grille (écart 0,6 rem ≥ 0,5 rem, colonnes adaptées au contenu) :
+  deux champs par ligne sur un téléphone de 360 px, une ligne aérée sur
+  bureau ; la ligne de l'écran Entrées empile le nom de l'article au-dessus
+  des champs. Chaque lot reçu forme son propre bloc bordé, le bouton
+  « + Ajouter un lot » occupe toute la largeur et le total reçu/commandé est
+  souligné en gras. Les comportements ne changent pas (aucun test métier
+  modifié) — *vérif : suite complète verte (349 tests), captures avant/après
+  en navigateur réel `captures/chantier-o-*.png` (mobile 360 px réels + bureau
+  1280 px), aucun défilement horizontal à 360 px, WEB-11*
