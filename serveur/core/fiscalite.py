@@ -45,6 +45,38 @@ def tva_sur_ht(montant_ht_min: int, tva_taux_produit: int) -> int:
     return _arrondi_pourcent(montant_ht_min, taux_tva_produit_pourcent(tva_taux_produit))
 
 
+def resoudre_tva_ligne(
+    tva_taux_produit: int,
+    tva_ligne: int | None = None,
+) -> tuple[int, str]:
+    """Le taux de TVA à appliquer à UNE ligne de facture fournisseur.
+
+    tva_ligne :
+    - None → taux du produit (comportement historique) ;
+    - -1 → exonéré pour cette ligne seulement (le produit ne change pas) ;
+    - 1..100 → taux explicite pour cette ligne seulement.
+
+    Renvoie (taux_effectif_pour_calcul, libellé_journal).
+    Le 0 est refusé : il n'a plus de sens depuis le chantier G.
+    """
+    if tva_ligne is None:
+        return tva_taux_produit, "taux du produit"
+    if isinstance(tva_ligne, bool) or not isinstance(tva_ligne, int):
+        raise ValueError("Le taux de TVA de la ligne doit être un entier.")
+    if tva_ligne == 0:
+        raise ValueError(
+            "Le taux de TVA de la ligne doit être -1 (exonéré) ou un taux "
+            "explicite entre 1 et 100 (0 n'a plus de sens)."
+        )
+    if tva_ligne == -1:
+        return -1, "exonéré (ajusté à la réception)"
+    if 1 <= tva_ligne <= 100:
+        return tva_ligne, f"taux saisi {tva_ligne} %"
+    raise ValueError(
+        "Le taux de TVA de la ligne doit être -1 (exonéré) ou un taux "
+        "explicite entre 1 et 100."
+    )
+
 def aib_sur_ht(montant_ht_min: int, ifu_actif: bool) -> int:
     """L'AIB d'un montant HT : 1 % (marchandises, IFU actif) ou 5 % (sans IFU)."""
     taux = (

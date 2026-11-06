@@ -132,6 +132,7 @@ def reapprovisionner(
                 prix_achat_min=demande.prix_achat_min,
                 prix_vente_min=demande.prix_vente_min,
                 montant_ht_min=demande.montant_ht_min,
+                tva_ligne=demande.tva_ligne,
                 appliquer_prix_achat=(
                     "voir_prix_achat" in autorise.get("permissions", [])
                 ),

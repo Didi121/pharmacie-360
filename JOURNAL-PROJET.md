@@ -7,6 +7,19 @@
 
 ---
 
+## Séance du 2026-11-06 — Chantiers P, Q, R (TVA ligne, doc, migrations)
+
+**Ce qui a été fait** :
+- **P (#43)** : TVA ajustable par ligne à la réception et à l'entrée (taux du
+  produit / exonéré / taux saisi). Le catalogue produit n'est pas modifié.
+- **R (#46)** : `PRAGMA user_version` + `serveur/core/migrations.py` (version 1).
+- **Q (#45)** : README, CHANGELOG, suivi et journal alignés sur le code.
+- Issue **#42** fermée (déjà livrée en #44).
+
+**Tests** : suite pytest complète.
+
+---
+
 ## Séance du 2026-11-06 (issue #42) — Chantier O : formulaires réception/entrées aérés, libellés visibles
 
 **Ce qui a été fait** :

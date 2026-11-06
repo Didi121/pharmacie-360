@@ -4,11 +4,13 @@ Gestion de pharmacie **simple, légère, robuste et évolutive** — le successe
 de Cryptoterm : PC (terminal cliquable), téléphone/tablette (web tactile), et un
 assistant IA. Monnaie : **FCFA** par défaut (euro/dollar possibles).
 
+**État (2026-11-06)** : phases 0–4 validées · suite **356** tests verts · schéma versionné (`PRAGMA user_version`) · chantiers A→R livrés (mise en service hors code).
+
 ## Documents de pilotage (à lire dans l'ordre)
 
 - `plan-pharmacie.md` — l'architecture, les choix techniques, la sécurité, les 6 phases
-- `suivi-progression.md` — les 45 tâches cochables (où on en est)
-- `plan-tests.md` — les 76 tests qui prouvent que tout marche
+- `suivi-progression.md` — les tâches cochables (phases + évolutions E)
+- `plan-tests.md` — le plan de tests d'origine ; la suite réelle dépasse 350 tests
 - `agent.md` — les règles de conduite du modèle (à relire à chaque session)
 - `GUIDE-MAINTENANCE.md` · `DEPANNAGE.md` · `SECURITE.md` · `GLOSSAIRE.md` — l'exploitation
 - `tableau-de-bord.html` — suivi visuel interactif (à ouvrir dans un navigateur)

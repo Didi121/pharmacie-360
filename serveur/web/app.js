@@ -390,6 +390,15 @@ function htmlChampsEntree(medicament, prixGardes) {
         "<input class='saisie-prix' type='number' min='0' placeholder='Facultatif' data-ht-entree='" + medicament.id + "' value='" + (prixGardes["ht-" + medicament.id] || "") + "'>" +
         "</label>"
       : "") +
+    "<label class='champ'>TVA" +
+    "<select data-tva-mode-entree='" + medicament.id + "'>" +
+    "<option value='produit'>Taux du produit</option>" +
+    "<option value='exonere'>Exonéré</option>" +
+    "<option value='explicite'>Taux saisi…</option>" +
+    "</select></label>" +
+    "<label class='champ cache' data-tva-explicite-bloc-entree='" + medicament.id + "'>TVA % " +
+    "<input class='saisie-prix' type='number' min='1' max='100' placeholder='ex. 18' data-tva-explicite-entree='" + medicament.id + "'>" +
+    "</label>" +
     "<button class='bouton-ajouter' data-entrer='" + medicament.id + "' title=\"Valider l'entrée\">➕</button>" +
     "</div>"
   );
@@ -473,6 +482,12 @@ async function entrerStock(identifiant) {
     document.querySelector('[data-ht-entree="' + identifiant + '"]')?.value || ""
   );
   if (ht !== null) corps.montant_ht_min = ht;
+  const tvaLigne = lireTvaLigne(
+    document.querySelector('[data-tva-mode-entree="' + identifiant + '"]'),
+    document.querySelector('[data-tva-explicite-entree="' + identifiant + '"]'),
+  );
+  if (tvaLigne === false) return;
+  if (tvaLigne !== null) corps.tva_ligne = tvaLigne;
   try {
     const reponse = await api("/medicaments/" + identifiant + "/reapprovisionner", {
       method: "POST",
@@ -485,6 +500,20 @@ async function entrerStock(identifiant) {
   } catch (erreur) {
     afficherToast(erreur.message, true);
   }
+}
+
+function lireTvaLigne(selectMode, champExplicite) {
+  // null = taux du produit ; -1 = exonéré ; 1..100 = saisi ; false = erreur UI.
+  if (!selectMode) return null;
+  const mode = selectMode.value;
+  if (mode === "produit") return null;
+  if (mode === "exonere") return -1;
+  const taux = parseInt((champExplicite && champExplicite.value) || "", 10);
+  if (!taux || taux < 1 || taux > 100) {
+    afficherToast("Saisissez un taux de TVA entre 1 et 100.", true);
+    return false;
+  }
+  return taux;
 }
 
 // --- Inventaire (comptage en brouillon → validation tracée, permission « inventaire ») --
@@ -1063,6 +1092,15 @@ function htmlLigneLot(valeurs) {
         "<input class='saisie-prix' type='number' min='0' placeholder='Facultatif' data-ht-reception>" +
         "</label>"
       : "") +
+    "<label class='champ'>TVA" +
+    "<select data-tva-mode-reception>" +
+    "<option value='produit'>Taux du produit</option>" +
+    "<option value='exonere'>Exonéré</option>" +
+    "<option value='explicite'>Taux saisi…</option>" +
+    "</select></label>" +
+    "<label class='champ cache' data-tva-explicite-bloc-reception>TVA % " +
+    "<input class='saisie-prix' type='number' min='1' max='100' placeholder='ex. 18' data-tva-explicite-reception>" +
+    "</label>" +
     "</div>"
   );
 }
@@ -1135,7 +1173,9 @@ async function validerReception(identifiant) {
       const achat = prixSaisiVersMineures(lotBloc.querySelector("[data-achat-reception]")?.value || "");
       const pp = prixSaisiVersMineures(lotBloc.querySelector("[data-pp-reception]")?.value || "");
       const ht = prixSaisiVersMineures(lotBloc.querySelector("[data-ht-reception]")?.value || "");
-      if (!quantiteTexte && !lot && !peremption && achat === null && pp === null && ht === null) continue;  // ligne de lot inutilisée
+      const modeTva = lotBloc.querySelector("[data-tva-mode-reception]");
+      if (!quantiteTexte && !lot && !peremption && achat === null && pp === null && ht === null
+          && (!modeTva || modeTva.value === "produit")) continue;  // ligne de lot inutilisée
       const quantite = parseInt(quantiteTexte, 10);
       if (!quantite || quantite <= 0) {
         afficherToast("Quantité invalide pour un lot (chaque lot reçu doit être > 0).", true);
@@ -1151,6 +1191,12 @@ async function validerReception(identifiant) {
       if (achat !== null) ligne.prix_achat_min = achat;
       if (pp !== null) ligne.prix_vente_min = pp;
       if (ht !== null) ligne.montant_ht_min = ht;
+      const tvaLigne = lireTvaLigne(
+        modeTva,
+        lotBloc.querySelector("[data-tva-explicite-reception]"),
+      );
+      if (tvaLigne === false) return;
+      if (tvaLigne !== null) ligne.tva_ligne = tvaLigne;
       lignes.push(ligne);
     }
     if (total !== commande) ecart = true;
@@ -2112,6 +2158,21 @@ document.addEventListener("input", (evenement) => {
   if (!evenement.target.matches || !evenement.target.matches("[data-quantite-reception]")) return;
   const ligne = evenement.target.closest("[data-ligne-reception]");
   if (ligne) majTotalReception(ligne);
+});
+
+document.addEventListener("change", (evenement) => {
+  const cible = evenement.target;
+  if (!cible.matches) return;
+  if (cible.matches("[data-tva-mode-entree]")) {
+    const id = cible.getAttribute("data-tva-mode-entree");
+    const bloc = document.querySelector('[data-tva-explicite-bloc-entree="' + id + '"]');
+    if (bloc) bloc.classList.toggle("cache", cible.value !== "explicite");
+  }
+  if (cible.matches("[data-tva-mode-reception]")) {
+    const bloc = cible.closest("[data-lot-reception]")
+      ?.querySelector("[data-tva-explicite-bloc-reception]");
+    if (bloc) bloc.classList.toggle("cache", cible.value !== "explicite");
+  }
 });
 
 // --- Démarrage ---------------------------------------------------------------
