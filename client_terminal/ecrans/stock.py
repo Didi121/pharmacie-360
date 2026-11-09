@@ -6,9 +6,16 @@ from textual.app import ComposeResult
 from textual.containers import Horizontal, Vertical
 from textual.css.query import NoMatches
 from textual.screen import Screen
-from textual.widgets import Button, DataTable, Input, Static
+from textual.widgets import Button, DataTable, Input, Select, Static
 
 from ..api_client import ErreurApi
+
+# TVA de la ligne de facture fournisseur (chantier P) : (libellé, valeur).
+OPTIONS_TVA_LIGNE: tuple[tuple[str, str], ...] = (
+    ("Taux du produit", "produit"),
+    ("Exonéré", "exonere"),
+    ("Taux saisi", "explicite"),
+)
 
 
 class EcranStock(Screen):
@@ -44,11 +51,26 @@ class EcranStock(Screen):
                     if "voir_prix_achat" in self.app.api.permissions:
                         yield Input(placeholder="Montant HT (FCFA)", id="montant-ht", restrict="[0-9]*")
                     yield Button("➕ Entrée", id="entree")
+                with Horizontal():
+                    yield Select(
+                        options=list(OPTIONS_TVA_LIGNE),
+                        id="tva-mode",
+                        allow_blank=False,
+                        value="produit",
+                        compact=True,
+                    )
+                    yield Input(
+                        placeholder="TVA % si taux saisi (1-100)",
+                        id="tva-taux",
+                        restrict="[0-9]*",
+                    )
                 # Multi-lots : une entrée par lot ; répéter pour le même article.
                 yield Static(
                     "Multi-lots : une entrée par lot — répéter pour recevoir "
                     "plusieurs lots du même article. Prix vide = inchangé ; "
-                    "PP vide + achat saisi → achat × 1,31.",
+                    "PP vide + achat saisi → achat × 1,31. "
+                    "TVA de la ligne : taux du produit, exonéré, ou un taux saisi. "
+                    "La fiche produit ne change pas.",
                     id="aide-lots",
                 )
             yield DataTable(id="tableau")
@@ -121,23 +143,51 @@ class EcranStock(Screen):
                 prix_vente = valeur
             else:
                 montant_ht = valeur
+        try:
+            tva_ligne = self._tva_ligne()
+        except ValueError as exc:
+            self.app.notify(str(exc), severity="error")
+            return
         self._envoyer_entree(
             int(self.selection), quantite, lot, peremption,
             self.query_one("#recherche", Input).value,
             prix_achat_min=achat, prix_vente_min=prix_vente, montant_ht_min=montant_ht,
+            tva_ligne=tva_ligne,
         )
+
+    def _tva_ligne(self) -> int | None:
+        """La TVA de CETTE entrée : None = taux du produit, -1 = exonéré, 1..100 = saisi.
+
+        Le taux de la fiche produit n'est pas concerné.
+        """
+        try:
+            mode = self.query_one("#tva-mode", Select).value
+        except NoMatches:
+            return None
+        if mode in (None, Select.NULL, "produit"):
+            return None
+        if mode == "exonere":
+            return -1
+        try:
+            texte = self.query_one("#tva-taux", Input).value.strip()
+        except NoMatches:
+            texte = ""
+        if not texte.isdigit() or not 1 <= int(texte) <= 100:
+            raise ValueError("Saisissez un taux de TVA entre 1 et 100.")
+        return int(texte)
 
     @work
     async def _envoyer_entree(
         self, medicament_id: int, quantite: int, lot: str, peremption: str,
         recherche: str, prix_achat_min: int | None = None,
         prix_vente_min: int | None = None, montant_ht_min: int | None = None,
+        tva_ligne: int | None = None,
     ) -> None:
         try:
             medicament = await self.app.api.reapprovisionner(
                 medicament_id, quantite, numero_lot=lot, date_peremption=peremption,
                 prix_achat_min=prix_achat_min, prix_vente_min=prix_vente_min,
-                montant_ht_min=montant_ht_min,
+                montant_ht_min=montant_ht_min, tva_ligne=tva_ligne,
             )
         except ErreurApi as exc:
             self.app.notify(f"❌ {exc}", severity="error")
@@ -159,11 +209,15 @@ class EcranStock(Screen):
         # par mégarde (le même numéro compléterait le même lot, silencieusement).
         self.query_one("#lot", Input).value = ""
         self.query_one("#peremption", Input).value = ""
-        for identifiant in ("achat", "prix-vente", "montant-ht"):
+        for identifiant in ("achat", "prix-vente", "montant-ht", "tva-taux"):
             try:
                 self.query_one(f"#{identifiant}", Input).value = ""
             except NoMatches:
                 pass
+        try:
+            self.query_one("#tva-mode", Select).value = "produit"
+        except NoMatches:
+            pass
         self.charger(recherche)
 
     @work(exclusive=True)

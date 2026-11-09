@@ -107,7 +107,7 @@ class ClientApi:
         self, medicament_id: int, quantite: int,
         numero_lot: str = "", date_peremption: str = "", fournisseur_id: int | None = None,
         prix_achat_min: int | None = None, prix_vente_min: int | None = None,
-        montant_ht_min: int | None = None,
+        montant_ht_min: int | None = None, tva_ligne: int | None = None,
     ) -> dict:
         """Entrée de stock : quantité reçue + traçabilité (lot, péremption,
         fournisseur) + prix facultatifs (chantier K : None = ne pas envoyer).
@@ -125,6 +125,9 @@ class ClientApi:
             corps["prix_vente_min"] = prix_vente_min
         if montant_ht_min is not None:
             corps["montant_ht_min"] = montant_ht_min
+        # None = taux du produit (on n'envoie rien). -1 = exonéré. 1..100 = taux saisi.
+        if tva_ligne is not None:
+            corps["tva_ligne"] = tva_ligne
         return await self._requete(
             "POST", f"/api/medicaments/{medicament_id}/reapprovisionner",
             json=corps,

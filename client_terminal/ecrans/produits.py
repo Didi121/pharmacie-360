@@ -1,4 +1,4 @@
-"""Écran produits : ajouter, modifier, supprimer des articles (pharmacien)."""
+"""Écran produits : ajouter, modifier, supprimer des articles (module « produits »)."""
 from __future__ import annotations
 
 from textual import work
@@ -11,11 +11,12 @@ from textual.widgets import Button, DataTable, Input, Select, Static
 from ..api_client import ErreurApi
 
 # La classification réglementaire (Bénin) — chantier F, issue #16.
+# Textual attend (libellé affiché, valeur envoyée).
 OPTIONS_LISTE: tuple[tuple[str, str], ...] = (
-    ("", "Non classée"),
-    ("1", "Liste 1 — délivrance sur ordonnance"),
-    ("2", "Liste 2 — délivrance libre"),
-    ("stupéfiants", "Stupéfiants — registre obligatoire"),
+    ("Non classée", ""),
+    ("Liste 1 — délivrance sur ordonnance", "1"),
+    ("Liste 2 — délivrance libre", "2"),
+    ("Stupéfiants — registre obligatoire", "stupéfiants"),
 )
 
 
@@ -46,11 +47,19 @@ class EcranProduits(Screen):
                 options=list(OPTIONS_LISTE),
                 prompt="Classification réglementaire (Bénin)",
                 id="p-liste",
+                allow_blank=False,
+                value="",
+            )
+            yield Static(
+                "Stock initial : seulement à la création (lot d'ouverture). "
+                "Sur une fiche déjà créée, ce champ est figé — une entrée ou un inventaire change le stock.",
+                id="aide-stock",
             )
             with Horizontal():
                 yield Button("➕ Ajouter", variant="primary", id="ajouter")
                 yield Button("💾 Enregistrer la sélection", id="enregistrer")
                 yield Button("🗑 Supprimer la sélection", id="supprimer")
+                yield Button("Nouvelle fiche", id="nouvelle")
             yield DataTable(id="tableau")
             yield Static("", id="etat")
             yield Button("Retour", id="retour")
@@ -78,6 +87,9 @@ class EcranProduits(Screen):
             self._enregistrer()
         elif identifiant == "supprimer":
             self._supprimer()
+        elif identifiant == "nouvelle":
+            self.selection = None
+            self._vider_formulaire()
         elif identifiant == "retour":
             self.app.pop_screen()
 
@@ -97,24 +109,35 @@ class EcranProduits(Screen):
             return
         vente.value = str((achat * 131 + 50) // 100) if achat > 0 else ""
 
-    def _champs_formulaire(self) -> dict:
+    def _champs_formulaire(self, *, pour_modification: bool = False) -> dict:
         try:
             select = self.query_one("#p-liste", Select)
             valeur = select.value
-            liste = "" if valeur in (None, Select.NULL, Select.BLANK) else str(valeur)
-            return {
+            liste = "" if valeur in (None, Select.NULL) else str(valeur)
+            champs = {
                 "code": self.query_one("#p-code", Input).value.strip(),
                 "nom": self.query_one("#p-nom", Input).value.strip(),
                 "prix_achat_min": int(self.query_one("#p-achat", Input).value.strip() or 0),
                 "prix_vente_min": int(self.query_one("#p-vente", Input).value.strip() or 0),
-                "stock": int(self.query_one("#p-stock", Input).value.strip() or 0),
                 "seuil_alerte": int(self.query_one("#p-seuil", Input).value.strip() or 5),
                 "liste": liste,
                 "tva_taux": int(self.query_one("#p-tva", Input).value.strip() or -1),
             }
+            # Une fiche existante n'envoie pas le stock : le serveur refuse
+            # toute modification qui le contient, et le stock réel vit dans les lots.
+            if not pour_modification:
+                champs["stock"] = int(self.query_one("#p-stock", Input).value.strip() or 0)
+            return champs
         except ValueError:
             self.app.notify("Valeurs invalides (nombres entiers attendus).", severity="error")
             return {}
+
+    def _figer_stock(self, figer: bool) -> None:
+        """Le stock affiché d'une fiche existante n'est pas un champ de saisie."""
+        try:
+            self.query_one("#p-stock", Input).disabled = figer
+        except NoMatches:
+            pass
 
     def _remplir_formulaire(self, produit: dict) -> None:
         try:
@@ -123,9 +146,11 @@ class EcranProduits(Screen):
             self.query_one("#p-achat", Input).value = str(produit["prix_achat_min"])
             self.query_one("#p-vente", Input).value = str(produit["prix_vente_min"])
             self.query_one("#p-stock", Input).value = str(produit["stock"])
+            self._figer_stock(True)
             self.query_one("#p-seuil", Input).value = str(produit["seuil_alerte"])
             select = self.query_one("#p-liste", Select)
-            select.value = produit.get("liste") or Select.BLANK
+            liste = produit.get("liste") or ""
+            select.value = liste if liste in ("", "1", "2", "stupéfiants") else ""
             # -1 (exonéré) s'affiche vide : c'est le défaut, pas une saisie.
             tva = produit.get("tva_taux", -1)
             self.query_one("#p-tva", Input).value = "" if tva in (None, "", -1) else str(tva)
@@ -138,8 +163,9 @@ class EcranProduits(Screen):
                 self.query_one(identifiant, Input).value = ""
             except NoMatches:
                 pass
+        self._figer_stock(False)
         try:
-            self.query_one("#p-liste", Select).value = Select.BLANK
+            self.query_one("#p-liste", Select).value = ""
         except NoMatches:
             pass
 
@@ -155,7 +181,7 @@ class EcranProduits(Screen):
         if self.selection is None:
             self.app.notify("Sélectionnez d'abord une ligne du tableau.", severity="warning")
             return
-        champs = self._champs_formulaire()
+        champs = self._champs_formulaire(pour_modification=True)
         if not champs:
             return
         self._envoyer("modifier", int(self.selection), champs)

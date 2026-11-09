@@ -4,7 +4,7 @@ Gestion de pharmacie **simple, légère, robuste et évolutive** — le successe
 de Cryptoterm : PC (terminal cliquable), téléphone/tablette (web tactile), et un
 assistant IA. Monnaie : **FCFA** par défaut (euro/dollar possibles).
 
-**État (2026-11-06)** : phases 0–4 validées · suite **356** tests verts · schéma versionné (`PRAGMA user_version`) · chantiers A→R livrés (mise en service hors code).
+**État (2026-11-09)** : phases 0–4 validées · suite **360** tests verts · schéma versionné (`PRAGMA user_version`) · chantiers A→R livrés (mise en service hors code).
 
 ## Documents de pilotage (à lire dans l'ordre)
 
@@ -82,9 +82,12 @@ son propre niveau d'accès : menus ET opérations. Liste vide = préréglage du 
 - **📥 Entrées en stock** : réception de marchandise — pharmacien
 - **📋 Inventaire** : compter le stock réel, écarts journalisés — pharmacien
 - **🚚 Fournisseurs** : fiches et rattachement — pharmacien
-- **📦 Commandes** : préparation (brouillon → envoyée → reçue = entrée en stock), **suggestion
-  automatique de fin de journée** (cron 22:30, aussi disponible à tout moment) — pharmacien
-- **🧾 Ventes** : historique, factures normalisées (`F-AAAA-NNNNNNNNN`, format MECeF local), annulation (retour), export CSV — pharmacien
+- **📦 Commandes** : préparation (brouillon → envoyée → reçue). Le stock n'entre
+  qu'à la **réception** (quantités, lot, péremption), pas au seul passage au statut
+  « reçue ». **Suggestion automatique de fin de journée** (cron 22:30, aussi disponible
+  à tout moment) — pharmacien
+- **🧾 Ventes** : historique, **facture interne** (`F-AAAA-NNNNNNNNN`, compteur local,
+  pas une facture MECeF), annulation (retour), export CSV — pharmacien
 - **👥 Comptes** : création, réinitialisation, **modules par compte**, mon mot de passe
 - **🕵️ Journal** : audit complet (qui a fait quoi, quand) — pharmacien
 - **🛒 Caisse** : panier + encaissement **espèces / MoMo / carte** (+ référence de transaction) — selon les modules
@@ -105,7 +108,7 @@ son propre niveau d'accès : menus ET opérations. Liste vide = préréglage du 
 ## Tests et démonstrations
 
 ```bash
-pytest                        # 124 tests (49 du plan + bonus)
+pytest                        # suite complète (360 tests)
 python -m scripts.demo        # démo du cœur métier (base temporaire)
 python -m scripts.verifier_tui <nom> <mot_de_passe>   # pilotage auto de l'interface terminal (serveur lancé)
 ```
@@ -128,4 +131,5 @@ Détails : `GUIDE-MAINTENANCE.md` (exploitation), `DEPANNAGE.md` (problèmes cou
 
 - Phases **0 à 4 validées** ✅ · **Phase 5 en cours** (assistant : Ollama reporté par décision) ·
   **Phase 6 en cours** (actions sur les appareils : Tailscale, systemd, comptes réels,
-  téléphone) — voir `suivi-progression.md` (**39/45** tâches, **73/76** tests vérifiés).
+  téléphone) — voir `suivi-progression.md`. Le plan d'origine comptait 45 tâches et 76 tests ;
+  la suite réelle dépasse ce plan (en-tête de ce fichier).

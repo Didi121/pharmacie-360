@@ -95,6 +95,12 @@ Horizontal Input {
 #quantite {
     width: 6;
 }
+#tva-mode {
+    width: 2fr;
+}
+#tva-taux {
+    width: 24;
+}
 """
 
 

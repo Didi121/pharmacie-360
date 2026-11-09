@@ -9,6 +9,18 @@
 
 ## À venir (non publié)
 
+### 0.18.0 — Comptoir : fiche produit, TVA au PC, menus, guide (2026-11-09)
+- **Fiche produit** : l'enregistrement au PC n'envoie plus le stock (le serveur le
+  refusait, toute modification échouait). Au téléphone, stock, lot et péremption
+  sont figés sur une fiche déjà créée et ne partent plus avec l'enregistrement.
+  La création d'un article avec quantité d'ouverture crée toujours son lot.
+- **TVA de la ligne à l'entrée, au PC** : taux du produit, exonéré, ou taux saisi.
+  La fiche produit ne change pas.
+- **Menu du PC** : Produits, Alertes et Assistant suivent les modules cochés,
+  pour tous les rôles, comme le téléphone.
+- **Guide** : facture interne (pas MECeF) ; le stock d'une commande n'entre qu'à
+  la réception ; les comptes de tests du guide ne se contredisent plus.
+
 ### 0.17.0 — TVA ligne ajustable, migrations versionnées, doc à jour (2026-11-06)
 - **TVA à la réception/entrée (chantier P, #43)** : champ par lot — taux du produit (défaut),
   exonéré, ou taux explicite 1–100 %. N'altère jamais `medicaments.tva_taux`.
