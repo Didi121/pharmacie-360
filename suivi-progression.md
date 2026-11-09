@@ -425,3 +425,13 @@ migration/défaut/refus de 0/facturation, vente sans prix), suite complète vert
 ## Évolution issue #45 — Chantier Q : documentation de pilotage (2026-11-06)
 
 - [x] **E52** **README / CHANGELOG / suivi / JOURNAL** alignés sur le code réel
+
+## Correctifs du comptoir (2026-11-09)
+
+- [x] **Fiche produit** : modification au PC réussie (le stock n'est plus envoyé) ;
+  au téléphone, stock / lot / péremption figés sur une fiche existante
+- [x] **TVA de ligne** à l'entrée en stock du PC (taux du produit, exonéré, taux saisi)
+- [x] **Menu du PC** : Produits, Alertes (module tableau) et Assistant suivent les cases,
+  pour tous les rôles
+- [x] **Guide** : facture interne, réception (pas le statut « reçue ») pour entrer le stock,
+  comptes de tests sans le décompte d'origine 39/45 · 73/76 présenté comme l'état actuel

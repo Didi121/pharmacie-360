@@ -291,7 +291,7 @@ Tous les échanges passent par **JSON** sur HTTP(S). Authentification par en-tê
 | POST | `/api/auth/comptes/{id}/mot_de_passe` | permission `gerer_acces` | Réinitialiser un mot de passe |
 | GET | `/api/medicaments` | connecté | Liste + recherche (`?recherche=`) |
 | POST | `/api/medicaments` | pharmacien | Ajouter un médicament |
-| PUT | `/api/medicaments/{id}` | pharmacien | Modifier (dont réapprovisionnement) |
+| PUT | `/api/medicaments/{id}` | permission `modifier_produit` | Modifier la fiche. Le stock, le lot et la péremption ne se règlent pas ici (entrée, réception ou inventaire) |
 | DELETE | `/api/medicaments/{id}` | pharmacien | Supprimer |
 | GET | `/api/alertes` | connecté | Médicaments sous le seuil |
 | GET | `/api/peremptions` | connecté | Péremptions (90 jours) |
@@ -313,8 +313,8 @@ Tous les échanges passent par **JSON** sur HTTP(S). Authentification par en-tê
 | POST | `/api/auth/comptes/{id}/permissions` | permission `gerer_acces` | Définir les opérations autorisées — liste explicite, vide = aucune opération |
 | GET | `/api/suggestions` | module commandes | Suggestion de commande de fin de journée |
 | GET/POST/DELETE | `/api/commandes` | permissions `creer_commande` | Commandes fournisseurs (brouillon → envoyée → reçue) |
-| POST | `/api/commandes/{id}/statut` | permissions `envoyer`/`recevoir` | Faire avancer une commande (réception = entrée en stock) |
-| POST | `/api/commandes/{id}/receptionner` | permission `recevoir_commande` | Réception aux quantités réelles (lot + péremption par ligne) |
+| POST | `/api/commandes/{id}/statut` | permissions `envoyer`/`recevoir` | Faire avancer une commande. Le statut « reçue » **n'entre pas** le stock |
+| POST | `/api/commandes/{id}/receptionner` | permission `recevoir_commande` | Seule cette action entre le stock : quantités réelles, lot et péremption par ligne |
 | GET | `/api/export/commandes/{id}` · `/api/export/suggestions` | module commandes | Exports CSV |
 
 **Règles d'API** :
@@ -450,10 +450,10 @@ phase suivante qu'après validation ensemble.
 ## 13. Prochaine étape
 
 Les phases 0 à 4 sont validées ; la phase 5 est en cours (Ollama reporté par décision de
-l'utilisateur) et la phase 6 est en cours (voir `suivi-progression.md` : **39/45 tâches,
-73/76 tests vérifiés**). Les dernières actions se font sur les appareils réels
-(Tailscale, systemd, comptes, téléphone) — procédures détaillées dans `GUIDE-MAINTENANCE.md`
-§2, §6, §9 et §10.
+l'utilisateur) et la phase 6 est en cours (voir `suivi-progression.md`). Le plan d'origine
+comptait 45 tâches et 76 tests ; la suite pytest réelle les dépasse (README). Les dernières
+actions se font sur les appareils réels (Tailscale, systemd, comptes, téléphone) —
+procédures détaillées dans `GUIDE-MAINTENANCE.md` §2, §6, §9 et §10.
 
 ## 14. Évolutions du plan (consignées au fil de l'eau)
 

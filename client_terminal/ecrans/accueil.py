@@ -50,15 +50,15 @@ class EcranAccueil(Screen):
                 yield Button("1  📦 Stock", variant="primary", id="stock")
             if "caisse" in modules:
                 yield Button("2  🛒 Caisse — nouvelle vente", variant="success", id="vente")
-            if "stock" in modules and self.role != "caissier":
+            if "tableau" in modules:
                 yield Button("3  🔔 Alertes de stock", variant="warning", id="alertes")
-            if "produits" in modules and self.role == "pharmacien":
+            if "produits" in modules:
                 yield Button("4  📝 Produits (ajouter / modifier / supprimer)", id="produits")
             if "journal" in modules:
                 yield Button("5  🕵️ Journal d'audit", id="journal")
             if "gerer_produits_controles" in (self.app.api.permissions or []):
                 yield Button("6  📒 Registre des stupéfiants", id="registre")
-            if "chat" in modules and self.role != "caissier":
+            if "chat" in modules:
                 yield Button("7  🤖 Assistant IA", id="assistant")
             yield Button("🚪 Déconnexion (Esc)", id="deconnexion")
 
@@ -76,13 +76,13 @@ class EcranAccueil(Screen):
         elif identifiant == "vente" and "caisse" in modules:
             from .vente import EcranVente
             self.app.push_screen(EcranVente())
-        elif identifiant == "alertes" and "stock" in modules and self.role != "caissier":
+        elif identifiant == "alertes" and "tableau" in modules:
             from .stock import EcranStock
             self.app.push_screen(EcranStock(en_alerte=True))
-        elif identifiant == "assistant" and "chat" in modules and self.role != "caissier":
+        elif identifiant == "assistant" and "chat" in modules:
             from .assistant import EcranAssistant
             self.app.push_screen(EcranAssistant())
-        elif identifiant == "produits" and "produits" in modules and self.role == "pharmacien":
+        elif identifiant == "produits" and "produits" in modules:
             from .produits import EcranProduits
             self.app.push_screen(EcranProduits())
         elif identifiant == "journal" and "journal" in modules:

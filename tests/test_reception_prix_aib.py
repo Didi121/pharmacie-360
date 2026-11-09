@@ -486,7 +486,7 @@ def test_terminal_envoie_les_prix_saisis():
         async def reapprovisionner(self, medicament_id, quantite,
                                    numero_lot="", date_peremption="",
                                    prix_achat_min=None, prix_vente_min=None,
-                                   montant_ht_min=None) -> dict:
+                                   montant_ht_min=None, tva_ligne=None) -> dict:
             self.entrees.append((medicament_id, quantite, numero_lot, date_peremption,
                                  prix_achat_min, prix_vente_min, montant_ht_min))
             return {"nom": "Paracétamol"}

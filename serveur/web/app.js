@@ -703,9 +703,18 @@ async function chargerProduits() {
   }
 }
 
+function figerChampsStock(figer) {
+  // Sur une fiche existante, stock / lot / péremption ne réécrivent pas les lots.
+  for (const id of ["p-stock", "p-lot", "p-peremption"]) {
+    $(id).readOnly = figer;
+    $(id).disabled = figer;
+  }
+}
+
 function viderFormulaireProduit() {
   produitEnEdition = null;
   prixVenteSaisiALaMain = false;
+  figerChampsStock(false);
   $("mode-produits").textContent = "Nouveau produit";
   $("bouton-produit").textContent = "➕ Ajouter le produit";
   $("bouton-annuler-produit").classList.add("cache");
@@ -725,6 +734,7 @@ function editerProduit(identifiant) {
   const produit = produitsCache.find((m) => String(m.id) === String(identifiant));
   if (!produit) return;
   produitEnEdition = identifiant;
+  figerChampsStock(true);
   $("mode-produits").textContent = "Modification : " + produit.nom + " (" + produit.code + ")";
   $("bouton-produit").textContent = "💾 Enregistrer les modifications";
   $("bouton-annuler-produit").classList.remove("cache");
@@ -786,7 +796,10 @@ async function enregistrerProduit(evenement) {
       afficherToast("Produit ajouté ✓");
     } else {
       const modification = { ...corps };
+      // Le stock réel et l'identité des lots ne passent pas par la fiche.
       delete modification.stock;
+      delete modification.numero_lot;
+      delete modification.date_peremption;
       await api("/medicaments/" + produitEnEdition, { method: "PUT", body: JSON.stringify(modification) });
       afficherToast("Produit modifié ✓");
     }

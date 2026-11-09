@@ -106,3 +106,198 @@ def test_ecran_produits_tva_vide_vaut_exonere_et_moins_un_est_saisissable():
             assert ecran._champs_formulaire()["tva_taux"] == -1
 
     asyncio.run(scenario())
+
+
+def test_ecran_produits_modification_n_envoie_pas_le_stock():
+    """Enregistrer une fiche existante n'envoie pas le stock (le serveur le refuserait).
+
+    Le champ reste affiché, figé. « Nouvelle fiche » le rend de nouveau saisissable
+    pour le lot d'ouverture.
+    """
+
+    class ApiFactice:
+        async def sante(self) -> dict:
+            return {"code": "XOF", "symbole": "FCFA", "divisions": 1}
+
+        async def lister_medicaments(self, _recherche: str = "") -> list:
+            return []
+
+        def formater_prix(self, prix: int) -> str:
+            return f"{prix} FCFA"
+
+    async def scenario() -> None:
+        from textual.widgets import Input
+
+        from client_terminal.ecrans.produits import EcranProduits
+        from client_terminal.main import PharmacieApp
+
+        app = PharmacieApp()
+        app.api = ApiFactice()
+        async with app.run_test() as pilote:
+            await pilote.app.push_screen(EcranProduits())
+            await pilote.pause()
+            ecran = pilote.app.screen
+            ecran._remplir_formulaire({
+                "code": "CIP-1",
+                "nom": "Para",
+                "prix_achat_min": 100,
+                "prix_vente_min": 131,
+                "stock": 50,
+                "seuil_alerte": 5,
+                "liste": "1",
+                "tva_taux": 18,
+            })
+            ecran.query_one("#p-nom", Input).value = "Para modifié"
+            champs = ecran._champs_formulaire(pour_modification=True)
+            assert "stock" not in champs
+            assert champs["nom"] == "Para modifié"
+            assert champs["liste"] == "1"
+            assert champs["tva_taux"] == 18
+            assert ecran.query_one("#p-stock", Input).disabled is True
+
+            ecran._vider_formulaire()
+            ecran.query_one("#p-code", Input).value = "CIP-2"
+            ecran.query_one("#p-nom", Input).value = "Neuf"
+            ecran.query_one("#p-stock", Input).value = "4"
+            creation = ecran._champs_formulaire()
+            assert creation["stock"] == 4
+            assert ecran.query_one("#p-stock", Input).disabled is False
+
+    asyncio.run(scenario())
+
+
+def test_ecran_stock_propose_la_tva_de_ligne():
+    """L'entrée au PC envoie le taux de la ligne : produit, exonéré, ou saisi."""
+
+    class ApiFactice:
+        permissions = ["entree_stock", "voir_prix_achat"]
+
+        async def sante(self) -> dict:
+            return {"monnaie": {"code": "XOF", "symbole": "FCFA", "divisions": 1}}
+
+        async def lister_medicaments(self, _recherche: str = "") -> list:
+            return []
+
+        def formater_prix(self, prix: int) -> str:
+            return f"{prix} FCFA"
+
+    async def scenario() -> None:
+        from textual.widgets import Input, Select
+
+        from client_terminal.ecrans.stock import EcranStock
+        from client_terminal.main import PharmacieApp
+
+        app = PharmacieApp()
+        app.api = ApiFactice()
+        async with app.run_test() as pilote:
+            await pilote.app.push_screen(EcranStock())
+            await pilote.pause()
+            ecran = pilote.app.screen
+            assert ecran._tva_ligne() is None
+            ecran.query_one("#tva-mode", Select).value = "exonere"
+            assert ecran._tva_ligne() == -1
+            ecran.query_one("#tva-mode", Select).value = "explicite"
+            ecran.query_one("#tva-taux", Input).value = "5"
+            assert ecran._tva_ligne() == 5
+            ecran.query_one("#tva-taux", Input).value = ""
+            try:
+                ecran._tva_ligne()
+            except ValueError as exc:
+                assert "1 et 100" in str(exc)
+            else:
+                raise AssertionError("Un taux vide doit être refusé.")
+
+    asyncio.run(scenario())
+
+
+def test_reapprovisionner_envoie_la_tva_de_ligne():
+    async def scenario() -> None:
+        import json
+
+        client, requetes = _client_avec_transport([
+            httpx.Response(200, json={"nom": "Para"}),
+            httpx.Response(200, json={"nom": "Para"}),
+        ])
+        client.jeton = "jeton-test"
+        await client.reapprovisionner(
+            3, 2, numero_lot="L", date_peremption="2028-01-01", tva_ligne=-1,
+        )
+        assert json.loads(requetes[0].content)["tva_ligne"] == -1
+        await client.reapprovisionner(
+            3, 2, numero_lot="L2", date_peremption="2028-01-01",
+        )
+        assert "tva_ligne" not in json.loads(requetes[1].content)
+
+    asyncio.run(scenario())
+
+
+def test_menu_terminal_suit_les_modules_pas_le_role():
+    """Les cases cochées ouvrent le menu, y compris pour un assistant ou un caissier."""
+
+    class ApiFactice:
+        def __init__(self, modules: list[str]) -> None:
+            self.modules = modules
+            self.permissions: list[str] = []
+
+        async def sante(self) -> dict:
+            return {"monnaie": {"code": "XOF", "symbole": "FCFA", "divisions": 1}}
+
+        async def lister_medicaments(self, _recherche: str = "") -> list:
+            return []
+
+        async def alertes(self) -> list:
+            return []
+
+        def formater_prix(self, prix: int) -> str:
+            return f"{prix} FCFA"
+
+    async def scenario() -> None:
+        from textual.css.query import NoMatches
+
+        from client_terminal.ecrans.accueil import EcranAccueil
+        from client_terminal.ecrans.assistant import EcranAssistant
+        from client_terminal.ecrans.produits import EcranProduits
+        from client_terminal.main import PharmacieApp
+
+        app = PharmacieApp()
+        app.api = ApiFactice(["produits", "caisse", "tableau", "chat"])
+        async with app.run_test() as pilote:
+            await pilote.app.push_screen(EcranAccueil("assi", "assistant"))
+            await pilote.pause()
+            ecran = pilote.app.screen
+            assert ecran.query_one("#produits")
+            assert ecran.query_one("#alertes")
+            assert ecran.query_one("#assistant")
+            await pilote.press("4")
+            await pilote.pause()
+            assert isinstance(pilote.app.screen, EcranProduits)
+
+        app = PharmacieApp()
+        app.api = ApiFactice(["stock", "caisse", "comptes"])
+        async with app.run_test() as pilote:
+            await pilote.app.push_screen(EcranAccueil("caisse", "caissier"))
+            await pilote.pause()
+            ecran = pilote.app.screen
+            for identifiant in ("#produits", "#alertes", "#assistant"):
+                try:
+                    ecran.query_one(identifiant)
+                except NoMatches:
+                    continue
+                raise AssertionError(f"{identifiant} ne doit pas être au menu")
+            await pilote.press("4")
+            await pilote.pause()
+            assert isinstance(pilote.app.screen, EcranAccueil)
+
+        app = PharmacieApp()
+        app.api = ApiFactice(["stock", "caisse", "tableau", "chat"])
+        async with app.run_test() as pilote:
+            await pilote.app.push_screen(EcranAccueil("caisse", "caissier"))
+            await pilote.pause()
+            ecran = pilote.app.screen
+            assert ecran.query_one("#alertes")
+            assert ecran.query_one("#assistant")
+            await pilote.press("7")
+            await pilote.pause()
+            assert isinstance(pilote.app.screen, EcranAssistant)
+
+    asyncio.run(scenario())

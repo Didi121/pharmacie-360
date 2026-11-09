@@ -7,6 +7,22 @@
 
 ---
 
+## Séance du 2026-11-09 — Correctifs du comptoir
+
+**Ce qui a été fait** :
+- Fiche produit : le PC enregistre une modification sans envoyer le stock
+  (avant, le serveur refusait tout l'enregistrement). Le téléphone fige stock,
+  lot et péremption sur une fiche déjà créée.
+- Entrée au PC : choix de TVA de la ligne (taux du produit, exonéré, taux saisi),
+  sans changer la fiche.
+- Menu du PC : Produits, Alertes et Assistant suivent les modules cochés.
+- Guide : facture interne, stock entré seulement à la réception, comptes de tests
+  alignés sur la suite réelle.
+
+**Tests** : suite pytest complète.
+
+---
+
 ## Séance du 2026-11-06 — Chantiers P, Q, R (TVA ligne, doc, migrations)
 
 **Ce qui a été fait** :
