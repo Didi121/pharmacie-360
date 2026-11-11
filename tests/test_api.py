@@ -73,6 +73,8 @@ def test_sante(client):
     reponse = client.get("/api/sante")
     assert reponse.status_code == 200
     corps = reponse.json()
+    # SA-01 : l'identité de l'officine ne doit rien ajouter à la santé publique.
+    assert set(corps) == {"etat", "monnaie", "fiscalite"}
     assert corps["etat"] == "ok"
     assert corps["monnaie"]["code"] == "XOF"
     assert corps["monnaie"]["symbole"] == "FCFA"

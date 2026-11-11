@@ -36,6 +36,19 @@ CREATE TABLE IF NOT EXISTS sessions (
 );
 CREATE INDEX IF NOT EXISTS idx_sessions_utilisateur ON sessions (utilisateur_id);
 
+-- Identité locale de l'officine (SA-01, schéma v2) : une seule ligne (id = 1).
+-- id_public est un UUID généré sur place au premier enregistrement ; il ne
+-- change JAMAIS. Aucun secret ici (la licence arrive au ticket SA-02).
+CREATE TABLE IF NOT EXISTS officine (
+    id          INTEGER PRIMARY KEY CHECK (id = 1),
+    id_public   TEXT NOT NULL UNIQUE,
+    nom         TEXT NOT NULL DEFAULT '',
+    ville       TEXT NOT NULL DEFAULT '',
+    pays        TEXT NOT NULL DEFAULT 'Bénin',
+    cree_le     TEXT NOT NULL DEFAULT (datetime('now')),
+    modifie_le  TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
 CREATE TABLE IF NOT EXISTS fournisseurs (
     id        INTEGER PRIMARY KEY AUTOINCREMENT,
     nom       TEXT NOT NULL UNIQUE,

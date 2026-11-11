@@ -494,3 +494,35 @@ migration/défaut/refus de 0/facturation, vente sans prix), suite complète vert
   `captures/tui-moderne-{accueil,stock,caisse}-{avant,apres}.svg`,
   suite complète **377 passed***
 
+## Évolution Super admin multi-officines (2026-11-11)
+
+Plan et passation : PR #51 (`docs/super-admin/`), épique #73. Ordre imposé :
+premier ticket ouvert et non bloqué, une branche et une PR par ticket, sans merge.
+
+- [x] **E61 — SA-01 (issue #52) Identité locale de l'officine** : table
+  `officine` (une ligne, `id = 1`), `id_public` UUID stable, nom / ville / pays
+  (défaut Bénin), schéma **v2** avec migration idempotente ; `GET` / `PUT
+  /api/officine` sous `gerer_acces`, journal `identite_officine` ; écran « Mon
+  officine » dans Comptes — *vérif : `tests/test_officine_identite.py` (7 tests),
+  suite complète **384 passed***
+- [ ] **SA-02 (issue #53)** Licence locale, sans bloquer la caisse
+- [ ] **SA-03 (issue #54)** Instantané de santé
+- [ ] **SA-04 (issue #55)** Trace locale des sauvegardes
+- [ ] **SA-05 (issue #56)** File de remontée hors ligne
+- [ ] **SA-06 (issue #57)** Socle de la console
+- [ ] **SA-07 (issue #58)** Données console : officines, licences, journal
+- [ ] **SA-08 (issue #59)** Authentification mutuelle
+- [ ] **SA-09 (issue #60)** Activation de la licence
+- [ ] **SA-10 (issue #61)** Remontée de la santé et des sauvegardes
+- [ ] **SA-11 (issue #62)** Copie filtrée du journal d'audit
+- [ ] **SA-12 (issue #63)** Écran console : parc et dernière remontée
+- [ ] **SA-13 (issue #64)** Paquet de mise à jour signé
+- [ ] **SA-14 (issue #65)** Installation à la fermeture, sauvegarde, retour arrière
+- [ ] **SA-15 (issue #66)** Compte-rendu de mise à jour
+- [ ] **SA-16 (issue #67)** Accès maintenance ouvert par le pharmacien
+- [ ] **SA-17 (issue #68)** Maintenance côté console
+- [ ] **SA-18 (issue #69)** Consentement explicite du pharmacien
+- [ ] **SA-19 (issue #70)** Plusieurs officines, sans passe-droit
+- [ ] **SA-20 (issue #71)** Suspension et expiration effectives
+- [ ] **SA-21 (issue #72)** Opérateurs Super admin
+

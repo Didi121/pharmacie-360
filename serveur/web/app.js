@@ -247,6 +247,7 @@ function afficherOperateur() {
 function deconnecter() {
   const jeton = etat.jeton;
   etat.jeton = null;
+  officineChargee = false;
   sessionStorage.removeItem("pharmacie_jeton");
   $("vue-app").classList.add("cache");
   $("vue-connexion").classList.remove("cache");
@@ -1770,9 +1771,52 @@ async function exporterVentes() {
   telechargerCsv("/export/ventes" + parametresFiltresVentes(), "ventes.csv");
 }
 
+// --- Identité de l'officine (SA-01) -------------------------------------------
+// Chargée une fois par session : le rafraîchissement des comptes (10 s) ne doit
+// pas réécrire le formulaire pendant que l'opérateur le remplit.
+let officineChargee = false;
+
+async function chargerOfficine(force = false) {
+  if (!etat.permissions.includes("gerer_acces")) return;
+  if (officineChargee && !force) return;
+  try {
+    const o = await api("/officine");
+    $("o-nom").value = o.nom || "";
+    $("o-ville").value = o.ville || "";
+    $("o-pays").value = o.pays || "Bénin";
+    $("o-identifiant").textContent = o.id_public
+      ? "Identifiant public : " + o.id_public + " — stable, il ne change jamais."
+      : "L'identifiant public sera créé au premier enregistrement.";
+    officineChargee = true;
+  } catch (erreur) {
+    afficherToast(erreur.message, true);
+  }
+}
+
+async function enregistrerOfficine(evenement) {
+  evenement.preventDefault();
+  try {
+    const o = await api("/officine", {
+      method: "PUT",
+      body: JSON.stringify({
+        nom: $("o-nom").value.trim(),
+        ville: $("o-ville").value.trim(),
+        pays: $("o-pays").value.trim() || "Bénin",
+      }),
+    });
+    afficherToast("Identité de l'officine enregistrée ✓");
+    $("o-identifiant").textContent =
+      "Identifiant public : " + o.id_public + " — stable, il ne change jamais.";
+    officineChargee = true;
+  } catch (erreur) {
+    afficherToast(erreur.message, true);
+  }
+}
+
 // --- Comptes (gestion + mon mot de passe) -------------------------------------
 async function chargerComptes() {
   if (!etat.permissions.includes("gerer_acces")) return;
+  chargerOfficine();
   try {
     const comptes = await api("/auth/comptes");
     $("liste-comptes").innerHTML = comptes.map((c) => (
@@ -2475,6 +2519,7 @@ if ($("bouton-libre-annuler")) $("bouton-libre-annuler").addEventListener("click
 $("fichier-import-commande").addEventListener("change", importerCommandeCsv);
 $("formulaire-compte").addEventListener("submit", creerCompte);
 $("formulaire-mon-mdp").addEventListener("submit", changerMonMotDePasse);
+$("formulaire-officine").addEventListener("submit", enregistrerOfficine);
 $("bouton-encaisser").addEventListener("click", encaisser);
 $("bouton-valider-ordonnance").addEventListener("click", validerGrille);
 $("bouton-annuler-ordonnance").addEventListener("click", fermerGrille);

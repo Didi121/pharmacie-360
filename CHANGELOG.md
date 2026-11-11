@@ -9,6 +9,21 @@
 
 ## À venir (non publié)
 
+### 0.19.1 — Super admin : identité locale de l'officine (2026-11-11)
+- **🏥 Mon officine** : le pharmacien enregistre le nom, la ville et le pays de
+  son officine dans l'écran **Comptes**. Ces informations restent sur le serveur
+  local (aucun appel réseau) et sont réservées à la permission `gerer_acces`.
+- **Identifiant public stable** : un UUID est créé au premier enregistrement et
+  ne change plus, même après correction du nom. C'est lui que la future console
+  Super admin reconnaîtra.
+- **Base** : nouvelle table `officine` (une seule ligne, `id = 1`), schéma
+  **v2** avec migration idempotente depuis la v1.
+- **API** : `GET` et `PUT /api/officine` (401 sans jeton, 403 sans
+  `gerer_acces`). L'action `identite_officine` est écrite au journal d'audit,
+  sans aucun secret. `GET /api/sante` garde exactement ses clés.
+- **Tests** : 7 tests dédiés (migration, unicité, UUID stable, journal,
+  401/403, aller-retour API) ; suite complète **384 passed**.
+
 ### 0.19.0 — Terminal : icônes, thème sombre, navigation (2026-11-11)
 - **Icônes** : un seul catalogue (`client_terminal/widgets/icones.py`) pour tous
   les écrans et boutons. Glyphes Nerd Font (chasse 1) ou repli Unicode étroit.
