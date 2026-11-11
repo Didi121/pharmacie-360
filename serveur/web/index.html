@@ -205,6 +205,15 @@
       <div id="vue-comptes" class="vue-interne cache">
         <h2>👥 Comptes</h2>
         <div id="gestion-comptes">
+          <h3>🏥 Mon officine</h3>
+          <p class="sous-titre">Nom et ville enregistrés sur ce serveur. L'identifiant public est créé au premier enregistrement et ne change plus.</p>
+          <form id="formulaire-officine">
+            <input id="o-nom" placeholder="Nom de l'officine" maxlength="128" required>
+            <input id="o-ville" placeholder="Ville" maxlength="128" required>
+            <input id="o-pays" placeholder="Pays" maxlength="64" value="Bénin">
+            <button type="submit" class="principal">💾 Enregistrer l'identité</button>
+          </form>
+          <p id="o-identifiant" class="sous-titre"></p>
           <h3>Nouveau compte</h3>
           <form id="formulaire-compte">
             <input id="c-nom" placeholder="Nom d'utilisateur" required>

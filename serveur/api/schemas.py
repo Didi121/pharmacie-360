@@ -50,6 +50,13 @@ class DemandeReinitialisation(BaseModel):
     nouveau_mot_de_passe: str = Field(min_length=8, max_length=128)
 
 
+class DemandeOfficine(BaseModel):
+    """Identité locale de l'officine (SA-01). Aucun secret ici."""
+    nom: str = Field(min_length=1, max_length=128)
+    ville: str = Field(min_length=1, max_length=128)
+    pays: str = Field(default="Bénin", max_length=64)
+
+
 class DemandeMedicament(BaseModel):
     code: str = Field(min_length=1, max_length=64)
     nom: str = Field(min_length=1, max_length=128)

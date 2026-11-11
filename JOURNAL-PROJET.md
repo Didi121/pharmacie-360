@@ -7,6 +7,41 @@
 
 ---
 
+## Séance du 2026-11-11 — Super admin, ticket SA-01 : identité de l'officine
+
+**Demande** : les 21 tickets du chantier « Super admin multi-officines » sont
+ouverts (#52 à #72, épique #73). Il faut prendre le premier ticket non bloqué
+et le régler selon la procédure de passation.
+
+**Ce qui a été fait (SA-01, issue #52)** :
+- Table `officine` : une seule ligne (`id = 1`), `id_public` UUID, `nom`,
+  `ville`, `pays` (défaut `Bénin`), dates de création / modification.
+  `SCHEMA_VERSION` passe de 1 à 2 ; la migration est idempotente et
+  `schema.sql` porte le même `CREATE TABLE IF NOT EXISTS`.
+- Module `serveur/core/officine.py` : `lire_officine` et
+  `enregistrer_officine` (création ou mise à jour de la même ligne). L'UUID
+  est généré une fois et ne change jamais ; nom et ville sont obligatoires.
+- API : `GET` et `PUT /api/officine`, permission `gerer_acces` (401 sans
+  jeton, 403 sans la permission). Journal `identite_officine` avec le nom et la
+  ville, jamais de secret. `GET /api/sante` garde exactement ses clés.
+- Écran web : section « 🏥 Mon officine » dans Comptes, visible seulement avec
+  `gerer_acces`, avec affichage de l'identifiant public.
+- Documentation : CHANGELOG 0.19.1, `suivi-progression.md` (E61).
+
+**Décisions suivies (défauts du plan)** : le pays vaut `Bénin` par défaut ;
+la ville est obligatoire comme le nom ; avant le premier enregistrement, la
+lecture renvoie une fiche vide avec `id_public: null` plutôt qu'une erreur.
+
+**Vérification** : 7 tests dédiés dans `tests/test_officine_identite.py`
+(migration v1 → v2, unicité de la ligne, UUID stable, journal append-only,
+401/403, aller-retour API) ; `pytest -q` → **384 passed**.
+
+**Suite** : SA-02 (#53) licence locale, SA-03 (#54) instantané de santé,
+SA-04 (#55) trace des sauvegardes, puis SA-05 (#56). Une branche et une PR par
+ticket, sans merge.
+
+---
+
 ## Séance du 2026-11-11 — Terminal sombre, icônes, barre latérale
 
 **Demande** : l'interface terminal faisait basique à côté d'un TUI moderne

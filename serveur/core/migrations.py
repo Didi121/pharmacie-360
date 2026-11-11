@@ -9,6 +9,8 @@ La version 1 correspond à l'état du schéma au moment de l'introduction de ce
 module (novembre 2026) : les bases existantes sont simplement marquées à 1
 après avoir rejoué les ALTER déjà idempotents de ``base_donnees._migrations``.
 Les bases neuves passent par ``schema.sql`` puis la même migration 1.
+
+La version 2 ajoute la table ``officine`` (identité locale, SA-01).
 """
 from __future__ import annotations
 
@@ -16,7 +18,7 @@ import sqlite3
 
 # Version courante du schéma. À incrémenter UNIQUEMENT en ajoutant une
 # migration numérotée ci-dessous — jamais en réécrivant l'historique.
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 
 def lire_version(conn: sqlite3.Connection) -> int:
@@ -39,9 +41,31 @@ def _migration_1(conn: sqlite3.Connection) -> None:
     base_donnees._migrations(conn)
 
 
+def _migration_2(conn: sqlite3.Connection) -> None:
+    """Identité locale de l'officine (SA-01) : table `officine`, une ligne.
+
+    `CREATE TABLE IF NOT EXISTS` rend la migration rejouable sur une base déjà
+    complète (le schéma courant est exécuté avant les migrations).
+    """
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS officine (
+            id          INTEGER PRIMARY KEY CHECK (id = 1),
+            id_public   TEXT NOT NULL UNIQUE,
+            nom         TEXT NOT NULL DEFAULT '',
+            ville       TEXT NOT NULL DEFAULT '',
+            pays        TEXT NOT NULL DEFAULT 'Bénin',
+            cree_le     TEXT NOT NULL DEFAULT (datetime('now')),
+            modifie_le  TEXT NOT NULL DEFAULT (datetime('now'))
+        )
+        """
+    )
+
+
 # Liste ordonnée : l'indice 0 = migration vers la version 1, etc.
 _MIGRATIONS = (
     _migration_1,
+    _migration_2,
 )
 
 
