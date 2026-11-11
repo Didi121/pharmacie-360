@@ -12,6 +12,7 @@
 |---|---|---|
 | Clé de signature des jetons (`PHARMACIE_SECRET`) | `.env` à la racine | jamais dans git, jamais dans le code, jamais envoyée par message |
 | Mots de passe utilisateurs | base de données, **hachés** (bcrypt) | jamais en clair ; 8 caractères minimum ; un compte par personne |
+| Clé de licence (`P360-…`) | **jamais en clair** : empreinte SHA-256 + 4 derniers caractères en base | ne pas la recopier dans un message, un journal ou une capture ; la console la montrera une seule fois |
 | Clés Tailscale | gérées par Tailscale | ne jamais partager un appareil, ne jamais donner ses identifiants |
 
 `.env` est exclu de git par `.gitignore` — **vérifier avant chaque commit**

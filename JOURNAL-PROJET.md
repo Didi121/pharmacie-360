@@ -7,6 +7,41 @@
 
 ---
 
+## Séance du 2026-11-11 — Super admin, ticket SA-02 : licence locale
+
+**Ce qui a été fait (SA-02, issue #53)** :
+- Table `licence_locale` (une ligne, `id = 1`), schéma **v3** avec migration
+  idempotente depuis la v2. Aucun prix, aucun appel réseau.
+- Module `serveur/core/licence.py` : validation du format
+  `P360-XXXX-XXXX-XXXX` (alphabet sans I, O, 0, 1), normalisation en
+  majuscules, empreinte SHA-256, aperçu = 4 derniers caractères. Une nouvelle
+  clé remplace l'ancienne et remet le statut à `en_attente`.
+- API : `GET` et `POST /api/officine/licence`, permission `gerer_acces`.
+  409 si l'identité de l'officine manque, 422 si le format est invalide.
+  Journal `licence_enregistree` avec l'aperçu seul.
+- Écran web : section « 🔑 Licence de l'officine » dans Comptes, saisie de la
+  clé et affichage « clé …ABCD · en attente ». La clé n'est jamais réaffichée.
+- La caisse n'est pas touchée : une vente testée réussit avec le statut
+  `en_attente`.
+
+**Décisions suivies (défauts du plan)** : formule `essai` par défaut, statut
+`en_attente`, `expire_le` et `verifiee_le` vides tant que la console n'a pas
+répondu. Aucun socket ouvert, `PHARMACIE_CONSOLE_URL` non utilisée.
+
+**Vérification** : 11 tests dédiés dans `tests/test_licence_locale.py`
+(migration v2 → v3, format refusé / accepté, empreinte, aperçu, une seule
+ligne, journal sans clé, 401/403/409/422, clé absente du fichier SQLite,
+aucun socket, vente toujours possible). Navigateur réel sur copie de la base :
+migration v2 → v3, « Aucune clé enregistrée » puis « clé …JKLM · en attente »,
+empreinte correcte en base, clé en clair absente du fichier, vente 201.
+`pytest -q` → **395 passed**.
+
+**Suite** : SA-03 (#54) instantané de santé et SA-04 (#55) trace des
+sauvegardes sont débloqués ; SA-05 (#56) attend les deux. Une branche et une
+PR par ticket, sans merge.
+
+---
+
 ## Séance du 2026-11-11 — Super admin, ticket SA-01 : identité de l'officine
 
 **Demande** : les 21 tickets du chantier « Super admin multi-officines » sont

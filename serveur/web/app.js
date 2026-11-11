@@ -248,6 +248,7 @@ function deconnecter() {
   const jeton = etat.jeton;
   etat.jeton = null;
   officineChargee = false;
+  licenceChargee = false;
   sessionStorage.removeItem("pharmacie_jeton");
   $("vue-app").classList.add("cache");
   $("vue-connexion").classList.remove("cache");
@@ -1775,6 +1776,51 @@ async function exporterVentes() {
 // Chargée une fois par session : le rafraîchissement des comptes (10 s) ne doit
 // pas réécrire le formulaire pendant que l'opérateur le remplit.
 let officineChargee = false;
+let licenceChargee = false;
+
+function libelleStatutLicence(statut) {
+  return ({
+    en_attente: "en attente",
+    active: "active",
+    expiree: "expirée",
+    suspendue: "suspendue",
+  })[statut] || statut;
+}
+
+async function chargerLicence(force = false) {
+  if (!etat.permissions.includes("gerer_acces")) return;
+  if (licenceChargee && !force) return;
+  try {
+    const l = await api("/officine/licence");
+    if (!l.apercu || l.statut === "absente") {
+      $("l-etat").textContent = "Aucune clé enregistrée.";
+    } else {
+      $("l-etat").textContent = "clé …" + l.apercu + " · " +
+        libelleStatutLicence(l.statut) +
+        (l.expire_le ? " · expire le " + l.expire_le : "");
+    }
+    licenceChargee = true;
+  } catch (erreur) {
+    afficherToast(erreur.message, true);
+  }
+}
+
+async function enregistrerLicence(evenement) {
+  evenement.preventDefault();
+  try {
+    const l = await api("/officine/licence", {
+      method: "POST",
+      body: JSON.stringify({ cle: $("l-cle").value.trim() }),
+    });
+    $("l-cle").value = "";
+    afficherToast("Clé de licence enregistrée ✓");
+    $("l-etat").textContent = "clé …" + l.apercu + " · " +
+      libelleStatutLicence(l.statut);
+    licenceChargee = true;
+  } catch (erreur) {
+    afficherToast(erreur.message, true);
+  }
+}
 
 async function chargerOfficine(force = false) {
   if (!etat.permissions.includes("gerer_acces")) return;
@@ -1817,6 +1863,7 @@ async function enregistrerOfficine(evenement) {
 async function chargerComptes() {
   if (!etat.permissions.includes("gerer_acces")) return;
   chargerOfficine();
+  chargerLicence();
   try {
     const comptes = await api("/auth/comptes");
     $("liste-comptes").innerHTML = comptes.map((c) => (
@@ -2520,6 +2567,7 @@ $("fichier-import-commande").addEventListener("change", importerCommandeCsv);
 $("formulaire-compte").addEventListener("submit", creerCompte);
 $("formulaire-mon-mdp").addEventListener("submit", changerMonMotDePasse);
 $("formulaire-officine").addEventListener("submit", enregistrerOfficine);
+$("formulaire-licence").addEventListener("submit", enregistrerLicence);
 $("bouton-encaisser").addEventListener("click", encaisser);
 $("bouton-valider-ordonnance").addEventListener("click", validerGrille);
 $("bouton-annuler-ordonnance").addEventListener("click", fermerGrille);

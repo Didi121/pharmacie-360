@@ -505,7 +505,13 @@ premier ticket ouvert et non bloqué, une branche et une PR par ticket, sans mer
   /api/officine` sous `gerer_acces`, journal `identite_officine` ; écran « Mon
   officine » dans Comptes — *vérif : `tests/test_officine_identite.py` (7 tests),
   suite complète **384 passed***
-- [ ] **SA-02 (issue #53)** Licence locale, sans bloquer la caisse
+- [x] **E62 — SA-02 (issue #53) Licence locale, sans bloquer la caisse** :
+  table `licence_locale` (schéma v3), clé `P360-XXXX-XXXX-XXXX` validée,
+  empreinte SHA-256 + aperçu seuls, statut `en_attente`, aucun appel réseau,
+  journal `licence_enregistree`, écran de saisie dans Comptes ; une vente
+  réussit pendant l'attente — *vérif : `tests/test_licence_locale.py`
+  (11 tests), navigateur réel sur copie de la base, suite complète
+  **395 passed***
 - [ ] **SA-03 (issue #54)** Instantané de santé
 - [ ] **SA-04 (issue #55)** Trace locale des sauvegardes
 - [ ] **SA-05 (issue #56)** File de remontée hors ligne

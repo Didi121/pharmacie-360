@@ -60,12 +60,12 @@ def test_migration_v1_vers_v2(tmp_path):
 
     conn = base_donnees.connexion(chemin)
     try:
-        assert migrations.appliquer(conn) == 2
+        assert migrations.appliquer(conn) == migrations.SCHEMA_VERSION
         assert conn.execute(
             "SELECT 1 FROM sqlite_master WHERE type='table' AND name='officine'"
         ).fetchone()
         # Idempotent : une deuxième application ne change rien.
-        assert migrations.appliquer(conn) == 2
+        assert migrations.appliquer(conn) == migrations.SCHEMA_VERSION
         assert conn.execute("SELECT COUNT(*) FROM officine").fetchone()[0] == 0
     finally:
         conn.close()
