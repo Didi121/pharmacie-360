@@ -362,6 +362,48 @@ def test_gestion_comptes_uniquement_gerer_acces(client):
                        json={"nouveau_mot_de_passe": "nouveaumdp123"}).status_code == 200
 
 
+def test_lectures_stock_et_fournisseurs_suivent_les_modules(client):
+    """Retirer les menus retire aussi la lecture par l'API.
+
+    Alertes et péremptions : module « stock » ou « tableau ».
+    Fiches fournisseurs (téléphone, e-mail, IFU) : fournisseurs, entrées,
+    produits ou commandes. Un compte limité à « comptes » ne lit plus rien
+    de tout cela ; un jeton valide ne suffit plus.
+    """
+    _creer("ph")
+    _creer("limite", "vendeur")
+    conn = base_donnees.connexion()
+    try:
+        limite = conn.execute(
+            "SELECT id FROM utilisateurs WHERE nom_utilisateur = 'limite'"
+        ).fetchone()["id"]
+        securite.definir_modules(conn, limite, ["comptes"], par_utilisateur_id=limite)
+    finally:
+        conn.close()
+    jeton = _jeton(client, "limite")
+    for chemin in ("/api/alertes", "/api/peremptions", "/api/fournisseurs"):
+        refus = client.get(chemin, headers=_entetes(jeton))
+        assert refus.status_code == 403, chemin
+
+    conn = base_donnees.connexion()
+    try:
+        securite.definir_modules(conn, limite, ["tableau"])
+    finally:
+        conn.close()
+    # Le jeton déjà émis relit les modules en base à chaque requête.
+    assert client.get("/api/alertes", headers=_entetes(jeton)).status_code == 200
+    assert client.get("/api/peremptions", headers=_entetes(jeton)).status_code == 200
+    assert client.get("/api/fournisseurs", headers=_entetes(jeton)).status_code == 403
+
+    conn = base_donnees.connexion()
+    try:
+        securite.definir_modules(conn, limite, ["entrees"])
+    finally:
+        conn.close()
+    assert client.get("/api/fournisseurs", headers=_entetes(jeton)).status_code == 200
+    assert client.get("/api/alertes", headers=_entetes(jeton)).status_code == 403
+
+
 # --- API : protection du dernier pharmacien actif -----------------------------
 
 def test_dernier_pharmacien_protege_via_api(client):

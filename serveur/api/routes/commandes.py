@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, Response, status
 
 from .. import dependances, schemas
 from ...core import analyses, commandes
+from ...core.analyses import _proteger_csv
 
 routeur = APIRouter(prefix="/api", tags=["commandes"])
 
@@ -162,7 +163,13 @@ def export_commande_csv(
     ecrivain = csv.DictWriter(tampon, fieldnames=["code", "nom", "quantite"], delimiter=";")
     ecrivain.writeheader()
     for ligne in commande["lignes"]:
-        ecrivain.writerow({"code": ligne["code"], "nom": ligne["nom"], "quantite": ligne["quantite"]})
+        # Même protection que l'export des ventes : un nom ou un code commençant
+        # par =, +, - ou @ ne doit pas devenir une formule dans le tableur.
+        ecrivain.writerow({
+            "code": _proteger_csv(ligne["code"]),
+            "nom": _proteger_csv(ligne["nom"]),
+            "quantite": ligne["quantite"],
+        })
     return Response(
         content=tampon.getvalue(),
         media_type="text/csv; charset=utf-8",
@@ -185,8 +192,12 @@ def export_suggestions_csv(
     ecrivain.writeheader()
     for s in commandes.suggestions(conn):
         ecrivain.writerow({
-            "code": s["code"], "nom": s["nom"], "fournisseur": s["fournisseur_nom"],
-            "stock": s["stock"], "besoin": s["besoin"], "a_commander": s["a_commander"],
+            "code": _proteger_csv(s["code"]),
+            "nom": _proteger_csv(s["nom"]),
+            "fournisseur": _proteger_csv(s["fournisseur_nom"]),
+            "stock": s["stock"],
+            "besoin": s["besoin"],
+            "a_commander": s["a_commander"],
         })
     return Response(
         content=tampon.getvalue(),

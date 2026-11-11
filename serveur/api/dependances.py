@@ -104,6 +104,28 @@ def exiger_permission(permission: str):
     return _verifier
 
 
+def exiger_un_module(*modules: str):
+    """Fabrique une dépendance : au moins un des modules doit être accordé.
+
+    Sert aux lectures partagées par plusieurs écrans (alertes : stock ou
+    tableau ; liste des fournisseurs : fiche, entrées, produits ou commandes).
+    Sans cela, un compte dont on a retiré ces menus lisait quand même les
+    données par l'API.
+    """
+
+    def _verifier(utilisateur: dict = Depends(utilisateur_courant)) -> dict:
+        possedes = set(utilisateur.get("modules", []))
+        if possedes.intersection(modules):
+            return utilisateur
+        attendus = ", ".join(f"« {module} »" for module in modules)
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=f"Aucun de ces modules n'est accordé à ce compte : {attendus}.",
+        )
+
+    return _verifier
+
+
 def exiger_module(module: str):
     """Fabrique une dépendance : la lecture exige le module.
 

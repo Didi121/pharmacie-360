@@ -149,6 +149,36 @@ def test_commande_invalide_ou_retour_arriere(tmp_path, monkeypatch):
     assert client.delete(f"/api/commandes/{commande_id}", headers=_entetes(jeton)).status_code == 400
 
 
+def test_exports_csv_neutralisent_les_formules(tmp_path, monkeypatch):
+    """Un nom commençant par « = » ne doit pas devenir une formule de tableur.
+
+    L'export des ventes le faisait déjà. Les exports commande et suggestions
+    écrivaient le texte tel quel.
+    """
+    client, jeton = _contexte(tmp_path, monkeypatch)
+    f = _fournisseur(client, jeton)
+    med = client.post("/api/medicaments", headers=_entetes(jeton), json={
+        "code": "=CIP", "nom": "=2+2", "prix_achat_min": 100, "prix_vente_min": 200,
+        "stock": 1, "seuil_alerte": 10, "fournisseur_id": f,
+    })
+    assert med.status_code == 201, med.text
+    commande = client.post("/api/commandes", headers=_entetes(jeton), json={
+        "fournisseur_id": f,
+        "lignes": [{"medicament_id": med.json()["id"], "quantite": 4}],
+    })
+    assert commande.status_code == 201, commande.text
+    csv_commande = client.get(
+        f"/api/export/commandes/{commande.json()['id']}", headers=_entetes(jeton)
+    )
+    assert csv_commande.status_code == 200
+    assert "'=2+2" in csv_commande.text
+    assert "'=CIP" in csv_commande.text
+    csv_suggestions = client.get("/api/export/suggestions", headers=_entetes(jeton))
+    assert csv_suggestions.status_code == 200
+    assert "'=2+2" in csv_suggestions.text
+    assert "'=CIP" in csv_suggestions.text
+
+
 def test_modifier_brouillon_change_grossiste_quantites_et_articles(tmp_path, monkeypatch):
     """Un brouillon reste modifiable : grossiste, quantités, ajout/retrait."""
     client, jeton = _contexte(tmp_path, monkeypatch)
