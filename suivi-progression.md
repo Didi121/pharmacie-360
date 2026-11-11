@@ -503,44 +503,44 @@ migration/défaut/refus de 0/facturation, vente sans prix), suite complète vert
 > Référence de non-régression : **377** tests verts, journal append-only,
 > quatre rôles, caisse utilisable avec `PHARMACIE_CONSOLE_URL` vide.
 > On ne coche une case qu'une fois les critères du ticket vrais et `pytest` vert.
-> Épique : ISSUE-EPIC.
+> Épique : [#73](https://github.com/Didi121/pharmacie-360/issues/73). Prochain ticket : [#52 SA-01](https://github.com/Didi121/pharmacie-360/issues/52). Ne pas relancer `docs/super-admin/creer-issues.py`.
 
 ### Phase A — Officine autonome (sert dès l'ouverture, sans console)
 
-- [ ] **SA-01** Identité locale de l'officine — *issue ISSUE-SA-01*
-- [ ] **SA-02** Licence locale (clé, expiration, caisse non bloquée) — *issue ISSUE-SA-02*
-- [ ] **SA-03** Instantané de santé authentifié — *issue ISSUE-SA-03*
-- [ ] **SA-04** Trace locale des sauvegardes — *issue ISSUE-SA-04*
-- [ ] **SA-05** File de remontée hors ligne — *issue ISSUE-SA-05*
+- [ ] **SA-01** Identité locale de l'officine — *issue [#52](https://github.com/Didi121/pharmacie-360/issues/52)*
+- [ ] **SA-02** Licence locale (clé, expiration, caisse non bloquée) — *issue [#53](https://github.com/Didi121/pharmacie-360/issues/53)*
+- [ ] **SA-03** Instantané de santé authentifié — *issue [#54](https://github.com/Didi121/pharmacie-360/issues/54)*
+- [ ] **SA-04** Trace locale des sauvegardes — *issue [#55](https://github.com/Didi121/pharmacie-360/issues/55)*
+- [ ] **SA-05** File de remontée hors ligne — *issue [#56](https://github.com/Didi121/pharmacie-360/issues/56)*
 
 ### Phase B — Console et remontée
 
-- [ ] **SA-06** Socle de la console — *issue ISSUE-SA-06*
-- [ ] **SA-07** Données console (officines, licences, journal) — *issue ISSUE-SA-07*
-- [ ] **SA-08** Authentification mutuelle — *issue ISSUE-SA-08*
-- [ ] **SA-09** Activation de la licence — *issue ISSUE-SA-09*
-- [ ] **SA-10** Remontée santé et sauvegardes — *issue ISSUE-SA-10*
-- [ ] **SA-11** Copie filtrée du journal d'audit — *issue ISSUE-SA-11*
-- [ ] **SA-12** Écran du parc — *issue ISSUE-SA-12*
+- [ ] **SA-06** Socle de la console — *issue [#57](https://github.com/Didi121/pharmacie-360/issues/57)*
+- [ ] **SA-07** Données console (officines, licences, journal) — *issue [#58](https://github.com/Didi121/pharmacie-360/issues/58)*
+- [ ] **SA-08** Authentification mutuelle — *issue [#59](https://github.com/Didi121/pharmacie-360/issues/59)*
+- [ ] **SA-09** Activation de la licence — *issue [#60](https://github.com/Didi121/pharmacie-360/issues/60)*
+- [ ] **SA-10** Remontée santé et sauvegardes — *issue [#61](https://github.com/Didi121/pharmacie-360/issues/61)*
+- [ ] **SA-11** Copie filtrée du journal d'audit — *issue [#62](https://github.com/Didi121/pharmacie-360/issues/62)*
+- [ ] **SA-12** Écran du parc — *issue [#63](https://github.com/Didi121/pharmacie-360/issues/63)*
 
 ### Phase C — Mises à jour
 
-- [ ] **SA-13** Paquet signé — *issue ISSUE-SA-13*
-- [ ] **SA-14** Installation à la fermeture, sauvegarde, retour arrière — *issue ISSUE-SA-14*
-- [ ] **SA-15** Compte-rendu de mise à jour — *issue ISSUE-SA-15*
+- [ ] **SA-13** Paquet signé — *issue [#64](https://github.com/Didi121/pharmacie-360/issues/64)*
+- [ ] **SA-14** Installation à la fermeture, sauvegarde, retour arrière — *issue [#65](https://github.com/Didi121/pharmacie-360/issues/65)*
+- [ ] **SA-15** Compte-rendu de mise à jour — *issue [#66](https://github.com/Didi121/pharmacie-360/issues/66)*
 
 ### Phase D — Maintenance temporaire
 
-- [ ] **SA-16** Accès ouvert par le pharmacien — *issue ISSUE-SA-16*
-- [ ] **SA-17** Usage côté console, expiration, double journal — *issue ISSUE-SA-17*
+- [ ] **SA-16** Accès ouvert par le pharmacien — *issue [#67](https://github.com/Didi121/pharmacie-360/issues/67)*
+- [ ] **SA-17** Usage côté console, expiration, double journal — *issue [#68](https://github.com/Didi121/pharmacie-360/issues/68)*
 
 ### Phase E — Consentement
 
-- [ ] **SA-18** Cases explicites ventes / clients / prix — *issue ISSUE-SA-18*
+- [ ] **SA-18** Cases explicites ventes / clients / prix — *issue [#69](https://github.com/Didi121/pharmacie-360/issues/69)*
 
 ### Phase F — Commercialisation multi-clients
 
-- [ ] **SA-19** Plusieurs officines, sans passe-droit — *issue ISSUE-SA-19*
-- [ ] **SA-20** Suspension et expiration effectives — *issue ISSUE-SA-20*
-- [ ] **SA-21** Opérateurs Super admin — *issue ISSUE-SA-21*
+- [ ] **SA-19** Plusieurs officines, sans passe-droit — *issue [#70](https://github.com/Didi121/pharmacie-360/issues/70)*
+- [ ] **SA-20** Suspension et expiration effectives — *issue [#71](https://github.com/Didi121/pharmacie-360/issues/71)*
+- [ ] **SA-21** Opérateurs Super admin — *issue [#72](https://github.com/Didi121/pharmacie-360/issues/72)*
 

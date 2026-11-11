@@ -29,16 +29,14 @@ est un client comme les autres.
 - renvois dans `agent.md`, `README.md`, `AGENTS.md`, `suivi-progression.md`,
   `GLOSSAIRE.md`.
 
-**Issues GitHub** : non créées. Le jeton d'intégration répond 403
-(`createIssue`, création de label). Le script
-`docs/super-admin/creer-issues.py --ecrire` les crée (label `super-admin`,
-labels de taille, un jalon par phase, 21 issues, l'épique, les liens
-« blocked by ») dès qu'un compte a le droit d'écrire. Les repères
-`ISSUE-SA-…` et `ISSUE-EPIC` tiennent la place des numéros.
+**Issues GitHub** : créées par Sambo. Épique
+[#73](https://github.com/Didi121/pharmacie-360/issues/73). Tickets #52 (SA-01)
+à #72 (SA-21). Labels `super-admin`, `taille-S` / `taille-M` / `taille-L`,
+`phase-A` … `phase-F` (pas de jalon). Ne pas relancer
+`docs/super-admin/creer-issues.py`.
 
-**Suite** : créer les issues si le droit GitHub est là, sinon coder SA-01
-(identité locale) directement depuis `TICKETS.md`. Ne pas merger cette PR
-de plan sans Sambo. Les défauts
+**Suite** : coder [#52 SA-01](https://github.com/Didi121/pharmacie-360/issues/52)
+(identité locale). Ne pas merger cette PR de plan sans Sambo. Les défauts
 des questions ouvertes (grâce 14 jours, fermeture 22 h 30, pas d'envoi du
 fichier de sauvegarde, registre jamais copié, bibliothèque `cryptography` aux
 tickets SA-08 et SA-09, console dans le dossier `console/`, SQLite) s'appliquent

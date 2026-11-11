@@ -1,22 +1,12 @@
 #!/usr/bin/env python3
-"""Crée les labels, jalons et issues GitHub du chantier Super admin.
+"""NE PAS RELANCER.
 
-Le jeton de l'agent cloud (compte « cursor ») est en lecture seule :
-``gh issue create`` répond 403 ``Resource not accessible by integration``.
-Ce script est fait pour un compte qui a le droit d'écrire des issues
-sur Didi121/pharmacie-360.
+Les issues du chantier Super admin existent déjà, créées avec le compte
+de Sambo : épique #73, tickets SA-01 à SA-21 = #52 à #72.
+Labels : super-admin, taille-S / taille-M / taille-L, phase-A … phase-F.
+Il n'y a pas de jalon GitHub.
 
-Depuis la racine du dépôt :
-
-    python3 docs/super-admin/creer-issues.py --dry-run
-    python3 docs/super-admin/creer-issues.py --ecrire
-
-``--ecrire`` crée les issues (idempotent : un titre déjà présent est
-réutilisé) puis remplace les repères ``ISSUE-SA-01`` … ``ISSUE-EPIC``
-dans ``TICKETS.md``, ``PASSATION.md`` et ``suivi-progression.md``.
-
-Ne pas lancer ``--ecrire`` avec un jeton en lecture seule : le script
-s'arrête avant de modifier les fichiers.
+Un second passage créerait des doublons. Le script s'arrête tout de suite.
 """
 from __future__ import annotations
 
@@ -374,6 +364,11 @@ def remplacer_reperes(numeros: dict[str, int], epic: int, repo: str) -> None:
 
 
 def main() -> None:
+    raise SystemExit(
+        "Ne pas relancer ce script : les issues existent déjà "
+        "(épique #73, SA-01…SA-21 = #52…#72). "
+        "Un nouvel appel créerait des doublons."
+    )
     analyseur = argparse.ArgumentParser(description=__doc__)
     analyseur.add_argument(
         "--dry-run",

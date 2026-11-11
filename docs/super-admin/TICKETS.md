@@ -2,9 +2,9 @@
 
 > Point d'entrée agent : [`PASSATION.md`](PASSATION.md).
 > Cible : [`PLAN-SUPER-ADMIN.md`](PLAN-SUPER-ADMIN.md).
-> Une issue GitHub par ticket. Le repère `ISSUE-SA-…` (et `ISSUE-EPIC`) tient la place du numéro.
-> L'agent qui a rédigé ce plan **n'a pas pu créer les issues** : le jeton d'intégration GitHub répond 403 (`createIssue`, `Resource not accessible by integration`). Aucune issue, aucun label et aucun jalon n'ont été écrits sur le dépôt.
-> Dès qu'un compte avec le droit Issues est disponible, depuis la racine : `python3 docs/super-admin/creer-issues.py --ecrire`. Le script crée le label `super-admin`, les labels `taille-S` / `taille-M` / `taille-L`, un jalon par phase, une issue par ticket, l'épique, les liens « blocked by », puis remplace les repères par les vrais numéros. Vérifier avant avec `--dry-run`.
+> Épique : [#73](https://github.com/Didi121/pharmacie-360/issues/73). Prochain ticket : [#52](https://github.com/Didi121/pharmacie-360/issues/52) (SA-01).
+> Les issues existent déjà (compte de Sambo, #52 à #72). **Ne pas relancer** `docs/super-admin/creer-issues.py` : un second passage créerait des doublons.
+> Labels : `super-admin`, `taille-S` / `taille-M` / `taille-L`, `phase-A` … `phase-F`. Pas de jalon GitHub : le label de phase le remplace.
 > Taille : **S** un seul module et peu de fichiers, **M** une tranche verticale testable, **L** un protocole ou un cycle entier.
 
 L'ordre est celui de l'épique. Parmi les issues **ouvertes et non bloquées**, l'agent prend le plus petit numéro SA.
@@ -24,29 +24,29 @@ Règle commune, répétée parce qu'un agent n'ouvre souvent qu'une issue :
 
 | Ticket | Issue | Phase | Taille | Dépend de |
 |---|---|---|---|---|
-| SA-01 Identité locale | ISSUE-SA-01 | A | M | — |
-| SA-02 Licence locale | ISSUE-SA-02 | A | M | SA-01 |
-| SA-03 Instantané de santé | ISSUE-SA-03 | A | M | SA-01 |
-| SA-04 Trace des sauvegardes | ISSUE-SA-04 | A | M | SA-01 |
-| SA-05 File de remontée | ISSUE-SA-05 | A | M | SA-03, SA-04 |
-| SA-06 Socle console | ISSUE-SA-06 | B | M | SA-05 |
-| SA-07 Données console | ISSUE-SA-07 | B | M | SA-06 |
-| SA-08 Authentification mutuelle | ISSUE-SA-08 | B | L | SA-07 |
-| SA-09 Activation de la licence | ISSUE-SA-09 | B | L | SA-02, SA-08 |
-| SA-10 Remontée santé et sauvegardes | ISSUE-SA-10 | B | M | SA-05, SA-09 |
-| SA-11 Copie filtrée du journal | ISSUE-SA-11 | B | M | SA-10 |
-| SA-12 Écran du parc | ISSUE-SA-12 | B | M | SA-10, SA-11 |
-| SA-13 Paquet signé | ISSUE-SA-13 | C | M | SA-12 |
-| SA-14 Installation et retour arrière | ISSUE-SA-14 | C | L | SA-04, SA-09, SA-13 |
-| SA-15 Compte-rendu de mise à jour | ISSUE-SA-15 | C | S | SA-10, SA-14 |
-| SA-16 Accès maintenance local | ISSUE-SA-16 | D | M | SA-15 |
-| SA-17 Maintenance côté console | ISSUE-SA-17 | D | M | SA-16 |
-| SA-18 Consentement | ISSUE-SA-18 | E | M | SA-17 |
-| SA-19 Plusieurs officines | ISSUE-SA-19 | F | M | SA-18 |
-| SA-20 Suspension et expiration | ISSUE-SA-20 | F | M | SA-09, SA-19 |
-| SA-21 Opérateurs Super admin | ISSUE-SA-21 | F | S | SA-07, SA-19 |
+| SA-01 Identité locale | [#52](https://github.com/Didi121/pharmacie-360/issues/52) | A | M | — |
+| SA-02 Licence locale | [#53](https://github.com/Didi121/pharmacie-360/issues/53) | A | M | SA-01 |
+| SA-03 Instantané de santé | [#54](https://github.com/Didi121/pharmacie-360/issues/54) | A | M | SA-01 |
+| SA-04 Trace des sauvegardes | [#55](https://github.com/Didi121/pharmacie-360/issues/55) | A | M | SA-01 |
+| SA-05 File de remontée | [#56](https://github.com/Didi121/pharmacie-360/issues/56) | A | M | SA-03, SA-04 |
+| SA-06 Socle console | [#57](https://github.com/Didi121/pharmacie-360/issues/57) | B | M | SA-05 |
+| SA-07 Données console | [#58](https://github.com/Didi121/pharmacie-360/issues/58) | B | M | SA-06 |
+| SA-08 Authentification mutuelle | [#59](https://github.com/Didi121/pharmacie-360/issues/59) | B | L | SA-07 |
+| SA-09 Activation de la licence | [#60](https://github.com/Didi121/pharmacie-360/issues/60) | B | L | SA-02, SA-08 |
+| SA-10 Remontée santé et sauvegardes | [#61](https://github.com/Didi121/pharmacie-360/issues/61) | B | M | SA-05, SA-09 |
+| SA-11 Copie filtrée du journal | [#62](https://github.com/Didi121/pharmacie-360/issues/62) | B | M | SA-10 |
+| SA-12 Écran du parc | [#63](https://github.com/Didi121/pharmacie-360/issues/63) | B | M | SA-10, SA-11 |
+| SA-13 Paquet signé | [#64](https://github.com/Didi121/pharmacie-360/issues/64) | C | M | SA-12 |
+| SA-14 Installation et retour arrière | [#65](https://github.com/Didi121/pharmacie-360/issues/65) | C | L | SA-04, SA-09, SA-13 |
+| SA-15 Compte-rendu de mise à jour | [#66](https://github.com/Didi121/pharmacie-360/issues/66) | C | S | SA-10, SA-14 |
+| SA-16 Accès maintenance local | [#67](https://github.com/Didi121/pharmacie-360/issues/67) | D | M | SA-15 |
+| SA-17 Maintenance côté console | [#68](https://github.com/Didi121/pharmacie-360/issues/68) | D | M | SA-16 |
+| SA-18 Consentement | [#69](https://github.com/Didi121/pharmacie-360/issues/69) | E | M | SA-17 |
+| SA-19 Plusieurs officines | [#70](https://github.com/Didi121/pharmacie-360/issues/70) | F | M | SA-18 |
+| SA-20 Suspension et expiration | [#71](https://github.com/Didi121/pharmacie-360/issues/71) | F | M | SA-09, SA-19 |
+| SA-21 Opérateurs Super admin | [#72](https://github.com/Didi121/pharmacie-360/issues/72) | F | S | SA-07, SA-19 |
 
-L'épique qui les liste dans cet ordre : ISSUE-EPIC.
+L'épique qui les liste dans cet ordre : [#73](https://github.com/Didi121/pharmacie-360/issues/73).
 
 ---
 
@@ -60,7 +60,7 @@ Utile le jour où Sambo ouvre, **sans** console en ligne. Aucune vente n'est blo
 
 ## SA-01 — Identité locale de l'officine
 
-- **Issue :** ISSUE-SA-01
+- **Issue :** [#52](https://github.com/Didi121/pharmacie-360/issues/52)
 - **Phase :** A — Officine autonome
 - **Taille :** M
 - **Dépend de :** aucune
@@ -106,7 +106,7 @@ L'officine a un nom, une ville et un identifiant public stable, enregistrés sur
 
 ## SA-02 — Licence locale, sans bloquer la caisse
 
-- **Issue :** ISSUE-SA-02
+- **Issue :** [#53](https://github.com/Didi121/pharmacie-360/issues/53)
 - **Phase :** A
 - **Taille :** M
 - **Dépend de :** SA-01
@@ -149,7 +149,7 @@ Le pharmacien saisit une clé. L'officine en garde l'empreinte, un aperçu et un
 
 ## SA-03 — Instantané de santé
 
-- **Issue :** ISSUE-SA-03
+- **Issue :** [#54](https://github.com/Didi121/pharmacie-360/issues/54)
 - **Phase :** A
 - **Taille :** M
 - **Dépend de :** SA-01
@@ -191,7 +191,7 @@ Le pharmacien voit, sur une route authentifiée, la version, le schéma, la tail
 
 ## SA-04 — Trace locale des sauvegardes
 
-- **Issue :** ISSUE-SA-04
+- **Issue :** [#55](https://github.com/Didi121/pharmacie-360/issues/55)
 - **Phase :** A
 - **Taille :** M
 - **Dépend de :** SA-01
@@ -232,7 +232,7 @@ Chaque sauvegarde laisse une ligne : succès ou échec, taille, empreinte. Le fi
 
 ## SA-05 — File de remontée hors ligne
 
-- **Issue :** ISSUE-SA-05
+- **Issue :** [#56](https://github.com/Didi121/pharmacie-360/issues/56)
 - **Phase :** A
 - **Taille :** M
 - **Dépend de :** SA-03, SA-04
@@ -280,7 +280,7 @@ La caisse reste la source des données. La console ne fait qu'écouter ce qu'on 
 
 ## SA-06 — Socle de la console
 
-- **Issue :** ISSUE-SA-06
+- **Issue :** [#57](https://github.com/Didi121/pharmacie-360/issues/57)
 - **Phase :** B
 - **Taille :** M
 - **Dépend de :** SA-05
@@ -324,7 +324,7 @@ Un deuxième programme démarre, avec sa propre base vide et un opérateur, sans
 
 ## SA-07 — Données console : officines, licences, journal
 
-- **Issue :** ISSUE-SA-07
+- **Issue :** [#58](https://github.com/Didi121/pharmacie-360/issues/58)
 - **Phase :** B
 - **Taille :** M
 - **Dépend de :** SA-06
@@ -364,7 +364,7 @@ La console a les tables du parc et un journal qu'on ne peut ni modifier ni effac
 
 ## SA-08 — Authentification mutuelle
 
-- **Issue :** ISSUE-SA-08
+- **Issue :** [#59](https://github.com/Didi121/pharmacie-360/issues/59)
 - **Phase :** B
 - **Taille :** L
 - **Dépend de :** SA-07
@@ -407,7 +407,7 @@ La console n'accepte une remontée que si la signature, l'heure et le nonce sont
 
 ## SA-09 — Activation de la licence
 
-- **Issue :** ISSUE-SA-09
+- **Issue :** [#60](https://github.com/Didi121/pharmacie-360/issues/60)
 - **Phase :** B
 - **Taille :** L
 - **Dépend de :** SA-02, SA-08
@@ -451,7 +451,7 @@ Le pharmacien active la clé. La console retient la clé publique de l'officine.
 
 ## SA-10 — Remontée de la santé et des sauvegardes
 
-- **Issue :** ISSUE-SA-10
+- **Issue :** [#61](https://github.com/Didi121/pharmacie-360/issues/61)
 - **Phase :** B
 - **Taille :** M
 - **Dépend de :** SA-05, SA-09
@@ -492,7 +492,7 @@ La file part vers la console quand l'URL est réglée et la licence active. Un �
 
 ## SA-11 — Copie filtrée du journal d'audit
 
-- **Issue :** ISSUE-SA-11
+- **Issue :** [#62](https://github.com/Didi121/pharmacie-360/issues/62)
 - **Phase :** B
 - **Taille :** M
 - **Dépend de :** SA-10
@@ -535,7 +535,7 @@ La console reçoit une copie lisible des actions techniques, et rien d'autre. Le
 
 ## SA-12 — Écran console : parc et dernière remontée
 
-- **Issue :** ISSUE-SA-12
+- **Issue :** [#63](https://github.com/Didi121/pharmacie-360/issues/63)
 - **Phase :** B
 - **Taille :** M
 - **Dépend de :** SA-10, SA-11
@@ -577,7 +577,7 @@ L'opérateur voit chaque officine : nom, version, âge de la dernière santé, d
 
 ## SA-13 — Paquet de mise à jour signé
 
-- **Issue :** ISSUE-SA-13
+- **Issue :** [#64](https://github.com/Didi121/pharmacie-360/issues/64)
 - **Phase :** C
 - **Taille :** M
 - **Dépend de :** SA-12
@@ -620,7 +620,7 @@ Le Super admin publie une archive dont l'empreinte et la signature sont vérifia
 
 ## SA-14 — Installation à la fermeture, sauvegarde, retour arrière
 
-- **Issue :** ISSUE-SA-14
+- **Issue :** [#65](https://github.com/Didi121/pharmacie-360/issues/65)
 - **Phase :** C
 - **Taille :** L
 - **Dépend de :** SA-04, SA-09, SA-13
@@ -667,7 +667,7 @@ L'officine installe un paquet vérifié à l'heure de fermeture, après une sauv
 
 ## SA-15 — Compte-rendu de mise à jour
 
-- **Issue :** ISSUE-SA-15
+- **Issue :** [#66](https://github.com/Didi121/pharmacie-360/issues/66)
 - **Phase :** C
 - **Taille :** S
 - **Dépend de :** SA-10, SA-14
@@ -709,7 +709,7 @@ La console affiche, pour chaque officine, si la mise à jour a réussi, a échou
 
 ## SA-16 — Accès maintenance ouvert par le pharmacien
 
-- **Issue :** ISSUE-SA-16
+- **Issue :** [#67](https://github.com/Didi121/pharmacie-360/issues/67)
 - **Phase :** D
 - **Taille :** M
 - **Dépend de :** SA-15
@@ -754,7 +754,7 @@ Le pharmacien ouvre une porte temporaire. Le jeton n'est pas un jeton de caisse.
 
 ## SA-17 — Maintenance côté console
 
-- **Issue :** ISSUE-SA-17
+- **Issue :** [#68](https://github.com/Didi121/pharmacie-360/issues/68)
 - **Phase :** D
 - **Taille :** M
 - **Dépend de :** SA-16
@@ -801,7 +801,7 @@ Le refus par défaut existe depuis SA-11. Cette phase ajoute le oui explicite.
 
 ## SA-18 — Consentement explicite du pharmacien
 
-- **Issue :** ISSUE-SA-18
+- **Issue :** [#69](https://github.com/Didi121/pharmacie-360/issues/69)
 - **Phase :** E
 - **Taille :** M
 - **Dépend de :** SA-17
@@ -849,7 +849,7 @@ Le pharmacien peut autoriser, pour une durée, la copie des audits `ventes`, `cl
 
 ## SA-19 — Plusieurs officines, sans passe-droit
 
-- **Issue :** ISSUE-SA-19
+- **Issue :** [#70](https://github.com/Didi121/pharmacie-360/issues/70)
 - **Phase :** F
 - **Taille :** M
 - **Dépend de :** SA-18
@@ -890,7 +890,7 @@ Deux officines coexistent sur la console sans se voir. Le code qui servirait la 
 
 ## SA-20 — Suspension et expiration effectives
 
-- **Issue :** ISSUE-SA-20
+- **Issue :** [#71](https://github.com/Didi121/pharmacie-360/issues/71)
 - **Phase :** F
 - **Taille :** M
 - **Dépend de :** SA-09, SA-19
@@ -936,7 +936,7 @@ Une licence échue ou suspendue empêche les **nouvelles** ventes, pas la lectur
 
 ## SA-21 — Opérateurs Super admin
 
-- **Issue :** ISSUE-SA-21
+- **Issue :** [#72](https://github.com/Didi121/pharmacie-360/issues/72)
 - **Phase :** F
 - **Taille :** S
 - **Dépend de :** SA-07, SA-19

@@ -16,8 +16,9 @@
 | Ce chantier | **Plan seulement.** Aucun code de console, aucune table nouvelle. |
 | Documents | [`PLAN-SUPER-ADMIN.md`](PLAN-SUPER-ADMIN.md) (cible), [`TICKETS.md`](TICKETS.md) (découpage), ce fichier (reprise). |
 | Suivi | Section « Évolution Super admin » dans `suivi-progression.md`. Toutes les cases sont à cocher. |
-| Épique GitHub | ISSUE-EPIC — **pas encore créée**. Le jeton de l'agent (lecture seule) reçoit une erreur 403 sur `createIssue`. Tant que le repère n'est pas un lien `#n`, la source de vérité est le numéro **SA-** de [`TICKETS.md`](TICKETS.md). |
-| Prochain travail | **SA-01**, identité locale de l'officine. Après création des issues : la première issue ouverte et non bloquée de l'épique (voir [§4](#prochain-ticket)). |
+| Épique GitHub | [#73 — Super admin multi-officines](https://github.com/Didi121/pharmacie-360/issues/73) |
+| Prochain ticket | [#52 SA-01](https://github.com/Didi121/pharmacie-360/issues/52) — identité locale de l'officine |
+| Issues | Déjà créées (#52 à #72), avec les labels `super-admin`, `taille-S` / `taille-M` / `taille-L` et `phase-A` … `phase-F`. Pas de jalon GitHub. **Ne pas relancer** `docs/super-admin/creer-issues.py` (doublons). |
 
 La phase 6 historique (Tailscale, systemd, comptes réels) n'est pas terminée. Ce chantier ne la remplace pas et ne la coche pas.
 
@@ -57,14 +58,14 @@ Ne pas relire tout le dépôt « pour se faire une idée » avant d'écrire le p
 
 ## 4. Comment choisir le prochain ticket
 
-1. Si l'épique ISSUE-EPIC est encore un repère et non un lien `#n`, la créer d'abord avec `python3 docs/super-admin/creer-issues.py --ecrire` (compte GitHub ayant le droit d'ouvrir des issues ; le jeton d'agent en lecture seule échoue en 403). En attendant, suivre l'ordre SA de [`TICKETS.md`](TICKETS.md) : le premier ticket non coché dont les dépendances sont cochées.
-2. Quand les issues existent : ouvrir l'épique. Elle liste SA-01 à SA-21 dans l'ordre.
-3. Prendre la **première issue ouverte dont les dépendances sont fermées** (lien « blocked by » GitHub, et colonne « Dépend de » de `TICKETS.md`).
-4. S'il y en a plusieurs (par exemple SA-02, SA-03 et SA-04 après SA-01), prendre le **plus petit numéro SA**.
-5. Ne pas démarrer un ticket de la phase suivante « parce qu'il a l'air plus intéressant ».
-6. Un seul ticket à la fois par agent. S'il est déjà pris par une PR ouverte, prendre le suivant qui n'est pas bloqué **et** qui n'a pas de PR ouverte.
+1. Ouvrir l'épique [#73](https://github.com/Didi121/pharmacie-360/issues/73). Elle liste SA-01 à SA-21 dans l'ordre.
+2. Prendre la **première issue ouverte dont les dépendances sont fermées** (colonne « Dépend de » de `TICKETS.md`).
+3. S'il y en a plusieurs (par exemple #53, #54 et #55 après #52), prendre le **plus petit numéro SA**.
+4. Ne pas démarrer un ticket de la phase suivante « parce qu'il a l'air plus intéressant ».
+5. Un seul ticket à la fois par agent. S'il est déjà pris par une PR ouverte, prendre le suivant qui n'est pas bloqué **et** qui n'a pas de PR ouverte.
+6. Ne pas relancer `docs/super-admin/creer-issues.py`. Les issues #52 à #73 existent. Un second passage créerait des doublons.
 
-Au démarrage du chantier, le premier ticket est SA-01 (identité locale de l'officine), qu'il ait déjà un numéro GitHub ou non.
+Au démarrage du chantier, le prochain ticket est **#52 SA-01** (identité locale de l'officine).
 
 <a id="regles"></a>
 
