@@ -9,6 +9,23 @@
 
 ## À venir (non publié)
 
+### 0.19.2 — Licence locale, sans bloquer la caisse (2026-11-11)
+- **🔑 Licence de l'officine** : le pharmacien saisit une clé
+  `P360-XXXX-XXXX-XXXX`. Seules son **empreinte SHA-256** et ses **4 derniers
+  caractères** sont conservés ; la clé en clair ne va ni en base, ni au journal,
+  ni dans un log.
+- **Statut `en_attente`** : aucun appel réseau n'est fait (la console n'existe
+  pas encore), aucune vente n'est bloquée. L'écran affiche « clé …ABCD ·
+  en attente ».
+- **API** : `GET` et `POST /api/officine/licence` sous `gerer_acces` (401 sans
+  jeton, 403 sans permission, 409 sans identité d'officine, 422 si le format est
+  invalide). Journal `licence_enregistree` avec l'aperçu seulement.
+- **Base** : table `licence_locale` (une ligne), schéma **v3** avec migration
+  idempotente depuis la v2.
+- **Tests** : 11 tests dédiés (migration, format, empreinte, aperçu, journal,
+  409/422, 401/403, clé absente du fichier SQLite, aucun socket, vente
+  toujours possible) ; suite complète **395 passed**.
+
 ### 0.19.1 — Super admin : identité locale de l'officine (2026-11-11)
 - **🏥 Mon officine** : le pharmacien enregistre le nom, la ville et le pays de
   son officine dans l'écran **Comptes**. Ces informations restent sur le serveur

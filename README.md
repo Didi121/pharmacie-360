@@ -95,7 +95,8 @@ son propre niveau d'accès : menus ET opérations. Liste vide = préréglage du 
 - **🧾 Ventes** : historique, **facture interne** (`F-AAAA-NNNNNNNNN`, compteur local,
   pas une facture MECeF), annulation (retour), export CSV — pharmacien
 - **👥 Comptes** : création, réinitialisation, **modules par compte**, mon mot de passe,
-  **identité de l'officine** (nom, ville, pays, identifiant public stable)
+  **identité de l'officine** (nom, ville, pays, identifiant public stable) et
+  **licence locale** (empreinte de la clé, statut « en attente » sans bloquer la caisse)
 - **🕵️ Journal** : audit complet (qui a fait quoi, quand) — pharmacien
 - **🛒 Caisse** : panier + encaissement **espèces / MoMo / carte** (+ référence de transaction) — selon les modules
 - **🤖 Assistant IA** : optionnel (Ollama local)

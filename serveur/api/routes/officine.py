@@ -6,7 +6,7 @@ import sqlite3
 from fastapi import APIRouter, Depends, HTTPException, status
 
 from .. import dependances, schemas
-from ...core import officine
+from ...core import licence, officine
 
 routeur = APIRouter(prefix="/api", tags=["officine"])
 
@@ -19,6 +19,21 @@ def _identite_vide() -> dict:
         "nom": "",
         "ville": "",
         "pays": officine.PAYS_DEFAUT,
+        "cree_le": None,
+        "modifie_le": None,
+    }
+
+
+def _licence_absente() -> dict:
+    """Réponse de lecture tant qu'aucune clé de licence n'a été saisie."""
+    return {
+        "id": 1,
+        "empreinte": "",
+        "apercu": "",
+        "formule": "",
+        "expire_le": "",
+        "statut": "absente",
+        "verifiee_le": "",
         "cree_le": None,
         "modifie_le": None,
     }
@@ -54,4 +69,38 @@ def enregistrer_officine(
     except officine.ErreurOfficine as exc:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)
+        ) from exc
+
+
+@routeur.get("/officine/licence")
+def lire_licence(
+    _autorise: dict = Depends(dependances.exiger_permission("gerer_acces")),
+    conn: sqlite3.Connection = Depends(dependances.obtenir_connexion),
+):
+    """La licence locale (statut `absente` avant la première clé)."""
+    return licence.lire_licence(conn) or _licence_absente()
+
+
+@routeur.post("/officine/licence")
+def enregistrer_licence(
+    demande: schemas.DemandeLicence,
+    autorise: dict = Depends(dependances.exiger_permission("gerer_acces")),
+    conn: sqlite3.Connection = Depends(dependances.obtenir_connexion),
+):
+    """Vérifie la clé et n'en garde que l'empreinte et l'aperçu.
+
+    Aucun appel réseau, aucun blocage de vente : le statut reste `en_attente`
+    jusqu'à ce que la console (phase B) réponde.
+    """
+    try:
+        return licence.enregistrer_licence(
+            conn, demande.cle, utilisateur_id=autorise["id"]
+        )
+    except licence.OfficineAbsente as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT, detail=str(exc)
+        ) from exc
+    except licence.ErreurLicence as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
         ) from exc

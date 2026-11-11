@@ -11,6 +11,8 @@ après avoir rejoué les ALTER déjà idempotents de ``base_donnees._migrations`
 Les bases neuves passent par ``schema.sql`` puis la même migration 1.
 
 La version 2 ajoute la table ``officine`` (identité locale, SA-01).
+La version 3 ajoute la table ``licence_locale`` (SA-02), qui ne stocke que
+l'empreinte SHA-256 de la clé et son aperçu.
 """
 from __future__ import annotations
 
@@ -18,7 +20,7 @@ import sqlite3
 
 # Version courante du schéma. À incrémenter UNIQUEMENT en ajoutant une
 # migration numérotée ci-dessous — jamais en réécrivant l'historique.
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
 
 def lire_version(conn: sqlite3.Connection) -> int:
@@ -62,10 +64,36 @@ def _migration_2(conn: sqlite3.Connection) -> None:
     )
 
 
+def _migration_3(conn: sqlite3.Connection) -> None:
+    """Licence locale (SA-02) : table `licence_locale`, une ligne.
+
+    La clé en clair n'est jamais stockée : empreinte SHA-256 + 4 derniers
+    caractères seulement. Aucun appel réseau n'est fait par cette migration.
+    """
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS licence_locale (
+            id          INTEGER PRIMARY KEY CHECK (id = 1),
+            empreinte   TEXT NOT NULL,
+            apercu      TEXT NOT NULL,
+            formule     TEXT NOT NULL DEFAULT 'essai'
+                        CHECK (formule IN ('essai', 'annuelle')),
+            expire_le   TEXT NOT NULL DEFAULT '',
+            statut      TEXT NOT NULL DEFAULT 'en_attente'
+                        CHECK (statut IN ('absente', 'en_attente', 'active', 'expiree', 'suspendue')),
+            verifiee_le TEXT NOT NULL DEFAULT '',
+            cree_le     TEXT NOT NULL DEFAULT (datetime('now')),
+            modifie_le  TEXT NOT NULL DEFAULT (datetime('now'))
+        )
+        """
+    )
+
+
 # Liste ordonnée : l'indice 0 = migration vers la version 1, etc.
 _MIGRATIONS = (
     _migration_1,
     _migration_2,
+    _migration_3,
 )
 
 

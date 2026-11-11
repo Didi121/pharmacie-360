@@ -57,6 +57,11 @@ class DemandeOfficine(BaseModel):
     pays: str = Field(default="Bénin", max_length=64)
 
 
+class DemandeLicence(BaseModel):
+    """Clé de licence saisie en clair (HTTPS local) — jamais stockée telle quelle."""
+    cle: str = Field(min_length=1, max_length=128)
+
+
 class DemandeMedicament(BaseModel):
     code: str = Field(min_length=1, max_length=64)
     nom: str = Field(min_length=1, max_length=128)

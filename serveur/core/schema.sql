@@ -49,6 +49,22 @@ CREATE TABLE IF NOT EXISTS officine (
     modifie_le  TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
+-- Licence locale (SA-02, schéma v3) : une seule ligne. La clé en clair n'est
+-- JAMAIS stockée : seulement son empreinte SHA-256 et ses 4 derniers
+-- caractères pour l'affichage. Aucun prix, aucun appel réseau ici.
+CREATE TABLE IF NOT EXISTS licence_locale (
+    id          INTEGER PRIMARY KEY CHECK (id = 1),
+    empreinte   TEXT NOT NULL,
+    apercu      TEXT NOT NULL,
+    formule     TEXT NOT NULL DEFAULT 'essai' CHECK (formule IN ('essai', 'annuelle')),
+    expire_le   TEXT NOT NULL DEFAULT '',
+    statut      TEXT NOT NULL DEFAULT 'en_attente'
+                CHECK (statut IN ('absente', 'en_attente', 'active', 'expiree', 'suspendue')),
+    verifiee_le TEXT NOT NULL DEFAULT '',
+    cree_le     TEXT NOT NULL DEFAULT (datetime('now')),
+    modifie_le  TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
 CREATE TABLE IF NOT EXISTS fournisseurs (
     id        INTEGER PRIMARY KEY AUTOINCREMENT,
     nom       TEXT NOT NULL UNIQUE,
