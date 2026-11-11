@@ -457,6 +457,16 @@ procédures détaillées dans `GUIDE-MAINTENANCE.md` §2, §6, §9 et §10.
 
 ## 14. Évolutions du plan (consignées au fil de l'eau)
 
+- **2026-11-11 — Plan Super admin (aucun code).** Sambo utilisera Pharmacie 360
+  dans son officine et le vendra. Décisions figées : serveur local par officine
+  (hors ligne conservé), console séparée pour l'état technique et l'audit filtré,
+  mises à jour signées à l'heure de fermeture avec sauvegarde et retour arrière,
+  maintenance seulement si le pharmacien ouvre un accès temporaire, licences par
+  clé dès maintenant (facturation plus tard), la pharmacie de Sambo sans
+  passe-droit. Le détail, les tickets et la reprise par un agent sans contexte
+  sont dans `docs/super-admin/` (`PASSATION.md` en premier). Le schéma d'officine
+  reste en `user_version` 1 tant qu'aucun ticket n'est codé.
+
 - **2026-11-05 (issue #17, chantier G)** — Journal figé, TVA, vente sans prix :
   (1) **journal** : plus de clé étrangère sur `journal.utilisateur_id` + nouvelle
   colonne `utilisateur_nom` (nom recopié au moment de l'écriture) — supprimer un

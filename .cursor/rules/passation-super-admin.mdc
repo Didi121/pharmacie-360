@@ -1,0 +1,12 @@
+---
+description: Point d'entrée du chantier Super admin et des règles de session
+alwaysApply: true
+---
+
+Avant de modifier pharmacie-360, lire `agent.md`.
+
+Si le travail touche le Super admin, une licence, la console, une remontée,
+une mise à jour, une maintenance à distance ou une issue multi-officines,
+lire `docs/super-admin/PASSATION.md` en entier avant le code. Les six décisions
+qui s'y trouvent ne se rediscutent pas. Une branche et une PR par issue, tests
+d'abord, `pytest` vert, ne pas merger.

@@ -18,6 +18,7 @@
 | 4 | Client web (mobile) | ✅ validée |
 | 5 | Assistant IA | 🔄 en cours |
 | 6 | Mise en service | 🔄 en cours |
+| SA | Super admin multi-officines | ⬜ plan publié (`docs/super-admin/PASSATION.md`), code non commencé |
 
 États possibles : ⬜ non commencée · 🔄 en cours · ✅ validée
 
@@ -493,4 +494,53 @@ migration/défaut/refus de 0/facturation, vente sans prix), suite complète vert
   aligné sur `GET /api/peremptions` — *vérif : tests badges + captures
   `captures/tui-moderne-{accueil,stock,caisse}-{avant,apres}.svg`,
   suite complète **377 passed***
+
+## Évolution Super admin — multi-officines (plan du 2026-11-11)
+
+> Plan seulement : aucun code tant que l'issue du ticket n'est pas prise.
+> Point d'entrée : `docs/super-admin/PASSATION.md`.
+> Détail : `docs/super-admin/PLAN-SUPER-ADMIN.md` et `docs/super-admin/TICKETS.md`.
+> Référence de non-régression : **377** tests verts, journal append-only,
+> quatre rôles, caisse utilisable avec `PHARMACIE_CONSOLE_URL` vide.
+> On ne coche une case qu'une fois les critères du ticket vrais et `pytest` vert.
+> Épique : ISSUE-EPIC.
+
+### Phase A — Officine autonome (sert dès l'ouverture, sans console)
+
+- [ ] **SA-01** Identité locale de l'officine — *issue ISSUE-SA-01*
+- [ ] **SA-02** Licence locale (clé, expiration, caisse non bloquée) — *issue ISSUE-SA-02*
+- [ ] **SA-03** Instantané de santé authentifié — *issue ISSUE-SA-03*
+- [ ] **SA-04** Trace locale des sauvegardes — *issue ISSUE-SA-04*
+- [ ] **SA-05** File de remontée hors ligne — *issue ISSUE-SA-05*
+
+### Phase B — Console et remontée
+
+- [ ] **SA-06** Socle de la console — *issue ISSUE-SA-06*
+- [ ] **SA-07** Données console (officines, licences, journal) — *issue ISSUE-SA-07*
+- [ ] **SA-08** Authentification mutuelle — *issue ISSUE-SA-08*
+- [ ] **SA-09** Activation de la licence — *issue ISSUE-SA-09*
+- [ ] **SA-10** Remontée santé et sauvegardes — *issue ISSUE-SA-10*
+- [ ] **SA-11** Copie filtrée du journal d'audit — *issue ISSUE-SA-11*
+- [ ] **SA-12** Écran du parc — *issue ISSUE-SA-12*
+
+### Phase C — Mises à jour
+
+- [ ] **SA-13** Paquet signé — *issue ISSUE-SA-13*
+- [ ] **SA-14** Installation à la fermeture, sauvegarde, retour arrière — *issue ISSUE-SA-14*
+- [ ] **SA-15** Compte-rendu de mise à jour — *issue ISSUE-SA-15*
+
+### Phase D — Maintenance temporaire
+
+- [ ] **SA-16** Accès ouvert par le pharmacien — *issue ISSUE-SA-16*
+- [ ] **SA-17** Usage côté console, expiration, double journal — *issue ISSUE-SA-17*
+
+### Phase E — Consentement
+
+- [ ] **SA-18** Cases explicites ventes / clients / prix — *issue ISSUE-SA-18*
+
+### Phase F — Commercialisation multi-clients
+
+- [ ] **SA-19** Plusieurs officines, sans passe-droit — *issue ISSUE-SA-19*
+- [ ] **SA-20** Suspension et expiration effectives — *issue ISSUE-SA-20*
+- [ ] **SA-21** Opérateurs Super admin — *issue ISSUE-SA-21*
 

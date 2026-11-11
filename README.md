@@ -4,10 +4,13 @@ Gestion de pharmacie **simple, légère, robuste et évolutive** — le successe
 de Cryptoterm : PC (terminal cliquable), téléphone/tablette (web tactile), et un
 assistant IA. Monnaie : **FCFA** par défaut (euro/dollar possibles).
 
-**État (2026-11-11)** : phases 0–4 validées · suite **360** tests verts · schéma versionné (`PRAGMA user_version`) · chantiers A→R livrés, commande groupée par grossiste (mise en service hors code).
+**État (2026-11-11)** : phases 0–4 validées · suite **377** tests verts · schéma versionné (`PRAGMA user_version`) · chantiers A→R livrés, commande groupée par grossiste (mise en service hors code). Le chantier Super admin est **planifié, pas codé**.
+
+> **Reprise du chantier Super admin :** lire `docs/super-admin/PASSATION.md` avant toute issue multi-officines (licence, console, remontée, mise à jour, maintenance).
 
 ## Documents de pilotage (à lire dans l'ordre)
 
+- `docs/super-admin/PASSATION.md` — **chantier Super admin** : où on en est, décisions non négociables, prochain ticket, règles de PR
 - `plan-pharmacie.md` — l'architecture, les choix techniques, la sécurité, les 6 phases
 - `suivi-progression.md` — les tâches cochables (phases + évolutions E)
 - `plan-tests.md` — le plan de tests d'origine ; la suite réelle dépasse 350 tests

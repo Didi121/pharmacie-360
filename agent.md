@@ -4,6 +4,13 @@
 > Objectif : le projet avance exactement selon le plan, sans improvisation,
 > à un rythme adapté à un développeur **novice**.
 
+> **Chantier Super admin (multi-officines).** Avant toute issue de ce chantier
+> (identité d'officine, licence, console, remontée, mise à jour, maintenance),
+> lire **`docs/super-admin/PASSATION.md`**. C'est le point d'entrée pour un
+> agent qui n'a pas le fil des sessions précédentes. Les six décisions qui s'y
+> trouvent ne se rediscutent pas. Le plan détaillé est
+> `docs/super-admin/PLAN-SUPER-ADMIN.md`, les tickets `docs/super-admin/TICKETS.md`.
+
 ---
 
 ## 1. Contexte
@@ -12,6 +19,7 @@
   pas le jargon. Il doit pouvoir suivre et comprendre tout ce qui est fait.
 - **Projet** : gestion de pharmacie 360 (client-serveur, terminal + web + IA).
 - **Documents de référence (le plan fait foi)** :
+  0. `docs/super-admin/PASSATION.md` — **si** la tâche est une issue Super admin : le lire avant le reste
   1. `plan-pharmacie.md` — architecture, choix techniques, sécurité
   2. `plan-tests.md` — inventaire des 76 tests (SEC, STO, VEN, API, TUI, WEB, IA, SYS)
   3. `suivi-progression.md` — les 45 tâches cochables et leur état réel

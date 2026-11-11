@@ -7,6 +7,48 @@
 
 ---
 
+## Séance du 2026-11-11 — Plan Super admin (documents seulement)
+
+**Demande** : préparer une couche Super admin pour que Sambo utilise l'application
+dans sa future officine et la commercialise. Plusieurs officines, suivies à
+distance, sans gros serveur de caisse. Aucun code applicatif dans cette séance.
+
+**Décisions de Sambo, non rediscutées** : serveur local par officine ; console
+séparée (technique + audit en lecture seule, pas les ventes / patients / prix
+sans accord du pharmacien) ; mises à jour à la fermeture, sauvegarde puis retour
+arrière ; maintenance seulement sur accès temporaire ouvert par le pharmacien ;
+licences par clé dès maintenant, facturation plus tard ; la pharmacie de Sambo
+est un client comme les autres.
+
+**Ce qui a été écrit** :
+
+- `docs/super-admin/PASSATION.md` — point d'entrée d'un agent sans contexte ;
+- `docs/super-admin/PLAN-SUPER-ADMIN.md` — cible, schéma, protocole, risques,
+  questions ouvertes avec un défaut chacune ;
+- `docs/super-admin/TICKETS.md` — 21 tickets, phases A à F ;
+- renvois dans `agent.md`, `README.md`, `AGENTS.md`, `suivi-progression.md`,
+  `GLOSSAIRE.md`.
+
+**Issues GitHub** : non créées. Le jeton d'intégration répond 403
+(`createIssue`, création de label). Le script
+`docs/super-admin/creer-issues.py --ecrire` les crée (label `super-admin`,
+labels de taille, un jalon par phase, 21 issues, l'épique, les liens
+« blocked by ») dès qu'un compte a le droit d'écrire. Les repères
+`ISSUE-SA-…` et `ISSUE-EPIC` tiennent la place des numéros.
+
+**Suite** : créer les issues si le droit GitHub est là, sinon coder SA-01
+(identité locale) directement depuis `TICKETS.md`. Ne pas merger cette PR
+de plan sans Sambo. Les défauts
+des questions ouvertes (grâce 14 jours, fermeture 22 h 30, pas d'envoi du
+fichier de sauvegarde, registre jamais copié, bibliothèque `cryptography` aux
+tickets SA-08 et SA-09, console dans le dossier `console/`, SQLite) s'appliquent
+tant que Sambo n'a pas répondu autrement.
+
+**Vérification** : aucun fichier de `serveur/`, `client_terminal/` ou `tests/`
+modifié. `pytest` doit rester à 377 tests verts.
+
+---
+
 ## Séance du 2026-11-11 — Terminal sombre, icônes, barre latérale
 
 **Demande** : l'interface terminal faisait basique à côté d'un TUI moderne
