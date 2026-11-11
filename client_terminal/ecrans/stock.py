@@ -5,10 +5,12 @@ from textual import work
 from textual.app import ComposeResult
 from textual.containers import Horizontal, Vertical
 from textual.css.query import NoMatches
-from textual.screen import Screen
 from textual.widgets import Button, DataTable, Input, Select, Static
 
 from ..api_client import ErreurApi
+from ..widgets.badges import annoter_peremptions, legende_stock, texte_stock
+from ..widgets.chrome import EcranAvecChrome
+from ..widgets.icones import etiquette_app, suffixe_app
 
 # TVA de la ligne de facture fournisseur (chantier P) : (libellé, valeur).
 OPTIONS_TVA_LIGNE: tuple[tuple[str, str], ...] = (
@@ -18,23 +20,27 @@ OPTIONS_TVA_LIGNE: tuple[tuple[str, str], ...] = (
 )
 
 
-class EcranStock(Screen):
+class EcranStock(EcranAvecChrome):
     """Liste les médicaments ; mode « alertes » si en_alerte=True."""
 
     BINDINGS = [("escape", "retour", "Retour")]
 
     def __init__(self, en_alerte: bool = False) -> None:
-        super().__init__()
+        super().__init__(classes="module-alertes" if en_alerte else "module-stock")
         self.en_alerte = en_alerte
         self.medicaments: list[dict] = []
 
-    def compose(self) -> ComposeResult:
-        titre = "🔔 Alertes de stock" if self.en_alerte else "📦 Stock"
+    def composer(self) -> ComposeResult:
+        titre = etiquette_app(
+            self.app,
+            "alertes" if self.en_alerte else "stock",
+            "Alertes de stock" if self.en_alerte else "Stock",
+        )
         with Vertical(id="conteneur"):
             yield Static(titre, id="titre")
             with Horizontal():
                 yield Input(placeholder="Rechercher (nom, code…)", id="recherche")
-                yield Button("↻ Rafraîchir", id="rafraichir")
+                yield Button(etiquette_app(self.app, "rafraichir", "Rafraîchir"), id="rafraichir")
             if "entree_stock" in getattr(self.app.api, "permissions", []):
                 # Entrée de stock (réception) : sélectionner une ligne, saisir
                 # la quantité reçue + traçabilité (lot, péremption) + prix
@@ -42,15 +48,15 @@ class EcranStock(Screen):
                 # saisissable ; l'achat et le HT seulement avec
                 # « voir_prix_achat ». Champ vide = ne pas toucher.
                 with Horizontal():
-                    yield Input(value="1", placeholder="Quantité reçue", id="quantite", restrict="[0-9]*")
+                    yield Input(value="1", placeholder="Qté", id="quantite", restrict="[0-9]*")
                     yield Input(placeholder="N° lot", id="lot")
-                    yield Input(placeholder="Péremption AAAA-MM-JJ", id="peremption")
+                    yield Input(placeholder="AAAA-MM-JJ", id="peremption")
                     if "voir_prix_achat" in self.app.api.permissions:
-                        yield Input(placeholder="Prix d'achat (FCFA)", id="achat", restrict="[0-9]*")
-                    yield Input(placeholder="Prix public (FCFA)", id="prix-vente", restrict="[0-9]*")
+                        yield Input(placeholder="Achat", id="achat", restrict="[0-9]*")
+                    yield Input(placeholder="Public", id="prix-vente", restrict="[0-9]*")
                     if "voir_prix_achat" in self.app.api.permissions:
-                        yield Input(placeholder="Montant HT (FCFA)", id="montant-ht", restrict="[0-9]*")
-                    yield Button("➕ Entrée", id="entree")
+                        yield Input(placeholder="HT", id="montant-ht", restrict="[0-9]*")
+                    yield Button(etiquette_app(self.app, "ajouter", "Entrée"), id="entree")
                 with Horizontal():
                     yield Select(
                         options=list(OPTIONS_TVA_LIGNE),
@@ -74,8 +80,9 @@ class EcranStock(Screen):
                     id="aide-lots",
                 )
             yield DataTable(id="tableau")
+            yield Static(legende_stock(self.app), id="legende-stock")
             yield Static("", id="etat")
-            yield Button("Retour", id="retour")
+            yield Button(etiquette_app(self.app, "retour", "Retour"), id="retour")
 
     def on_mount(self) -> None:
         tableau = self.query_one("#tableau", DataTable)
@@ -190,9 +197,11 @@ class EcranStock(Screen):
                 montant_ht_min=montant_ht_min, tva_ligne=tva_ligne,
             )
         except ErreurApi as exc:
-            self.app.notify(f"❌ {exc}", severity="error")
+            self.app.notify(etiquette_app(self.app, "erreur", str(exc)), severity="error")
             return
-        message = f"Entrée : +{quantite} pour « {medicament['nom']} » ✓"
+        message = suffixe_app(
+            self.app, "ok", f"Entrée : +{quantite} pour « {medicament['nom']} »"
+        )
         if lot:
             message += f" (lot {lot})"
         # Résumé fiscal de la facture fournisseur (chantier K) : HT, TVA, AIB,
@@ -229,8 +238,16 @@ class EcranStock(Screen):
             else:
                 self.medicaments = await self.app.api.lister_medicaments(recherche)
         except ErreurApi as exc:
-            self._maj("#etat", f"❌ {exc}")
+            self._maj("#etat", etiquette_app(self.app, "erreur", str(exc)))
             return
+        # La péremption proche vient des lots (/api/peremptions). Un échec ici
+        # n'empêche pas d'afficher le stock : les badges de quantité restent.
+        if hasattr(self.app.api, "peremptions"):
+            try:
+                perimes = await self.app.api.peremptions()
+            except ErreurApi:
+                perimes = []
+            annoter_peremptions(self.medicaments, perimes)
         self._remplir()
 
     def _remplir(self) -> None:
@@ -240,13 +257,11 @@ class EcranStock(Screen):
             return  # écran quitté pendant l'appel réseau
         tableau.clear()
         for medicament in self.medicaments:
-            stock_valeur = medicament["stock"]
-            alerte = " ⚠" if stock_valeur <= medicament["seuil_alerte"] else ""
             tableau.add_row(
                 medicament["code"],
                 medicament["nom"],
                 medicament["forme"],
-                str(stock_valeur) + alerte,
+                texte_stock(medicament, getattr(self.app, "icones", None)),
                 self.app.api.formater_prix(medicament["prix_vente_min"]),
                 str(medicament["seuil_alerte"]),
                 key=str(medicament["id"]),

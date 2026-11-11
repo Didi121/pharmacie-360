@@ -10,28 +10,32 @@ from textual import work
 from textual.app import ComposeResult
 from textual.containers import Horizontal, Vertical
 from textual.css.query import NoMatches
-from textual.screen import Screen
 from textual.widgets import Button, DataTable, Static
 
 from ..api_client import ErreurApi
+from ..widgets.chrome import EcranAvecChrome
+from ..widgets.icones import etiquette_app
 
 PAR_PAGE = 100
 
 
-class EcranRegistre(Screen):
+class EcranRegistre(EcranAvecChrome):
     """Le registre officiel : dispensations et retours, la plus récente en premier."""
 
     BINDINGS = [("escape", "retour", "Retour")]
 
     def __init__(self) -> None:
-        super().__init__()
+        super().__init__(classes="module-registre")
         self.lignes: list[dict] = []
         self.termine = False  # vrai quand la dernière page est affichée
         self.generation = 0   # change à chaque réinitialisation (résultats périmés ignorés)
 
-    def compose(self) -> ComposeResult:
+    def composer(self) -> ComposeResult:
         with Vertical(id="conteneur"):
-            yield Static("📒 Registre officiel des stupéfiants", id="titre")
+            yield Static(
+                etiquette_app(self.app, "registre", "Registre officiel des stupéfiants"),
+                id="titre",
+            )
             yield Static(
                 "Lecture seule — chaque ligne est écrite à la vente et ne peut "
                 "être ni modifiée ni effacée.",
@@ -40,8 +44,8 @@ class EcranRegistre(Screen):
             yield DataTable(id="tableau")
             yield Static("", id="etat")
             with Horizontal():
-                yield Button("⬇ Voir plus", id="voir-plus")
-                yield Button("Retour", id="retour")
+                yield Button(etiquette_app(self.app, "voir_plus", "Voir plus"), id="voir-plus")
+                yield Button(etiquette_app(self.app, "retour", "Retour"), id="retour")
 
     def on_mount(self) -> None:
         tableau = self.query_one("#tableau", DataTable)
@@ -81,7 +85,7 @@ class EcranRegistre(Screen):
                 limite=PAR_PAGE, decalage=decalage
             )
         except ErreurApi as exc:
-            self._maj("#etat", f"❌ {exc}")
+            self._maj("#etat", etiquette_app(self.app, "erreur", str(exc)))
             return
         # Une réinitialisation est passée pendant l'appel réseau : ce résultat
         # appartient à l'ancien écran, on le jette.
@@ -100,7 +104,7 @@ class EcranRegistre(Screen):
         except NoMatches:
             return  # écran quitté pendant l'appel réseau
         for ligne in page:
-            retour = " ↩ retour" if ligne["retour_de_id"] else ""
+            retour = " ← retour" if ligne["retour_de_id"] else ""
             tableau.add_row(
                 str(ligne["numero_registre"]),
                 ligne["date_dispensation"].replace("T", " ")[:16],

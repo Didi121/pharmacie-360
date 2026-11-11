@@ -4,11 +4,14 @@ from __future__ import annotations
 from textual import work
 from textual.app import ComposeResult
 from textual.containers import Vertical
-from textual.screen import Screen
 from textual.widgets import Button, Static
 
+from ..navigation import entrees_visibles, ouvrir
+from ..widgets.chrome import EcranAvecChrome
+from ..widgets.icones import etiquette_app
 
-class EcranAccueil(Screen):
+
+class EcranAccueil(EcranAvecChrome):
     """Le menu : stock, caisse, alertes, assistant, déconnexion.
 
     Cliquable à la souris ET raccourcis clavier (chiffres / F2–F4).
@@ -30,37 +33,32 @@ class EcranAccueil(Screen):
     ]
 
     def __init__(self, nom_utilisateur: str, role: str) -> None:
-        super().__init__()
+        super().__init__(classes="module-accueil")
         self.nom_utilisateur = nom_utilisateur
         self.role = role
 
-    def compose(self) -> ComposeResult:
-        modules = self.app.api.modules or []
+    def composer(self) -> ComposeResult:
         with Vertical(id="conteneur"):
-            yield Static("🏥 Pharmacie 360", id="titre")
+            yield Static(etiquette_app(self.app, "pharmacie", "Pharmacie 360"), id="titre")
             yield Static(
                 f"Connecté : {self.nom_utilisateur} ({self.role})", id="sous-titre"
             )
             yield Static(
                 "Souris ou clavier : 1 Stock · 2/F2 Caisse · 3 Alertes · "
-                "4/F4 Produits · Esc sortie",
+                "4/F4 Produits · 5 Journal · 6 Registre · 7 Assistant · "
+                "Ctrl+P commandes · Esc sortie",
                 id="aide-raccourcis",
             )
-            if "stock" in modules:
-                yield Button("1  📦 Stock", variant="primary", id="stock")
-            if "caisse" in modules:
-                yield Button("2  🛒 Caisse — nouvelle vente", variant="success", id="vente")
-            if "tableau" in modules:
-                yield Button("3  🔔 Alertes de stock", variant="warning", id="alertes")
-            if "produits" in modules:
-                yield Button("4  📝 Produits (ajouter / modifier / supprimer)", id="produits")
-            if "journal" in modules:
-                yield Button("5  🕵️ Journal d'audit", id="journal")
-            if "gerer_produits_controles" in (self.app.api.permissions or []):
-                yield Button("6  📒 Registre des stupéfiants", id="registre")
-            if "chat" in modules:
-                yield Button("7  🤖 Assistant IA", id="assistant")
-            yield Button("🚪 Déconnexion (Esc)", id="deconnexion")
+            for entree in entrees_visibles(self.app.api):
+                yield Button(
+                    f"{entree.chiffre}  {etiquette_app(self.app, entree.icone, entree.detail)}",
+                    variant=entree.variante,
+                    id=entree.identifiant,
+                )
+            yield Button(
+                etiquette_app(self.app, "deconnexion", "Déconnexion (Esc)"),
+                id="deconnexion",
+            )
 
     def on_mount(self) -> None:
         self.app.sub_title = f"{self.nom_utilisateur} · {self.role}"
@@ -69,32 +67,12 @@ class EcranAccueil(Screen):
         self._ouvrir(event.button.id or "")
 
     def _ouvrir(self, identifiant: str) -> None:
-        modules = self.app.api.modules or []
-        if identifiant == "stock" and "stock" in modules:
-            from .stock import EcranStock
-            self.app.push_screen(EcranStock())
-        elif identifiant == "vente" and "caisse" in modules:
-            from .vente import EcranVente
-            self.app.push_screen(EcranVente())
-        elif identifiant == "alertes" and "tableau" in modules:
-            from .stock import EcranStock
-            self.app.push_screen(EcranStock(en_alerte=True))
-        elif identifiant == "assistant" and "chat" in modules:
-            from .assistant import EcranAssistant
-            self.app.push_screen(EcranAssistant())
-        elif identifiant == "produits" and "produits" in modules:
-            from .produits import EcranProduits
-            self.app.push_screen(EcranProduits())
-        elif identifiant == "journal" and "journal" in modules:
-            from .journal import EcranJournal
-            self.app.push_screen(EcranJournal())
-        elif identifiant == "registre" and "gerer_produits_controles" in (
-            self.app.api.permissions or []
-        ):
-            from .registre import EcranRegistre
-            self.app.push_screen(EcranRegistre())
-        elif identifiant == "deconnexion":
+        # La déconnexion de cet écran reste locale (un seul retour arrière) :
+        # c'est le comportement du raccourci Échap / du bouton de l'accueil.
+        if identifiant == "deconnexion":
             self._deconnecter()
+            return
+        ouvrir(self.app, identifiant)
 
     def action_aller_stock(self) -> None:
         self._ouvrir("stock")

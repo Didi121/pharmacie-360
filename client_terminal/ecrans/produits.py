@@ -5,10 +5,12 @@ from textual import work
 from textual.app import ComposeResult
 from textual.containers import Horizontal, Vertical
 from textual.css.query import NoMatches
-from textual.screen import Screen
 from textual.widgets import Button, DataTable, Input, Select, Static
 
 from ..api_client import ErreurApi
+from ..widgets.badges import texte_stock
+from ..widgets.chrome import EcranAvecChrome
+from ..widgets.icones import etiquette_app, suffixe_app
 
 # La classification réglementaire (Bénin) — chantier F, issue #16.
 # Textual attend (libellé affiché, valeur envoyée).
@@ -20,19 +22,19 @@ OPTIONS_LISTE: tuple[tuple[str, str], ...] = (
 )
 
 
-class EcranProduits(Screen):
+class EcranProduits(EcranAvecChrome):
     """Gestion du catalogue : formulaire + tableau + actions."""
 
     BINDINGS = [("escape", "retour", "Retour")]
 
     def __init__(self) -> None:
-        super().__init__()
+        super().__init__(classes="module-produits")
         self.produits: list[dict] = []
         self.selection: str | None = None
 
-    def compose(self) -> ComposeResult:
+    def composer(self) -> ComposeResult:
         with Vertical(id="conteneur"):
-            yield Static("📝 Produits", id="titre")
+            yield Static(etiquette_app(self.app, "produits", "Produits"), id="titre")
             with Horizontal():
                 yield Input(placeholder="Code", id="p-code")
                 yield Input(placeholder="Nom", id="p-nom")
@@ -56,13 +58,13 @@ class EcranProduits(Screen):
                 id="aide-stock",
             )
             with Horizontal():
-                yield Button("➕ Ajouter", variant="primary", id="ajouter")
-                yield Button("💾 Enregistrer la sélection", id="enregistrer")
-                yield Button("🗑 Supprimer la sélection", id="supprimer")
-                yield Button("Nouvelle fiche", id="nouvelle")
+                yield Button(etiquette_app(self.app, "ajouter", "Ajouter"), variant="primary", id="ajouter")
+                yield Button(etiquette_app(self.app, "enregistrer", "Enregistrer la sélection"), id="enregistrer")
+                yield Button(etiquette_app(self.app, "supprimer", "Supprimer la sélection"), id="supprimer")
+                yield Button(etiquette_app(self.app, "nouvelle", "Nouvelle fiche"), id="nouvelle")
             yield DataTable(id="tableau")
             yield Static("", id="etat")
-            yield Button("Retour", id="retour")
+            yield Button(etiquette_app(self.app, "retour", "Retour"), id="retour")
 
     def on_mount(self) -> None:
         tableau = self.query_one("#tableau", DataTable)
@@ -197,18 +199,18 @@ class EcranProduits(Screen):
         try:
             if action == "ajouter":
                 produit = await self.app.api.ajouter_medicament(champs)
-                message = f"Produit « {produit['nom']} » ajouté ✓"
+                message = suffixe_app(self.app, "ok", f"Produit « {produit['nom']} » ajouté")
                 self._vider_formulaire()
             elif action == "modifier":
                 produit = await self.app.api.modifier_medicament(medicament_id, champs)
-                message = f"Produit « {produit['nom']} » modifié ✓"
+                message = suffixe_app(self.app, "ok", f"Produit « {produit['nom']} » modifié")
             else:
                 await self.app.api.supprimer_medicament(medicament_id)
-                message = "Produit supprimé ✓"
+                message = suffixe_app(self.app, "ok", "Produit supprimé")
                 self._vider_formulaire()
                 self.selection = None
         except ErreurApi as exc:
-            self.app.notify(f"❌ {exc}", severity="error")
+            self.app.notify(etiquette_app(self.app, "erreur", str(exc)), severity="error")
             return
         self.app.notify(message, severity="information")
         self.charger()
@@ -220,7 +222,7 @@ class EcranProduits(Screen):
         try:
             self.produits = await self.app.api.lister_medicaments("")
         except ErreurApi as exc:
-            self.app.notify(f"❌ {exc}", severity="error")
+            self.app.notify(etiquette_app(self.app, "erreur", str(exc)), severity="error")
             return
         self._remplir_tableau()
 
@@ -234,7 +236,7 @@ class EcranProduits(Screen):
             tableau.add_row(
                 produit["code"],
                 produit["nom"],
-                str(produit["stock"]),
+                texte_stock(produit, getattr(self.app, "icones", None)),
                 self.app.api.formater_prix(produit["prix_vente_min"]),
                 key=str(produit["id"]),
             )

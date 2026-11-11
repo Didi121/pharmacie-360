@@ -9,29 +9,33 @@ from textual import work
 from textual.app import ComposeResult
 from textual.containers import Horizontal, Vertical
 from textual.css.query import NoMatches
-from textual.screen import Screen
 from textual.widgets import Button, Input, Static
 
 from ..api_client import ErreurApi
+from ..widgets.chrome import EcranAvecChrome
+from ..widgets.icones import etiquette_app
 
 
-class EcranAssistant(Screen):
+class EcranAssistant(EcranAvecChrome):
     """Un champ de question, un bouton, la réponse en dessous."""
 
     BINDINGS = [("escape", "retour", "Retour")]
 
-    def compose(self) -> ComposeResult:
+    def __init__(self) -> None:
+        super().__init__(classes="module-assistant")
+
+    def composer(self) -> ComposeResult:
         with Vertical(id="conteneur"):
-            yield Static("🤖 Assistant IA", id="titre")
+            yield Static(etiquette_app(self.app, "assistant", "Assistant IA"), id="titre")
             yield Static(
                 "Posez une question sur le stock (le modèle ne reçoit ni prix ni données personnelles).",
                 id="sous-titre",
             )
             with Horizontal():
                 yield Input(placeholder="Votre question…", id="question")
-                yield Button("Envoyer", variant="primary", id="envoyer")
+                yield Button(etiquette_app(self.app, "envoyer", "Envoyer"), variant="primary", id="envoyer")
             yield Static("", id="reponse")
-            yield Button("Retour", id="retour")
+            yield Button(etiquette_app(self.app, "retour", "Retour"), id="retour")
 
     def on_button_pressed(self, event: Button.Pressed) -> None:
         if event.button.id == "envoyer":
@@ -49,7 +53,7 @@ class EcranAssistant(Screen):
         try:
             donnees = await self.app.api.questionner_assistant(question)
         except ErreurApi as exc:
-            self._maj("#reponse", f"❌ {exc}")
+            self._maj("#reponse", etiquette_app(self.app, "erreur", str(exc)))
             return
         self._maj("#reponse", donnees.get("reponse", ""))
 

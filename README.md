@@ -48,6 +48,11 @@ python -m scripts.creer_compte <nom> <mot_de_passe> pharmacien
 python -m client_terminal
 ```
 
+Le terminal s'ouvre sur un thème sombre. `PHARMA_ICONES` choisit les glyphes :
+`auto` (défaut, Nerd Font si la police du terminal l'annonce, sinon Unicode
+étroit), `nerd`, `unicode` ou `aucune`. Ctrl+P ouvre la palette des modules
+autorisés pour le compte.
+
 ### 4. L'interface web (téléphone / tablette)
 
 Ouvrir <http://ADRESSE-IP-DU-PC:8000> dans le navigateur — rien à installer.

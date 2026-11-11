@@ -9,6 +9,22 @@
 
 ## À venir (non publié)
 
+### 0.19.0 — Terminal : icônes, thème sombre, navigation (2026-11-11)
+- **Icônes** : un seul catalogue (`client_terminal/widgets/icones.py`) pour tous
+  les écrans et boutons. Glyphes Nerd Font (chasse 1) ou repli Unicode étroit.
+  `PHARMA_ICONES=nerd|unicode|aucune|auto`. Hors terminal (tests, captures),
+  `auto` reste en Unicode : les glyphes privés s'afficheraient en carrés.
+  Plus d'emoji larges (🏥, 🕵️…) qui décalaient les colonnes.
+- **Thème « sambo »** : fond noir, cyan électrique, bordures arrondies sur les
+  cartes et les tableaux, une teinte d'accent par module.
+- **Navigation** : barre latérale des modules autorisés, barre d'état
+  (utilisateur, rôle, serveur joignable ou coupé, heure de Porto-Novo, Ctrl+P),
+  palette de commandes Textual (Ctrl+P) limitée aux modules du compte.
+- **Stock et caisse** : badges RUPTURE, BAS, J-n et PÉRIMÉ (horizon 180 jours,
+  le même que `GET /api/peremptions`).
+- Les raccourcis (1–7, F2, F3, F4, Échap), la souris et le filtre par modules
+  cochés sont inchangés. Le client ne parle toujours qu'à l'API.
+
 ### 0.18.1 — Commandes : grossiste unique, brouillons modifiables, Entrées rapides (2026-11-11)
 - **📦 Commandes — suggestion de fin de journée** : un sélecteur « Tout commander
   chez » applique le même grossiste à toutes les lignes en une fois. Chaque ligne

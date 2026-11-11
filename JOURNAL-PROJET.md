@@ -7,6 +7,43 @@
 
 ---
 
+## Séance du 2026-11-11 — Terminal sombre, icônes, barre latérale
+
+**Demande** : l'interface terminal faisait basique à côté d'un TUI moderne
+(Grok CLI). Des emoji larges tenaient lieu d'icônes et cassaient l'alignement
+selon la police. Pas de barre latérale, pas de barre d'état, pas de palette.
+
+**Ce qui a été fait** :
+- Catalogue unique `client_terminal/widgets/icones.py`. Trois rendus :
+  Nerd Font, Unicode étroit, ou aucun glyphe. `PHARMA_ICONES=nerd|unicode|aucune|auto`.
+  En `auto`, Nerd Font seulement si la police est annoncée (`NERD_FONT`,
+  `PHARMA_POLICE`, `TERM_FONT`, ou `fc-list` dans un vrai terminal). Les
+  captures et les tests restent en Unicode.
+- Thème sombre « sambo » (fond `#050608`, accent `#3df0ff`), cartes et tableaux
+  à bordure ronde, une couleur d'accent par module.
+- Barre latérale et barre d'état **dans chaque écran** (pas sur l'application) :
+  `save_screenshot` ne dessine que l'écran courant. La barre d'état montre
+  l'utilisateur, le rôle, le serveur, l'heure de Porto-Novo et le rappel Ctrl+P.
+  La palette Ctrl+P reprend les modules cochés pour le compte.
+- Badges de stock : RUPTURE, BAS, J-n, PÉRIMÉ. L'horizon est 180 jours, comme
+  `lister_peremptions`. Le décompte du serveur (`jours_restants`) est préféré
+  à un calcul local ; à défaut, la date ISO.
+- Raccourcis, souris, modules selon le rôle : inchangés. La déconnexion depuis
+  l'accueil reste un seul retour arrière. La barre latérale et la palette
+  révoquent le jeton puis reviennent à l'écran de connexion.
+
+**Décisions** :
+- Pas de nouvelle dépendance. Textual 8 suffit (thème, palette, captures).
+- Les boutons et les champs tiennent sur une ligne : un bouton rond de trois
+  lignes poussait le titre de l'accueil hors de l'écran.
+- La barre latérale est masquée tant qu'il n'y a pas de jeton.
+
+**Vérification** : suite pytest **377 passed** (icônes, badges, montage des
+écrans au pilot Textual, suite existante). Captures avant/après dans
+`captures/tui-moderne-*.svg`.
+
+---
+
 ## Séance du 2026-11-11 — Commande groupée chez un même grossiste
 
 **Demande** : le choix du grossiste se faisait produit par produit ; l'opérateur
