@@ -21,7 +21,7 @@ from .api.routes import formes as routes_formes
 from .api.routes import officine as routes_officine
 from .api.routes import registre as routes_registre
 from .api.routes import stock, ventes
-from .core import base_donnees, config, formes, grossistes
+from .core import base_donnees, config, formes, grossistes, sante as sante_core
 
 
 @asynccontextmanager
@@ -55,7 +55,7 @@ async def duree_de_vie(_app: FastAPI):
 app = FastAPI(
     title="Pharmacie 360",
     description="Gestion de pharmacie : terminal, web et (bientôt) assistant IA.",
-    version="0.3.0",
+    version=sante_core.version_application(),
     lifespan=duree_de_vie,
 )
 

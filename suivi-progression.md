@@ -512,7 +512,12 @@ premier ticket ouvert et non bloqué, une branche et une PR par ticket, sans mer
   réussit pendant l'attente — *vérif : `tests/test_licence_locale.py`
   (11 tests), navigateur réel sur copie de la base, suite complète
   **395 passed***
-- [ ] **SA-03 (issue #54)** Instantané de santé
+- [x] **E63 — SA-03 (issue #54) Instantané de santé** : fichier `VERSION`
+  (`0.3.0`) lu par FastAPI, table `instantanes_sante` (schéma v4, 48 lignes au
+  plus), module `serveur/core/sante.py` (mesures locales, aucun socket, codes
+  d'erreur fermés), `GET /api/officine/sante` sous `gerer_acces` ; santé
+  publique inchangée — *vérif : `tests/test_sante_instantane.py` (9 tests),
+  serveur réel sur copie de la base, suite complète **404 passed***
 - [ ] **SA-04 (issue #55)** Trace locale des sauvegardes
 - [ ] **SA-05 (issue #56)** File de remontée hors ligne
 - [ ] **SA-06 (issue #57)** Socle de la console

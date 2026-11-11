@@ -6,7 +6,7 @@ import sqlite3
 from fastapi import APIRouter, Depends, HTTPException, status
 
 from .. import dependances, schemas
-from ...core import licence, officine
+from ...core import licence, officine, sante
 
 routeur = APIRouter(prefix="/api", tags=["officine"])
 
@@ -104,3 +104,16 @@ def enregistrer_licence(
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
         ) from exc
+
+
+@routeur.get("/officine/sante")
+def lire_sante(
+    _autorise: dict = Depends(dependances.exiger_permission("gerer_acces")),
+    conn: sqlite3.Connection = Depends(dependances.obtenir_connexion),
+):
+    """Mesure et enregistre un instantané technique (aucun appel réseau).
+
+    La route publique `GET /api/sante` reste inchangée : ces mesures détaillées
+    ne sont visibles qu'avec la permission `gerer_acces`.
+    """
+    return sante.enregistrer_instantane(conn)

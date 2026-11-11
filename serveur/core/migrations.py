@@ -13,6 +13,7 @@ Les bases neuves passent par ``schema.sql`` puis la même migration 1.
 La version 2 ajoute la table ``officine`` (identité locale, SA-01).
 La version 3 ajoute la table ``licence_locale`` (SA-02), qui ne stocke que
 l'empreinte SHA-256 de la clé et son aperçu.
+La version 4 ajoute la table ``instantanes_sante`` (SA-03, 48 lignes au plus).
 """
 from __future__ import annotations
 
@@ -20,7 +21,7 @@ import sqlite3
 
 # Version courante du schéma. À incrémenter UNIQUEMENT en ajoutant une
 # migration numérotée ci-dessous — jamais en réécrivant l'historique.
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 
 
 def lire_version(conn: sqlite3.Connection) -> int:
@@ -89,11 +90,37 @@ def _migration_3(conn: sqlite3.Connection) -> None:
     )
 
 
+def _migration_4(conn: sqlite3.Connection) -> None:
+    """Instantanés techniques de santé (SA-03) : table `instantanes_sante`.
+
+    Le plafond de 48 lignes est appliqué à l'écriture par
+    ``serveur/core/sante.py``. Aucune donnée métier, aucun texte d'exception.
+    """
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS instantanes_sante (
+            id                         INTEGER PRIMARY KEY AUTOINCREMENT,
+            version_application        TEXT NOT NULL,
+            version_schema             INTEGER NOT NULL CHECK (version_schema >= 0),
+            etat                       TEXT NOT NULL DEFAULT 'ok'
+                                       CHECK (etat IN ('ok', 'attention', 'erreur')),
+            taille_base_octets         INTEGER NOT NULL CHECK (taille_base_octets >= 0),
+            espace_disque_libre_octets INTEGER NOT NULL CHECK (espace_disque_libre_octets >= 0),
+            file_attente               INTEGER NOT NULL DEFAULT 0 CHECK (file_attente >= 0),
+            code_erreur                TEXT NOT NULL DEFAULT ''
+                                       CHECK (code_erreur IN ('', 'sauvegarde_echouee', 'envoi_refuse')),
+            cree_le                    TEXT NOT NULL DEFAULT (datetime('now'))
+        )
+        """
+    )
+
+
 # Liste ordonnée : l'indice 0 = migration vers la version 1, etc.
 _MIGRATIONS = (
     _migration_1,
     _migration_2,
     _migration_3,
+    _migration_4,
 )
 
 
