@@ -5,10 +5,11 @@ from textual import work
 from textual.app import ComposeResult
 from textual.containers import Horizontal, Vertical
 from textual.css.query import NoMatches
-from textual.screen import Screen
 from textual.widgets import Button, DataTable, Input, Select, Static
 
 from ..api_client import ErreurApi
+from ..widgets.chrome import EcranAvecChrome
+from ..widgets.icones import etiquette_app
 
 # Les actions du journal avec leur libellé français (même liste que le web).
 ACTIONS_JOURNAL: tuple[tuple[str, str], ...] = (
@@ -45,21 +46,21 @@ ACTIONS_JOURNAL: tuple[tuple[str, str], ...] = (
 PAR_PAGE = 100
 
 
-class EcranJournal(Screen):
+class EcranJournal(EcranAvecChrome):
     """Le journal d'audit : qui a fait quoi, quand (avec filtres et « voir plus »)."""
 
     BINDINGS = [("escape", "retour", "Retour")]
 
     def __init__(self) -> None:
-        super().__init__()
+        super().__init__(classes="module-journal")
         self.entrees: list[dict] = []
         self.termine = False  # vrai quand la dernière page est affichée
         self.chargement_en_cours = False
         self.generation = 0   # change à chaque réinitialisation (résultats périmés ignorés)
 
-    def compose(self) -> ComposeResult:
+    def composer(self) -> ComposeResult:
         with Vertical(id="conteneur"):
-            yield Static("🕵️ Journal d'audit", id="titre")
+            yield Static(etiquette_app(self.app, "journal", "Journal d'audit"), id="titre")
             yield Static("Qui a fait quoi, quand.", id="sous-titre")
             with Horizontal():
                 yield Input(placeholder="Personne (nom exact)…", id="filtre-auteur")
@@ -69,12 +70,12 @@ class EcranJournal(Screen):
                     allow_blank=True,
                     id="filtre-action",
                 )
-                yield Button("↻ Rafraîchir", id="rafraichir")
+                yield Button(etiquette_app(self.app, "rafraichir", "Rafraîchir"), id="rafraichir")
             yield DataTable(id="tableau")
             yield Static("", id="etat")
             with Horizontal():
-                yield Button("⬇ Voir plus", id="voir-plus")
-                yield Button("Retour", id="retour")
+                yield Button(etiquette_app(self.app, "voir_plus", "Voir plus"), id="voir-plus")
+                yield Button(etiquette_app(self.app, "retour", "Retour"), id="retour")
 
     def on_mount(self) -> None:
         tableau = self.query_one("#tableau", DataTable)
@@ -140,7 +141,7 @@ class EcranJournal(Screen):
                 auteur=auteur, action=action, limite=PAR_PAGE, decalage=decalage
             )
         except ErreurApi as exc:
-            self._maj("#etat", f"❌ {exc}")
+            self._maj("#etat", etiquette_app(self.app, "erreur", str(exc)))
             return
         finally:
             self.chargement_en_cours = False

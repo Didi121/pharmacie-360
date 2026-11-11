@@ -1,0 +1,287 @@
+/* Thème sombre du terminal — noir profond, cyan électrique, cadres arrondis.
+   Les couleurs de module passent par la classe de l'écran. */
+
+Screen {
+    background: $background;
+    color: $foreground;
+}
+
+#conteneur {
+    width: 100%;
+    height: 1fr;
+    padding: 1 2 0 2;
+    overflow-y: auto;
+}
+
+#titre {
+    text-style: bold;
+    color: $primary;
+    margin: 0 0 1 0;
+    text-align: left;
+}
+
+#sous-titre {
+    color: $text-muted;
+    margin: 0 0 1 0;
+}
+
+#aide-raccourcis, #aide-lots, #aide-stock, #etat, #legende-stock {
+    color: $text-muted;
+}
+
+#aide-raccourcis {
+    margin: 0 0 1 0;
+}
+
+#erreur {
+    color: $error;
+    text-style: bold;
+    height: 1;
+    margin: 1 0 0 0;
+}
+
+#panier {
+    height: auto;
+    min-height: 1;
+    margin: 1 0 0 0;
+    border-top: solid $border;
+    padding: 1 0 0 0;
+}
+
+#total {
+    text-style: bold;
+    color: $success;
+    margin: 1 0;
+}
+
+#reponse {
+    height: auto;
+    min-height: 5;
+    margin: 1 0;
+    padding: 1 2;
+    border: round $primary;
+    background: $surface;
+}
+
+Button {
+    margin: 0 1 0 0;
+    height: 1;
+    min-height: 1;
+    padding: 0 1;
+    min-width: 12;
+    color: $foreground;
+    background: $boost;
+    border: none;
+    text-style: bold;
+}
+
+Button:hover {
+    background: $primary 20%;
+    color: $primary;
+    border: none;
+}
+
+Button.-primary {
+    background: $primary 18%;
+    color: $primary;
+}
+
+Button.-success {
+    background: $success 18%;
+    color: $success;
+}
+
+Button.-warning {
+    background: $warning 18%;
+    color: $warning;
+}
+
+Button:focus {
+    background: $primary 24%;
+    color: $primary;
+}
+
+Input {
+    margin: 0 1 0 0;
+    height: 1;
+    min-height: 1;
+    padding: 0 1;
+    border: none;
+    background: $boost;
+}
+
+Input:focus {
+    border: none;
+    background: $primary 18%;
+}
+
+Select {
+    margin: 0 1 0 0;
+    height: 1;
+}
+
+Horizontal {
+    height: auto;
+}
+
+DataTable {
+    margin: 1 0;
+    border: round $border;
+    background: $surface;
+}
+
+Horizontal Input {
+    width: 1fr;
+}
+
+#quantite { width: 6; }
+#lot { width: 12; }
+#peremption { width: 14; }
+#achat, #prix-vente { width: 10; }
+#montant-ht { width: 8; }
+
+#tva-mode {
+    width: 2fr;
+}
+
+#tva-taux {
+    width: 28;
+}
+
+/* Accueil et connexion : une carte au milieu du noir, pas un formulaire étiré. */
+Screen.module-accueil, Screen.module-connexion, Screen.module-ordonnance {
+    align: center middle;
+}
+
+Screen.module-accueil #conteneur, Screen.module-connexion #conteneur {
+    width: 68;
+    height: auto;
+    max-height: 100%;
+    padding: 1 3;
+    border: round $primary;
+    background: $surface;
+}
+
+Screen.module-accueil #titre, Screen.module-connexion #titre {
+    text-align: center;
+}
+
+Screen.module-accueil #sous-titre, Screen.module-accueil #aide-raccourcis,
+Screen.module-connexion #sous-titre {
+    text-align: center;
+}
+
+Screen.module-accueil Button {
+    width: 100%;
+    margin: 0 0 1 0;
+}
+
+Screen.module-ordonnance #conteneur {
+    width: 74;
+    height: auto;
+    max-height: 100%;
+    padding: 1 2;
+    border: round $warning;
+    background: $surface;
+}
+
+/* Couleur d'accent par module (le titre porte la teinte, le reste reste neutre). */
+Screen.module-stock #titre { color: $primary; }
+Screen.module-alertes #titre { color: $warning; }
+Screen.module-caisse #titre { color: $success; }
+Screen.module-produits #titre { color: #b388ff; }
+Screen.module-journal #titre { color: #7aa2ff; }
+Screen.module-registre #titre { color: #e6c36a; }
+Screen.module-assistant #titre { color: #d6b4ff; }
+
+Screen.module-stock DataTable,
+Screen.module-alertes DataTable,
+Screen.module-caisse DataTable,
+Screen.module-produits DataTable,
+Screen.module-journal DataTable,
+Screen.module-registre DataTable {
+    height: 1fr;
+    min-height: 6;
+}
+
+#chassis {
+    height: 100%;
+    width: 100%;
+}
+
+#barre-laterale {
+    width: 32;
+    height: 100%;
+    background: $panel;
+    border-right: solid $border;
+    padding: 1 1 0 1;
+}
+
+#colonne {
+    width: 1fr;
+    height: 100%;
+}
+
+Screen.module-accueil #colonne,
+Screen.module-connexion #colonne {
+    align: center middle;
+}
+
+#marque {
+    text-style: bold;
+    color: $primary;
+    padding: 0 1;
+    margin: 0 0 0 0;
+}
+
+#marque-sous {
+    color: $text-muted;
+    padding: 0 1;
+    margin: 0 0 1 0;
+}
+
+#nav-modules {
+    height: 1fr;
+}
+
+#barre-laterale Button {
+    width: 100%;
+    min-width: 0;
+    height: 1;
+    margin: 0;
+    padding: 0 1;
+    border: none;
+    background: transparent;
+    color: $foreground;
+    content-align: left middle;
+    text-align: left;
+    text-style: none;
+}
+
+#barre-laterale Button:hover {
+    background: $primary 16%;
+    border: none;
+    color: $primary;
+}
+
+#barre-laterale Button.nav-actif {
+    background: $primary 24%;
+    color: $primary;
+    text-style: bold;
+    border: none;
+}
+
+#nav-deconnexion {
+    margin: 1 0 0 0;
+    dock: bottom;
+}
+
+#barre-etat {
+    dock: bottom;
+    height: 1;
+    width: 100%;
+    background: $panel;
+    color: $text-muted;
+    padding: 0 1;
+    content-align: left middle;
+}

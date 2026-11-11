@@ -5,24 +5,32 @@ from textual import work
 from textual.app import ComposeResult
 from textual.containers import Vertical
 from textual.css.query import NoMatches
-from textual.screen import Screen
 from textual.widgets import Button, Input, Static
 
 from ..api_client import ErreurApi
+from ..widgets.chrome import EcranAvecChrome
+from ..widgets.icones import etiquette_app, suffixe_app
 
 
-class EcranConnexion(Screen):
+class EcranConnexion(EcranAvecChrome):
     """Premier écran : identifiants, puis direction l'accueil."""
 
     BINDINGS = [("escape", "quitter", "Quitter")]
 
-    def compose(self) -> ComposeResult:
+    def __init__(self) -> None:
+        super().__init__(classes="module-connexion")
+
+    def composer(self) -> ComposeResult:
         with Vertical(id="conteneur"):
-            yield Static("🏥 Pharmacie 360", id="titre")
+            yield Static(etiquette_app(self.app, "pharmacie", "Pharmacie 360"), id="titre")
             yield Static("Contact du serveur…", id="sous-titre")
             yield Input(placeholder="Nom d'utilisateur", id="nom")
             yield Input(placeholder="Mot de passe", password=True, id="mot_de_passe")
-            yield Button("Se connecter", variant="primary", id="connexion")
+            yield Button(
+                etiquette_app(self.app, "connexion", "Se connecter"),
+                variant="primary",
+                id="connexion",
+            )
             yield Static("", id="erreur")
 
     def on_mount(self) -> None:
@@ -34,9 +42,11 @@ class EcranConnexion(Screen):
         try:
             await self.app.api.sante()
         except ErreurApi as exc:
-            self._maj("#sous-titre", f"❌ {exc}")
+            self.app.serveur_joignable = False
+            self._maj("#sous-titre", etiquette_app(self.app, "erreur", str(exc)))
             return
-        self._maj("#sous-titre", "Serveur joignable ✓")
+        self.app.serveur_joignable = True
+        self._maj("#sous-titre", suffixe_app(self.app, "ok", "Serveur joignable"))
 
     def on_button_pressed(self, event: Button.Pressed) -> None:
         if event.button.id == "connexion":
@@ -50,7 +60,7 @@ class EcranConnexion(Screen):
         try:
             donnees = await self.app.api.connexion(nom, mot_de_passe)
         except ErreurApi as exc:
-            self._maj("#erreur", f"❌ {exc}")
+            self._maj("#erreur", etiquette_app(self.app, "erreur", str(exc)))
             return
         self._accueil(donnees)
 

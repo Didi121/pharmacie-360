@@ -478,3 +478,19 @@ migration/défaut/refus de 0/facturation, vente sans prix), suite complète vert
   `tests/test_api.py` → 49 passed, suite complète **366 passed***
 - [x] **Écran Stock** : demande au serveur 501 articles (500 affichés) au lieu de
   toute la base.
+
+## Terminal moderne (2026-11-11)
+
+- [x] **E58** **Icônes du terminal** : catalogue unique
+  (`client_terminal/widgets/icones.py`), Nerd Font ou Unicode étroit,
+  `PHARMA_ICONES=nerd|unicode|aucune|auto`. Plus d'emoji larges —
+  *vérif : `tests/test_icones_terminal.py` (chasse 1, repli hors terminal)*
+- [x] **E59** **Thème sombre et chrome** : thème « sambo », barre latérale,
+  barre d'état (utilisateur, rôle, serveur, heure Porto-Novo), palette Ctrl+P
+  filtrée par les modules du compte — *vérif : `tests/test_ecrans_tui.py`
+  (pilot Textual, écrans montés, raccourcis 1–7 / F2–F4 / Échap conservés)*
+- [x] **E60** **Badges de stock** : RUPTURE, BAS, J-n, PÉRIMÉ, horizon 180 jours
+  aligné sur `GET /api/peremptions` — *vérif : tests badges + captures
+  `captures/tui-moderne-{accueil,stock,caisse}-{avant,apres}.svg`,
+  suite complète **377 passed***
+

@@ -103,6 +103,10 @@ class ClientApi:
     async def alertes(self) -> list[dict]:
         return await self._requete("GET", "/api/alertes", headers=self._entetes())
 
+    async def peremptions(self) -> list[dict]:
+        """Lots périmés ou proches de la péremption (horizon fixé par le serveur)."""
+        return await self._requete("GET", "/api/peremptions", headers=self._entetes())
+
     async def reapprovisionner(
         self, medicament_id: int, quantite: int,
         numero_lot: str = "", date_peremption: str = "", fournisseur_id: int | None = None,

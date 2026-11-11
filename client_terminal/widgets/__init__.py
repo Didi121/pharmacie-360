@@ -1,1 +1,1 @@
-"""Composants Textual réutilisables."""
+"""Composants Textual réutilisables : icônes, badges, barre latérale, palette."""

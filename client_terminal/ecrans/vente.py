@@ -5,10 +5,13 @@ from textual import work
 from textual.app import ComposeResult
 from textual.containers import Horizontal, Vertical
 from textual.css.query import NoMatches
-from textual.screen import ModalScreen, Screen
+from textual.screen import ModalScreen
 from textual.widgets import Button, DataTable, Input, Static
 
 from ..api_client import ErreurApi
+from ..widgets.badges import annoter_peremptions, legende_stock, texte_stock
+from ..widgets.chrome import EcranAvecChrome
+from ..widgets.icones import etiquette_app, suffixe_app
 
 # La grille officielle, dans l'ordre de saisie : (identifiant de champ, libellé).
 CHAMPS_GRILLE: tuple[tuple[str, str], ...] = (
@@ -44,18 +47,18 @@ class EcranOrdonnance(ModalScreen[dict | None]):
     BINDINGS = [("escape", "annuler", "Annuler")]
 
     def __init__(self, nom_produit: str) -> None:
-        super().__init__()
+        super().__init__(classes="module-ordonnance")
         self.nom_produit = nom_produit
 
     def compose(self) -> ComposeResult:
         with Vertical(id="conteneur"):
-            yield Static("📋 Grille officielle — ordonnance", id="titre")
+            yield Static(etiquette_app(self.app, "grille", "Grille officielle — ordonnance"), id="titre")
             yield Static(f"Ligne contrôlée : {self.nom_produit}", id="sous-titre")
             for identifiant, libelle in CHAMPS_GRILLE:
                 yield Input(placeholder=libelle, id=identifiant)
             with Horizontal():
-                yield Button("✅ Valider la grille", variant="primary", id="valider")
-                yield Button("Annuler", id="annuler")
+                yield Button(etiquette_app(self.app, "valider", "Valider la grille"), variant="primary", id="valider")
+                yield Button(etiquette_app(self.app, "annuler", "Annuler"), id="annuler")
 
     def on_button_pressed(self, event: Button.Pressed) -> None:
         if event.button.id == "valider":
@@ -82,21 +85,21 @@ class EcranOrdonnance(ModalScreen[dict | None]):
         self.dismiss(ordonnance)
 
 
-class EcranVente(Screen):
+class EcranVente(EcranAvecChrome):
     """Caisse : sélection → panier → encaissement (tout à la souris ou au clavier)."""
 
     BINDINGS = [("escape", "retour", "Retour")]
 
     def __init__(self) -> None:
-        super().__init__()
+        super().__init__(classes="module-caisse")
         self.medicaments: list[dict] = []
         # medicament_id -> {"med": dict, "quantite": int}
         self.panier: dict[int, dict] = {}
         self.selection: str | None = None
 
-    def compose(self) -> ComposeResult:
+    def composer(self) -> ComposeResult:
         with Vertical(id="conteneur"):
-            yield Static("🛒 Caisse", id="titre")
+            yield Static(etiquette_app(self.app, "caisse", "Caisse"), id="titre")
             yield Static(
                 f"Opérateur : {self.app.api.nom_utilisateur or '—'} "
                 f"({self.app.api.role or '—'})", id="sous-titre"
@@ -104,14 +107,15 @@ class EcranVente(Screen):
             with Horizontal():
                 yield Input(placeholder="Rechercher", id="recherche")
                 yield Input(value="1", placeholder="Qté", id="quantite", restrict="[0-9]*")
-                yield Button("➕ Ajouter", variant="success", id="ajouter")
+                yield Button(etiquette_app(self.app, "ajouter", "Ajouter"), variant="success", id="ajouter")
             yield DataTable(id="tableau")
+            yield Static(legende_stock(self.app), id="legende-stock")
             yield Static("Panier vide.", id="panier")
             yield Static("Total : 0", id="total")
             with Horizontal():
-                yield Button("💵 Encaisser", variant="primary", id="encaisser")
-                yield Button("🗑 Vider", id="vider")
-                yield Button("Retour", id="retour")
+                yield Button(etiquette_app(self.app, "encaisser", "Encaisser"), variant="primary", id="encaisser")
+                yield Button(etiquette_app(self.app, "vider", "Vider"), id="vider")
+                yield Button(etiquette_app(self.app, "retour", "Retour"), id="retour")
 
     def on_mount(self) -> None:
         tableau = self.query_one("#tableau", DataTable)
@@ -245,7 +249,7 @@ class EcranVente(Screen):
 
     def _vente_reussie(self, vente: dict) -> None:
         total = self.app.api.formater_prix(vente["total_min"])
-        message = f"Vente enregistrée : {total} ✓"
+        message = suffixe_app(self.app, "ok", f"Vente enregistrée : {total}")
         if vente.get("facture_numero"):
             message += f" — Facture interne {vente['facture_numero']}"
         self.app.notify(message, severity="information")
@@ -258,7 +262,7 @@ class EcranVente(Screen):
         self.charger(recherche)
 
     def _notifier_erreur(self, message: str) -> None:
-        self.app.notify(f"❌ {message}", severity="error")
+        self.app.notify(etiquette_app(self.app, "erreur", message), severity="error")
 
     # --- Chargement --------------------------------------------------------
 
@@ -269,6 +273,12 @@ class EcranVente(Screen):
         except ErreurApi as exc:
             self._notifier_erreur(str(exc))
             return
+        if hasattr(self.app.api, "peremptions"):
+            try:
+                perimes = await self.app.api.peremptions()
+            except ErreurApi:
+                perimes = []
+            annoter_peremptions(self.medicaments, perimes)
         self._remplir_tableau()
 
     def _remplir_tableau(self) -> None:
@@ -281,7 +291,7 @@ class EcranVente(Screen):
             tableau.add_row(
                 medicament["code"],
                 medicament["nom"],
-                str(medicament["stock"]),
+                texte_stock(medicament, getattr(self.app, "icones", None)),
                 self.app.api.formater_prix(medicament["prix_vente_min"]),
                 key=str(medicament["id"]),
             )
