@@ -9,6 +9,23 @@
 
 ## À venir (non publié)
 
+### 0.19.3 — Instantané de santé (2026-11-11)
+- **🩺 Santé technique** : `GET /api/officine/sante`, réservée à `gerer_acces`,
+  renvoie la version de l'application (fichier `VERSION`), la version du schéma,
+  la taille du fichier de base et l'espace disque libre — des entiers ≥ 0.
+- **Aucune donnée métier** : ni prix, ni client, ni vente, ni patient, ni
+  registre ; les codes d'erreur sont une liste fermée, jamais le texte d'une
+  exception.
+- **Base** : table `instantanes_sante` (au plus 48 lignes), schéma **v4** avec
+  migration idempotente depuis la v3.
+- **Fichier `VERSION`** : contenu `0.3.0`, lu par `serveur/main.py` pour le champ
+  FastAPI `version` — le numéro affiché ne change pas.
+- **Routes publiques inchangées** : `GET /api/sante` et `GET /health` gardent
+  exactement leurs clés.
+- **Tests** : 9 tests dédiés (VERSION, migration v3 → v4, forme du JSON,
+  plafond de 48 lignes, codes d'erreur fermés, aucun socket, 401/403, clés
+  publiques) ; suite complète **404 passed**.
+
 ### 0.19.2 — Licence locale, sans bloquer la caisse (2026-11-11)
 - **🔑 Licence de l'officine** : le pharmacien saisit une clé
   `P360-XXXX-XXXX-XXXX`. Seules son **empreinte SHA-256** et ses **4 derniers

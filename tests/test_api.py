@@ -85,6 +85,7 @@ def test_sante(client):
     # /health : alias pour les outils de surveillance (même contenu).
     alias = client.get("/health")
     assert alias.status_code == 200
+    assert set(alias.json()) == {"etat", "monnaie"}
     assert alias.json()["etat"] == "ok"
 
 

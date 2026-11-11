@@ -7,6 +7,40 @@
 
 ---
 
+## Séance du 2026-11-11 — Super admin, ticket SA-03 : instantané de santé
+
+**Ce qui a été fait (SA-03, issue #54)** :
+- Fichier `VERSION` à la racine (contenu `0.3.0`), lu par `serveur/main.py`
+  pour le champ FastAPI `version` : le numéro affiché ne change pas.
+- Table `instantanes_sante`, schéma **v4** avec migration idempotente depuis la
+  v3. Plafond de **48 lignes** appliqué à chaque écriture.
+- Module `serveur/core/sante.py` : `version_application`, `mesurer`,
+  `enregistrer_instantane`. Mesures purement locales (taille du fichier de
+  base, espace disque libre, version du schéma), aucun socket, aucun appel
+  réseau.
+- `GET /api/officine/sante` sous la permission `gerer_acces` (401 sans jeton,
+  403 sans permission). Un appel mesure **et** enregistre un instantané.
+- Liste fermée des codes d'erreur (`sauvegarde_echouee`, `envoi_refuse`) :
+  aucun texte d'exception n'entre en base. Aucune clé `prix`, `client`,
+  `vente`, `patient` ou `registre` dans la réponse.
+- `GET /api/sante` et `GET /health` conservent exactement leurs clés.
+
+**Décisions suivies (défauts du plan)** : le numéro de version reste `0.3.0`
+(question 12) ; la route détaillée est séparée de la santé publique ; le
+nombre de lignes en attente vaut 0 tant que la file n'existe pas (SA-05).
+
+**Vérification** : 9 tests dédiés dans `tests/test_sante_instantane.py`
+(VERSION, migration v3 → v4, forme du JSON, plafond de 48 lignes, codes
+d'erreur fermés, aucun socket, 401/403, clés publiques inchangées). Vérification
+sur un serveur réel avec une copie de la base : migration v3 → v4 et réponse
+technique. `pytest -q` → **404 passed** sur une copie propre du commit
+(408 dans l'espace de travail, qui contient 4 tests de script non commités).
+
+**Suite** : SA-04 (#55) trace locale des sauvegardes. SA-05 (#56) attendra
+SA-03 **et** SA-04.
+
+---
+
 ## Séance du 2026-11-11 — Super admin, ticket SA-02 : licence locale
 
 **Ce qui a été fait (SA-02, issue #53)** :

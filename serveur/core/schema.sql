@@ -65,6 +65,24 @@ CREATE TABLE IF NOT EXISTS licence_locale (
     modifie_le  TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
+-- Instantanés techniques de santé (SA-03, schéma v4) : au plus 48 lignes
+-- (environ 12 h à un instantané toutes les 15 minutes). Aucune donnée métier,
+-- aucun texte d'exception : seulement des mesures et un code choisi dans une
+-- liste fermée. Le plafond est appliqué par serveur/core/sante.py.
+CREATE TABLE IF NOT EXISTS instantanes_sante (
+    id                         INTEGER PRIMARY KEY AUTOINCREMENT,
+    version_application        TEXT NOT NULL,
+    version_schema             INTEGER NOT NULL CHECK (version_schema >= 0),
+    etat                       TEXT NOT NULL DEFAULT 'ok'
+                               CHECK (etat IN ('ok', 'attention', 'erreur')),
+    taille_base_octets         INTEGER NOT NULL CHECK (taille_base_octets >= 0),
+    espace_disque_libre_octets INTEGER NOT NULL CHECK (espace_disque_libre_octets >= 0),
+    file_attente               INTEGER NOT NULL DEFAULT 0 CHECK (file_attente >= 0),
+    code_erreur                TEXT NOT NULL DEFAULT ''
+                               CHECK (code_erreur IN ('', 'sauvegarde_echouee', 'envoi_refuse')),
+    cree_le                    TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
 CREATE TABLE IF NOT EXISTS fournisseurs (
     id        INTEGER PRIMARY KEY AUTOINCREMENT,
     nom       TEXT NOT NULL UNIQUE,
