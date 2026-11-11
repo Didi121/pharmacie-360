@@ -81,7 +81,8 @@
         <h2>📥 Entrées en stock</h2>
         <p class="sous-titre">Réception de marchandise : fournisseur, quantité reçue, n° de lot, péremption — prix public toujours saisissable, prix d'achat et HT avec « voir_prix_achat ». Une seule validation : le stock, les prix et l'AIB entrent ensemble.</p>
         <select id="entree-fournisseur"><option value="">Fournisseur de la réception…</option></select>
-        <input id="recherche-entrees" type="search" placeholder="Rechercher un article…">
+        <input id="recherche-entrees" type="search" placeholder="Rechercher un article (nom, code…)">
+        <p id="resume-entrees" class="sous-titre"></p>
         <ul id="liste-entrees" class="liste"></ul>
       </div>
 
@@ -145,14 +146,20 @@
       <div id="vue-commandes" class="vue-interne cache">
         <h2>📦 Commandes fournisseurs</h2>
         <h3>💡 Suggestion de fin de journée</h3>
-        <p class="sous-titre">Liste complète à ajuster : cochez, changez la quantité, choisissez le grossiste (UBIPHARM, LABOREX…), puis validez. Pas besoin d'ouvrir chaque fiche produit avant.</p>
+        <p class="sous-titre">Cochez, ajustez la quantité, puis choisissez un grossiste pour toutes les lignes d'un coup. Un produit manquant (rupture) ? Changez son grossiste sur sa ligne, ou décochez-le. Pas besoin d'ouvrir chaque fiche produit avant.</p>
+        <div class="barre-grossiste" id="barre-grossiste-suggestions">
+          <label for="grossiste-global">Tout commander chez</label>
+          <select id="grossiste-global"><option value="">Choisir un grossiste…</option></select>
+          <button type="button" id="bouton-repartir-grossistes" title="Remettre le grossiste habituel de chaque fiche produit">↩ Grossistes habituels</button>
+        </div>
+        <p id="resume-commandes-suggestions" class="resume-commandes"></p>
         <ul id="liste-suggestions" class="liste"></ul>
         <label class="case-a-cocher"><input type="checkbox" id="memoriser-fournisseur-suggestions" checked> Mémoriser le fournisseur choisi sur la fiche produit</label>
         <button id="bouton-creer-commandes" class="principal">📦 Valider et créer les commandes</button>
         <button id="bouton-export-suggestions">⬇ Exporter les suggestions (CSV)</button>
         <p id="resultat-commandes" class="sous-titre"></p>
-        <h3>🛒 Nouvelle commande (libre)</h3>
-        <p class="sous-titre">Sans passer par les suggestions : choisissez le grossiste, cherchez les produits, validez.</p>
+        <h3 id="titre-commande-libre">🛒 Nouvelle commande (libre)</h3>
+        <p class="sous-titre" id="aide-commande-libre">Sans passer par les suggestions : choisissez le grossiste, cherchez les produits, validez.</p>
         <select id="libre-fournisseur"><option value="">Fournisseur…</option></select>
         <div class="champs-suggestion">
           <input id="libre-recherche" type="search" placeholder="Rechercher un produit (nom, code…)">
@@ -163,6 +170,7 @@
         <ul id="liste-libre-panier" class="liste"></ul>
         <label class="case-a-cocher"><input type="checkbox" id="memoriser-fournisseur-libre" checked> Mémoriser le fournisseur sur la fiche produit</label>
         <button type="button" id="bouton-libre-creer" class="principal">📦 Créer la commande</button>
+        <button type="button" id="bouton-libre-annuler" class="cache">✕ Annuler la modification</button>
         <h3>➕ Importer une commande (CSV : <code>code;quantite</code>)</h3>
         <select id="import-fournisseur"><option value="">Fournisseur…</option></select>
         <input id="fichier-import-commande" type="file" accept=".csv,text/csv">

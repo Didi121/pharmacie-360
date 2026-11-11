@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import sqlite3
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 
 from .. import dependances, schemas
 from ...core import analyses, stock
@@ -15,15 +15,22 @@ routeur = APIRouter(prefix="/api", tags=["stock"])
 def lister(
     recherche: str = "",
     en_alerte: bool = False,
+    limite: int = Query(
+        0, ge=0, le=5000,
+        description="Nombre maximum d'articles renvoyés (0 = tout).",
+    ),
     utilisateur: dict = Depends(dependances.exiger_module("stock")),
     conn: sqlite3.Connection = Depends(dependances.obtenir_connexion),
 ):
     """Liste les médicaments (recherche et filtre « en alerte » facultatifs).
 
-    Le module « stock » est requis (comptoir inclus) ; le prix d'achat ne part
-    que vers les comptes qui ont la permission « voir_prix_achat ».
+    `limite` évite de renvoyer toute la base aux écrans de saisie. Le module
+    « stock » est requis (comptoir inclus) ; le prix d'achat ne part que vers
+    les comptes qui ont la permission « voir_prix_achat ».
     """
-    liste = stock.lister_medicaments(conn, recherche=recherche, en_alerte=en_alerte)
+    liste = stock.lister_medicaments(
+        conn, recherche=recherche, en_alerte=en_alerte, limite=limite
+    )
     return analyses.masquer_couts(liste, permissions=utilisateur.get("permissions"))
 
 

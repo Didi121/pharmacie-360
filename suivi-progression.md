@@ -435,3 +435,46 @@ migration/défaut/refus de 0/facturation, vente sans prix), suite complète vert
   pour tous les rôles
 - [x] **Guide** : facture interne, réception (pas le statut « reçue ») pour entrer le stock,
   comptes de tests sans le décompte d'origine 39/45 · 73/76 présenté comme l'état actuel
+
+## Commande groupée chez un grossiste (2026-11-11)
+
+- [x] **E53** **Tout commander chez un même grossiste** : sélecteur unique appliqué
+  à toutes les lignes de la suggestion de fin de journée ; exception par ligne
+  (« autre grossiste ») pour les ruptures / non disponibilités ; résumé en direct
+  des commandes à créer ; retour aux grossistes habituels des fiches. Le
+  rafraîchissement automatique de 10 s est **suspendu pendant la saisie** (les
+  quantités, lignes décochées, grossistes et réceptions en cours ne sont plus perdus) — *vérif :
+  scénario navigateur réel sur base temporaire (tout chez UBIPHARM → exception
+  LABOREX → 2 commandes créées), capture `captures/commande-groupee.png`, suite pytest
+  complète verte*
+
+## Brouillons modifiables et confort du PC (2026-11-11)
+
+- [x] **E54** **Brouillons de commande modifiables** : bouton ✏️ sur les
+  commandes en brouillon, formulaire prérempli, changement de grossiste,
+  quantités ajustables, ajout / retrait d'articles ; enregistrement atomique
+  via `PUT /api/commandes/{id}` ; stock intact ; refus après envoi / réception ;
+  journal `modification_commande` — *vérif : 4 tests API dédiés, suite complète
+  364 passed*
+- [x] **E55** **Tableau de bord sans clignotement** : le rafraîchissement de 10 s
+  met à jour les valeurs sans les vider au préalable (plus de « — » temporaires,
+  garde anti-requêtes superposées, listes mises à jour seulement si elles changent)
+- [x] **E56** **Champ Fournisseur de la fiche produit** : relié à la base des
+  fournisseurs (le sélecteur restait vide), choix conservé pendant le
+  rafraîchissement, mise à jour après ajout / modification d'un fournisseur —
+  *vérif : scénario navigateur réel (Firefox headless, base temporaire)*
+
+## Entrées en stock rapides (2026-11-11)
+
+- [x] **E57** **Onglet Entrées allégé** : l'écran ne demande plus que **50
+  articles** (`GET /api/medicaments?limite=50`, 0 = tout pour les exports) au
+  lieu des 12 354 fiches ; recherche différée de 350 ms ; rafraîchissement
+  automatique suspendu sur cet écran ; fournisseur sélectionnable et conservé ;
+  quantités, lots, péremptions et prix préservés pendant un rechargement ; ligne
+  remise à zéro après validation — *vérif : navigateur réel sur copie de la base
+  (12 354 articles : 4,97 Mo / 327 ms sans limite → 19,6 Ko / 6 ms avec limite ;
+  50 lignes en 436 ms ; fournisseur et saisie conservés après 12 s ; stock
+  18 → 20 lors d'une validation), `tests/test_stock.py` +
+  `tests/test_api.py` → 49 passed, suite complète **366 passed***
+- [x] **Écran Stock** : demande au serveur 501 articles (500 affichés) au lieu de
+  toute la base.

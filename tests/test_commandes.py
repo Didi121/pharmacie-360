@@ -30,8 +30,8 @@ def _entetes(jeton: str) -> dict:
     return {"Authorization": f"Bearer {jeton}"}
 
 
-def _fournisseur(client, jeton: str) -> int:
-    r = client.post("/api/fournisseurs", headers=_entetes(jeton), json={"nom": "Labo"})
+def _fournisseur(client, jeton: str, nom: str = "Labo") -> int:
+    r = client.post("/api/fournisseurs", headers=_entetes(jeton), json={"nom": nom})
     return r.json()["id"]
 
 
@@ -147,6 +147,115 @@ def test_commande_invalide_ou_retour_arriere(tmp_path, monkeypatch):
     client.post(f"/api/commandes/{commande_id}/statut", headers=_entetes(jeton),
                 json={"statut": "envoyee"})
     assert client.delete(f"/api/commandes/{commande_id}", headers=_entetes(jeton)).status_code == 400
+
+
+def test_modifier_brouillon_change_grossiste_quantites_et_articles(tmp_path, monkeypatch):
+    """Un brouillon reste modifiable : grossiste, quantités, ajout/retrait."""
+    client, jeton = _contexte(tmp_path, monkeypatch)
+    labo_a = _fournisseur(client, jeton, "Labo A")
+    labo_b = _fournisseur(client, jeton, "Labo B")
+    med_1 = _med(client, jeton, labo_a, code="CIP-M1", stock=2, seuil=10)
+    med_2 = _med(client, jeton, labo_a, code="CIP-M2", stock=0, seuil=5)
+    r = client.post("/api/commandes", headers=_entetes(jeton), json={
+        "fournisseur_id": labo_a,
+        "lignes": [{"medicament_id": med_1, "quantite": 5}],
+    })
+    commande_id = r.json()["id"]
+
+    r = client.put(f"/api/commandes/{commande_id}", headers=_entetes(jeton), json={
+        "fournisseur_id": labo_b,
+        "lignes": [
+            {"medicament_id": med_1, "quantite": 8},
+            {"medicament_id": med_2, "quantite": 3},
+        ],
+        "memoriser_fournisseur": True,
+    })
+    assert r.status_code == 200, r.text
+    modifiee = r.json()
+    assert modifiee["statut"] == "brouillon"
+    assert modifiee["fournisseur_id"] == labo_b
+    assert modifiee["fournisseur_nom"] == "Labo B"
+    assert {l["medicament_id"]: l["quantite"] for l in modifiee["lignes"]} == {
+        med_1: 8, med_2: 3,
+    }
+    # Le stock ne bouge jamais à la modification d'un brouillon.
+    stock = {m["id"]: m["stock"] for m in client.get(
+        "/api/medicaments", headers=_entetes(jeton)).json()}
+    assert stock[med_1] == 2
+    assert stock[med_2] == 0
+    # « Mémoriser » met à jour le fournisseur habituel des deux articles.
+    fiche = {m["id"]: m for m in client.get(
+        "/api/medicaments", headers=_entetes(jeton)).json()}
+    assert fiche[med_1]["fournisseur_id"] == labo_b
+    assert fiche[med_2]["fournisseur_id"] == labo_b
+
+
+def test_modifier_brouillon_refuse_apres_envoi(tmp_path, monkeypatch):
+    client, jeton = _contexte(tmp_path, monkeypatch)
+    f = _fournisseur(client, jeton)
+    med = _med(client, jeton, f)
+    commande_id = client.post("/api/commandes", headers=_entetes(jeton), json={
+        "fournisseur_id": f, "lignes": [{"medicament_id": med, "quantite": 5}],
+    }).json()["id"]
+    client.post(f"/api/commandes/{commande_id}/statut", headers=_entetes(jeton),
+                json={"statut": "envoyee"})
+    r = client.put(f"/api/commandes/{commande_id}", headers=_entetes(jeton), json={
+        "fournisseur_id": f, "lignes": [{"medicament_id": med, "quantite": 9}],
+    })
+    assert r.status_code == 400
+    assert "brouillon" in r.json()["detail"]
+    detail = client.get(f"/api/commandes/{commande_id}", headers=_entetes(jeton)).json()
+    assert detail["lignes"][0]["quantite"] == 5
+
+
+def test_modifier_brouillon_validation_tout_ou_rien(tmp_path, monkeypatch):
+    """Une ligne invalide annule toute la modification (brouillon intact)."""
+    client, jeton = _contexte(tmp_path, monkeypatch)
+    f = _fournisseur(client, jeton)
+    med = _med(client, jeton, f)
+    commande_id = client.post("/api/commandes", headers=_entetes(jeton), json={
+        "fournisseur_id": f, "lignes": [{"medicament_id": med, "quantite": 5}],
+    }).json()["id"]
+
+    # Article inexistant : refus, la commande d'origine reste intacte.
+    r = client.put(f"/api/commandes/{commande_id}", headers=_entetes(jeton), json={
+        "fournisseur_id": f,
+        "lignes": [
+            {"medicament_id": med, "quantite": 7},
+            {"medicament_id": 999999, "quantite": 1},
+        ],
+    })
+    assert r.status_code == 400
+    detail = client.get(f"/api/commandes/{commande_id}", headers=_entetes(jeton)).json()
+    assert detail["lignes"][0]["quantite"] == 5
+
+    # Quantité nulle : refusée par le schéma (422), sans rien changer.
+    r = client.put(f"/api/commandes/{commande_id}", headers=_entetes(jeton), json={
+        "fournisseur_id": f, "lignes": [{"medicament_id": med, "quantite": 0}],
+    })
+    assert r.status_code == 422
+
+    # Fournisseur inexistant : refus métier clair (400).
+    r = client.put(f"/api/commandes/{commande_id}", headers=_entetes(jeton), json={
+        "fournisseur_id": 999999, "lignes": [{"medicament_id": med, "quantite": 5}],
+    })
+    assert r.status_code == 400
+    assert "fournisseur" in r.json()["detail"].lower()
+
+
+def test_modifier_commande_reservee_permission_creer_commande(tmp_path, monkeypatch):
+    client, jeton_ph = _contexte(tmp_path, monkeypatch)
+    f = _fournisseur(client, jeton_ph)
+    med = _med(client, jeton_ph, f)
+    commande_id = client.post("/api/commandes", headers=_entetes(jeton_ph), json={
+        "fournisseur_id": f, "lignes": [{"medicament_id": med, "quantite": 5}],
+    }).json()["id"]
+    _creer("ven", "vendeur")
+    jeton_ven = _jeton(client, "ven")
+    r = client.put(f"/api/commandes/{commande_id}", headers=_entetes(jeton_ven), json={
+        "fournisseur_id": f, "lignes": [{"medicament_id": med, "quantite": 9}],
+    })
+    assert r.status_code == 403
 
 
 def test_commandes_reservees_pharmacien(tmp_path, monkeypatch):

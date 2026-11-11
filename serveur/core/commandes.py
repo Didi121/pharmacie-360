@@ -77,6 +77,32 @@ def suggestions(conn: sqlite3.Connection) -> list[dict]:
 
 # --- Commandes ---------------------------------------------------------------
 
+def _lignes_validees(conn: sqlite3.Connection, lignes: list[dict]) -> list[dict]:
+    """Valide les lignes d'une commande avant toute écriture (tout ou rien).
+
+    Renvoie une liste normalisée {medicament_id, quantite} : identifiants
+    entiers, quantités strictement positives et articles existants.
+    """
+    preparees: list[dict] = []
+    for ligne in lignes:
+        try:
+            medicament_id = int(ligne["medicament_id"])
+            quantite = int(ligne["quantite"])
+        except (KeyError, TypeError, ValueError) as exc:
+            raise ErreurCommande(
+                "Chaque ligne doit contenir medicament_id et quantite (entiers)."
+            ) from exc
+        if quantite <= 0:
+            raise ErreurCommande("La quantité doit être un entier strictement positif.")
+        medicament = conn.execute(
+            "SELECT id, nom FROM medicaments WHERE id = ?", (medicament_id,)
+        ).fetchone()
+        if medicament is None:
+            raise ErreurCommande(f"Aucun médicament avec l'identifiant {medicament_id}.")
+        preparees.append({"medicament_id": medicament_id, "quantite": quantite})
+    return preparees
+
+
 def creer_commande(
     conn: sqlite3.Connection,
     fournisseur_id: int,
@@ -97,40 +123,84 @@ def creer_commande(
         raise ErreurCommande(f"Aucun fournisseur avec l'identifiant {fournisseur_id}.")
     if not lignes:
         raise ErreurCommande("La commande est vide.")
+    preparees = _lignes_validees(conn, lignes)
     with transaction(conn):
         curseur = conn.execute(
             "INSERT INTO commandes (fournisseur_id) VALUES (?)", (fournisseur_id,)
         )
         commande_id = curseur.lastrowid
-        for ligne in lignes:
-            try:
-                medicament_id = int(ligne["medicament_id"])
-                quantite = int(ligne["quantite"])
-            except (KeyError, TypeError, ValueError) as exc:
-                raise ErreurCommande(
-                    "Chaque ligne doit contenir medicament_id et quantite (entiers)."
-                ) from exc
-            if quantite <= 0:
-                raise ErreurCommande("La quantité doit être un entier strictement positif.")
-            medicament = conn.execute(
-                "SELECT id, nom FROM medicaments WHERE id = ?", (medicament_id,)
-            ).fetchone()
-            if medicament is None:
-                raise ErreurCommande(f"Aucun médicament avec l'identifiant {medicament_id}.")
+        for ligne in preparees:
             conn.execute(
                 "INSERT INTO lignes_commande (commande_id, medicament_id, quantite) VALUES (?, ?, ?)",
-                (commande_id, medicament_id, quantite),
+                (commande_id, ligne["medicament_id"], ligne["quantite"]),
             )
             if memoriser_fournisseur:
                 conn.execute(
                     "UPDATE medicaments SET fournisseur_id = ?, modifie_le = datetime('now') "
                     "WHERE id = ?",
-                    (fournisseur_id, medicament_id),
+                    (fournisseur_id, ligne["medicament_id"]),
                 )
         journaliser_sans_commit(
             conn, utilisateur_id, "creation_commande",
-            f"Commande n°{commande_id} chez « {fournisseur['nom']} » ({len(lignes)} ligne(s))",
+            f"Commande n°{commande_id} chez « {fournisseur['nom']} » ({len(preparees)} ligne(s))",
         )
+    return obtenir_commande(conn, commande_id)
+
+
+def modifier_commande_brouillon(
+    conn: sqlite3.Connection,
+    commande_id: int,
+    fournisseur_id: int,
+    lignes: list[dict],
+    *,
+    utilisateur_id: int | None = None,
+    memoriser_fournisseur: bool = False,
+) -> dict:
+    """Modifie une commande encore en brouillon (fournisseur et lignes).
+
+    La disponibilité change souvent après la préparation : l'opérateur peut
+    changer de grossiste, ajuster les quantités, retirer un article ou en
+    ajouter. Les lignes sont REMPLACÉES par celles fournies ; le stock n'est
+    jamais touché tant que la commande n'est pas réceptionnée. Une commande
+    déjà envoyée ou reçue est refusée.
+    """
+    commande = obtenir_commande(conn, commande_id)
+    if commande["statut"] != "brouillon":
+        raise ErreurCommande(
+            "Seule une commande en brouillon peut être modifiée "
+            f"(statut actuel : « {commande['statut']} »)."
+        )
+    fournisseur = conn.execute(
+        "SELECT * FROM fournisseurs WHERE id = ?", (fournisseur_id,)
+    ).fetchone()
+    if fournisseur is None:
+        raise ErreurCommande(f"Aucun fournisseur avec l'identifiant {fournisseur_id}.")
+    if not lignes:
+        raise ErreurCommande("La commande est vide.")
+    preparees = _lignes_validees(conn, lignes)
+    with transaction(conn):
+        conn.execute(
+            "UPDATE commandes SET fournisseur_id = ? WHERE id = ?",
+            (fournisseur_id, commande_id),
+        )
+        conn.execute("DELETE FROM lignes_commande WHERE commande_id = ?", (commande_id,))
+        for ligne in preparees:
+            conn.execute(
+                "INSERT INTO lignes_commande (commande_id, medicament_id, quantite) VALUES (?, ?, ?)",
+                (commande_id, ligne["medicament_id"], ligne["quantite"]),
+            )
+            if memoriser_fournisseur:
+                conn.execute(
+                    "UPDATE medicaments SET fournisseur_id = ?, modifie_le = datetime('now') "
+                    "WHERE id = ?",
+                    (fournisseur_id, ligne["medicament_id"]),
+                )
+        details = f"Modification de la commande n°{commande_id} ({len(preparees)} ligne(s))"
+        if int(fournisseur_id) != int(commande["fournisseur_id"]):
+            details += (
+                f" : fournisseur « {commande['fournisseur_nom']} » → « {fournisseur['nom']} »"
+            )
+        journaliser_sans_commit(conn, utilisateur_id, "modification_commande", details)
     return obtenir_commande(conn, commande_id)
 
 

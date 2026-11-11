@@ -177,6 +177,13 @@ class DemandeCommande(BaseModel):
     memoriser_fournisseur: bool = False
 
 
+class DemandeModificationCommande(BaseModel):
+    """Modification d'un brouillon : fournisseur et lignes remplacés en bloc."""
+    fournisseur_id: int = Field(gt=0)
+    lignes: list[LigneCommande] = Field(min_length=1)
+    memoriser_fournisseur: bool = False
+
+
 class DemandeStatutCommande(BaseModel):
     statut: str = Field(pattern="^(brouillon|envoyee|recue)$")
 

@@ -206,9 +206,13 @@ def lister_medicaments(
     *,
     recherche: str = "",
     en_alerte: bool = False,
+    limite: int = 0,
 ) -> list[dict]:
     """Liste les médicaments, avec recherche facultative (nom, code, dosage, forme)
     et filtre facultatif sur les alertes (stock <= seuil). Tri par nom.
+
+    `limite` borne le nombre de fiches renvoyées (0 = tout) : les écrans de
+    saisie ne doivent jamais charger les 12 000 articles d'un coup.
 
     Chaque fiche porte aussi « fournisseur_nom » (nom du fournisseur rattaché,
     vide sans fournisseur) — les colonnes sont qualifiées car la jointure
@@ -234,6 +238,9 @@ def lister_medicaments(
     if conditions:
         requete += " WHERE " + " AND ".join(conditions)
     requete += " ORDER BY medicaments.nom COLLATE NOCASE"
+    if limite and limite > 0:
+        requete += " LIMIT ?"
+        parametres.append(int(limite))
     return [
         _medicament_affiche(ligne)
         for ligne in conn.execute(requete, parametres)

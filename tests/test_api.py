@@ -154,6 +154,17 @@ def test_ajout_medicament_par_pharmacien(client, jeton_pharmacien):
     assert reponse.json()[0]["prix_vente_min"] == 300
 
 
+# La route accepte une limite : le web ne télécharge pas 12 000 fiches.
+def test_liste_medicaments_limitee(client, jeton_pharmacien):
+    _ajouter_medicament(client, jeton_pharmacien, code="CIP-L1")
+    _ajouter_medicament(client, jeton_pharmacien, code="CIP-L2")
+    reponse = client.get(
+        "/api/medicaments?limite=1", headers=_entetes(jeton_pharmacien)
+    )
+    assert reponse.status_code == 200
+    assert len(reponse.json()) == 1
+
+
 # API-09 : un vendeur ne peut pas ajouter de médicament.
 def test_ajout_medicament_par_vendeur(client, jeton_vendeur):
     reponse = client.post(

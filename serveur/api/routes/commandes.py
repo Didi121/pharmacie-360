@@ -63,6 +63,31 @@ def creer(
         ) from exc
 
 
+@routeur.put("/commandes/{commande_id}")
+def modifier(
+    commande_id: int,
+    demande: schemas.DemandeModificationCommande,
+    autorise: dict = Depends(dependances.exiger_permission("creer_commande")),
+    conn: sqlite3.Connection = Depends(dependances.obtenir_connexion),
+):
+    """Modifie un brouillon : grossiste, quantités, articles retirés ou ajoutés.
+
+    Le stock n'est pas touché. Une commande envoyée ou reçue est refusée : il
+    faut alors la réceptionner (ou en créer une nouvelle pour le reliquat).
+    """
+    try:
+        return commandes.modifier_commande_brouillon(
+            conn, commande_id, demande.fournisseur_id,
+            [ligne.model_dump() for ligne in demande.lignes],
+            utilisateur_id=autorise["id"],
+            memoriser_fournisseur=demande.memoriser_fournisseur,
+        )
+    except commandes.ErreurCommande as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)
+        ) from exc
+
+
 @routeur.post("/commandes/{commande_id}/statut")
 def changer_statut(
     commande_id: int,

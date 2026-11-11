@@ -131,6 +131,16 @@ def test_recherche(conn, pharmacien):
     assert len(stock.lister_medicaments(conn)) == 3
 
 
+# La liste peut être bornée : les écrans de saisie ne chargent pas toute la base.
+def test_liste_limitee(conn, pharmacien, paracetamol):
+    stock.ajouter_medicament(conn, code="LIM-1", nom="Alpha", utilisateur_id=pharmacien)
+    stock.ajouter_medicament(conn, code="LIM-2", nom="Bêta", utilisateur_id=pharmacien)
+    assert len(stock.lister_medicaments(conn, limite=1)) == 1
+    assert len(stock.lister_medicaments(conn, limite=2)) == 2
+    # 0 = pas de limite (comportement historique, utile aux exports).
+    assert len(stock.lister_medicaments(conn, limite=0)) == 3
+
+
 # STO-09 : seuls les médicaments au seuil d'alerte (ou en dessous) sont listés.
 def test_alertes(conn, pharmacien):
     stock.ajouter_medicament(conn, code="A", nom="Bas", stock=2, seuil_alerte=5, utilisateur_id=pharmacien)

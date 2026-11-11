@@ -9,6 +9,36 @@
 
 ## À venir (non publié)
 
+### 0.18.1 — Commandes : grossiste unique, brouillons modifiables, Entrées rapides (2026-11-11)
+- **📦 Commandes — suggestion de fin de journée** : un sélecteur « Tout commander
+  chez » applique le même grossiste à toutes les lignes en une fois. Chaque ligne
+  garde son propre choix pour les **ruptures / non disponibilités** ; la ligne
+  déviante est signalée « autre grossiste » et le résumé annonce les commandes
+  qui seront créées (ex. « UBIPHARM (3 lignes) · LABOREX (1 ligne) »).
+  Un bouton « ↩ Grossistes habituels » rétablit les fournisseurs des fiches.
+- **Brouillons modifiables** : la disponibilité change après la préparation.
+  Le bouton ✏️ d'une commande en brouillon recharge le formulaire « commande
+  libre » : changement de grossiste, quantités ajustables dans le panier, articles
+  retirés ou ajoutés, puis « Enregistrer les modifications ». Le stock n'est
+  jamais touché ; une commande envoyée ou reçue est refusée. L'action est tracée
+  au journal (`modification_commande`).
+- **Saisie protégée** : le rafraîchissement automatique de 10 s est suspendu dès
+  que l'opérateur touche au formulaire de commande — quantités, lignes cochées,
+  grossistes et réception en cours ne sont plus perdus pendant qu'il travaille.
+- **Tableau de bord** : le rafraîchissement temps réel de 10 s ne vide plus les
+  chiffres et les listes avant de les réafficher : plus de clignotement « — ».
+- **Fiche produit** : le champ « Fournisseur » est maintenant relié à la base des
+  fournisseurs existants (il restait vide jusqu'ici) et se met à jour après un
+  ajout ou une modification dans l'onglet Fournisseurs.
+- **📥 Entrées en stock rapides** : la lenteur venait du chargement des 12 000
+  articles à chaque ouverture (≈ 5 Mo de données). L'écran ne demande plus que
+  **50 articles** (`GET /api/medicaments?limite=50`, `0` = tout pour les exports)
+  et prévient « précisez la recherche » au-delà. La recherche est différée de
+  350 ms, le rafraîchissement automatique est suspendu sur cet écran, le
+  fournisseur reste sélectionnable, et quantités, lots, péremptions et prix ne
+  sont plus effacés par un rechargement. Après validation, la ligne revient à 1.
+  L'onglet Stock est lui aussi borné à 501 articles demandés (500 affichés).
+
 ### 0.18.0 — Comptoir : fiche produit, TVA au PC, menus, guide (2026-11-09)
 - **Fiche produit** : l'enregistrement au PC n'envoie plus le stock (le serveur le
   refusait, toute modification échouait). Au téléphone, stock, lot et péremption

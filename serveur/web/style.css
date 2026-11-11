@@ -208,6 +208,30 @@ button:active { transform: scale(.98); }
 .suggestion-ligne { align-items: flex-start; }
 .suggestion-ligne .case-a-cocher { margin-right: .4rem; margin-top: .2rem; }
 .champs-suggestion select { max-width: 14rem; }
+
+/* Chantier « commande groupée » : un grossiste pour tout, exceptions ligne à ligne. */
+.barre-grossiste {
+  display: flex;
+  gap: .6rem;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: .6rem;
+  border: 1px solid var(--bord);
+  margin-bottom: .4rem;
+}
+.barre-grossiste label { font-weight: 700; }
+.barre-grossiste select { flex: 1 1 12rem; min-width: 0; max-width: 18rem; }
+.resume-commandes { font-size: .9rem; font-weight: 700; min-height: 1.2em; }
+.resume-commandes.avertissement { text-transform: none; }
+.suggestion-ligne .badge-exception {
+  display: none;
+  padding: .15rem .4rem;
+  font-size: .7rem;
+  border: 1px solid #000;
+  white-space: nowrap;
+}
+.suggestion-ligne.exception-grossiste .badge-exception { display: inline-block; }
+.suggestion-ligne.exception-grossiste select[data-fournisseur-suggestion] { outline: 2px solid #000; outline-offset: 1px; }
 .badge-operateur {
   margin-left: auto;
   padding: .25rem .6rem;

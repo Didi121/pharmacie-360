@@ -4,7 +4,7 @@ Gestion de pharmacie **simple, légère, robuste et évolutive** — le successe
 de Cryptoterm : PC (terminal cliquable), téléphone/tablette (web tactile), et un
 assistant IA. Monnaie : **FCFA** par défaut (euro/dollar possibles).
 
-**État (2026-11-09)** : phases 0–4 validées · suite **360** tests verts · schéma versionné (`PRAGMA user_version`) · chantiers A→R livrés (mise en service hors code).
+**État (2026-11-11)** : phases 0–4 validées · suite **360** tests verts · schéma versionné (`PRAGMA user_version`) · chantiers A→R livrés, commande groupée par grossiste (mise en service hors code).
 
 ## Documents de pilotage (à lire dans l'ordre)
 
@@ -85,7 +85,8 @@ son propre niveau d'accès : menus ET opérations. Liste vide = préréglage du 
 - **📦 Commandes** : préparation (brouillon → envoyée → reçue). Le stock n'entre
   qu'à la **réception** (quantités, lot, péremption), pas au seul passage au statut
   « reçue ». **Suggestion automatique de fin de journée** (cron 22:30, aussi disponible
-  à tout moment) — pharmacien
+  à tout moment) ; **tout commander chez un même grossiste en un choix**, avec
+  exceptions ligne à ligne pour les ruptures — pharmacien
 - **🧾 Ventes** : historique, **facture interne** (`F-AAAA-NNNNNNNNN`, compteur local,
   pas une facture MECeF), annulation (retour), export CSV — pharmacien
 - **👥 Comptes** : création, réinitialisation, **modules par compte**, mon mot de passe

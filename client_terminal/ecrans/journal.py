@@ -27,6 +27,7 @@ ACTIONS_JOURNAL: tuple[tuple[str, str], ...] = (
     ("ajout_client", "ajout client"),
     ("suppression_client", "suppression client"),
     ("creation_commande", "création commande"),
+    ("modification_commande", "modification commande"),
     ("suppression_commande", "suppression commande"),
     ("commande_envoyee", "envoi commande"),
     ("commande_recue", "commande reçue"),

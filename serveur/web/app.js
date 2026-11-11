@@ -147,6 +147,12 @@ function changerVue(nom) {
   for (const bouton of document.querySelectorAll(".barre-navigation button[data-vue], #barre-admin button[data-vue]")) {
     bouton.classList.toggle("actif", bouton.dataset.vue === nom);
   }
+  // L'écran Entrées est un formulaire de réception : on le charge à l'ouverture,
+  // pas toutes les 10 s (voir rafraichirVueActive).
+  if (nom === "entrees") {
+    chargerEntrees();
+    return;
+  }
   rafraichirVueActive();
 }
 
@@ -154,6 +160,20 @@ function changerVue(nom) {
 // terminal apparaît sur le web sans recharger la page — test WEB-07).
 function rafraichirVueActive() {
   if (!etat.jeton) return;
+  // Écran Entrées : formulaire de réception en cours. Un rechargement
+  // automatique effacerait quantités, lots, prix et fournisseur choisi.
+  // Il est chargé à l'ouverture, à la recherche et après chaque validation.
+  if (vueActive === "entrees") return;
+  // Écran Commandes : jamais de rechargement pendant une saisie (quantité,
+  // grossiste, ligne décochée), une réception ouverte ou un détail affiché —
+  // sinon le travail de l'opérateur serait perdu.
+  if (vueActive === "commandes") {
+    if (commandesModifiees) return;
+    if ($("resultat-commandes").textContent.trim() !== "") return;
+    if ($("reception-commande").innerHTML.trim() !== "") return;
+    const actif = document.activeElement;
+    if (actif && actif.closest && actif.closest("#vue-commandes")) return;
+  }
   const actions = {
     tableau: chargerTableau,
     stock: chargerStock,
@@ -243,40 +263,51 @@ function deconnecter() {
 }
 
 // --- Tableau de bord -----------------------------------------------------
+// Le rafraîchissement temps réel (10 s) remet à jour les chiffres SANS vider
+// l'écran au préalable : plus de clignotement « — » ni de saut de liste.
+let tableauEnCours = false;
+let tableauHtmlAlertes = null;
+let tableauHtmlPeremptions = null;
+let tableauHtmlConnectes = null;
+
+function majHtmlSiChange(identifiant, html, ancien) {
+  if (html === ancien) return ancien;
+  const element = $(identifiant);
+  if (element) element.innerHTML = html;
+  return html;
+}
+
 async function chargerTableau() {
+  if (tableauEnCours) return;   // pas deux rafraîchissements superposés
+  tableauEnCours = true;
   const peutVoirStats = etat.modules.includes("tableau");
-  $("stat-medicaments").textContent = "—";
-  $("stat-alertes").textContent = "—";
-  $("stat-ventes").textContent = "—";
-  $("stat-total").textContent = "—";
-  $("stat-valeur-stock").textContent = "—";
-  $("message-tableau").textContent = "";
-  $("liste-alertes").innerHTML = "";
-  $("liste-peremptions").innerHTML = "";
 
   try {
     const alertes = await api("/alertes");
     $("stat-alertes").textContent = alertes.length;
-    $("liste-alertes").innerHTML = alertes.map((m) => (
-      "<li><div class='infos'><div class='nom'>" + echapper(m.nom) + "</div>" +
-      "<div class='detail'>stock : " + m.stock + " (seuil " + m.seuil_alerte + ")</div></div>" +
-      "<span class='stock-faible'>" + m.stock + " ⚠</span></li>"
-    )).join("");
-    if (alertes.length === 0) {
-      $("liste-alertes").innerHTML = "<li class='sous-titre'>Aucune alerte 🎉</li>";
-    }
+    tableauHtmlAlertes = majHtmlSiChange(
+      "liste-alertes",
+      alertes.map((m) => (
+        "<li><div class='infos'><div class='nom'>" + echapper(m.nom) + "</div>" +
+        "<div class='detail'>stock : " + m.stock + " (seuil " + m.seuil_alerte + ")</div></div>" +
+        "<span class='stock-faible'>" + m.stock + " ⚠</span></li>"
+      )).join("") || "<li class='sous-titre'>Aucune alerte 🎉</li>",
+      tableauHtmlAlertes,
+    );
 
     const peremptions = await api("/peremptions");
-    $("liste-peremptions").innerHTML = peremptions.map((m) => (
-      "<li><div class='infos'><div class='nom'>" + echapper(m.nom) + "</div>" +
-      "<div class='detail'>péremption : " + m.date_peremption +
-      (m.numero_lot ? " · lot " + echapper(m.numero_lot) : "") +
-      " · stock : " + m.stock + "</div></div><span class='stock-faible'>⚠</span></li>"
-    )).join("");
-    if (peremptions.length === 0) {
-      $("liste-peremptions").innerHTML = "<li class='sous-titre'>Aucune péremption proche.</li>";
-    }
+    tableauHtmlPeremptions = majHtmlSiChange(
+      "liste-peremptions",
+      peremptions.map((m) => (
+        "<li><div class='infos'><div class='nom'>" + echapper(m.nom) + "</div>" +
+        "<div class='detail'>péremption : " + m.date_peremption +
+        (m.numero_lot ? " · lot " + echapper(m.numero_lot) : "") +
+        " · stock : " + m.stock + "</div></div><span class='stock-faible'>⚠</span></li>"
+      )).join("") || "<li class='sous-titre'>Aucune péremption proche.</li>",
+      tableauHtmlPeremptions,
+    );
 
+    $("message-tableau").textContent = "";
     if (peutVoirStats) {
       const stats = await api("/stats");
       $("stat-medicaments").textContent = stats.nb_medicaments;
@@ -301,15 +332,19 @@ async function chargerTableau() {
       listeC.classList.remove("cache");
       try {
         const connectes = await api("/auth/connectes");
-        listeC.innerHTML = connectes.length === 0
-          ? "<li class='sous-titre'>Personne d'autre connecté.</li>"
-          : connectes.map((s) => (
-            "<li><div class='infos'><div class='nom'>" + echapper(s.nom_utilisateur) +
-            " <span class='detail'>(" + echapper(s.role) + ")</span></div>" +
-            "<div class='detail'>depuis " + (s.cree_le || "").slice(0, 16).replace("T", " ") +
-            " · dernière activité " + (s.derniere_activite || "").slice(0, 16).replace("T", " ") +
-            "</div></div></li>"
-          )).join("");
+        tableauHtmlConnectes = majHtmlSiChange(
+          "liste-connectes",
+          connectes.length === 0
+            ? "<li class='sous-titre'>Personne d'autre connecté.</li>"
+            : connectes.map((s) => (
+              "<li><div class='infos'><div class='nom'>" + echapper(s.nom_utilisateur) +
+              " <span class='detail'>(" + echapper(s.role) + ")</span></div>" +
+              "<div class='detail'>depuis " + (s.cree_le || "").slice(0, 16).replace("T", " ") +
+              " · dernière activité " + (s.derniere_activite || "").slice(0, 16).replace("T", " ") +
+              "</div></div></li>"
+            )).join(""),
+          tableauHtmlConnectes,
+        );
       } catch (err) {
         listeC.innerHTML = "<li class='sous-titre'>❌ " + echapper(err.message) + "</li>";
       }
@@ -320,6 +355,8 @@ async function chargerTableau() {
     }
   } catch (erreur) {
     $("message-tableau").textContent = "❌ " + erreur.message;
+  } finally {
+    tableauEnCours = false;
   }
 }
 
@@ -327,7 +364,11 @@ async function chargerTableau() {
 async function chargerStock() {
   const recherche = $("recherche-stock").value.trim();
   try {
-    const medicaments = await api("/medicaments?recherche=" + encodeURIComponent(recherche));
+    // On demande 501 pour savoir s'il existe d'autres résultats, mais on n'en
+    // affiche que 500 : inutile de transférer 5 Mo de JSON à chaque recherche.
+    const medicaments = await api(
+      "/medicaments?limite=501&recherche=" + encodeURIComponent(recherche)
+    );
     const affiches = medicaments.slice(0, 500);   // l'affichage reste fluide
     $("liste-stock").innerHTML = affiches.map((m) => {
       const faible = m.stock <= m.seuil_alerte ? " stock-faible" : "";
@@ -346,8 +387,7 @@ async function chargerStock() {
       $("liste-stock").innerHTML = "<li class='sous-titre'>Aucun médicament trouvé.</li>";
     } else if (medicaments.length > 500) {
       $("liste-stock").innerHTML +=
-        "<li class='sous-titre'>… et " + (medicaments.length - 500) +
-        " autres — utilisez la recherche pour affiner.</li>";
+        "<li class='sous-titre'>Plus de 500 résultats — utilisez la recherche pour affiner.</li>";
     }
   } catch (erreur) {
     afficherToast(erreur.message, true);
@@ -360,68 +400,128 @@ async function chargerStock() {
 // Un champ vide = ne pas toucher (PP vide + achat saisi → le serveur calcule
 // achat × 1,31 ; HT vide → quantité × prix d'achat appliqué). L'AIB, la TVA
 // et le TTC sont calculés côté serveur et affichés après la validation.
-function htmlChampsEntree(medicament, prixGardes) {
-  // prixGardes : les prix déjà saisis (ou {}) — l'écran se rafraîchit toutes
-  // les 10 secondes et il ne faut pas effacer une saisie en cours.
+const CHAMPS_SAISIE_ENTREE = [
+  ["data-quantite-entree", "qte-"],
+  ["data-lot-entree", "lot-"],
+  ["data-peremption-entree", "per-"],
+  ["data-achat-entree", "achat-"],
+  ["data-pp-entree", "pp-"],
+  ["data-ht-entree", "ht-"],
+  ["data-tva-mode-entree", "tva-mode-"],
+  ["data-tva-explicite-entree", "tva-exp-"],
+];
+
+function saisiesEntreesActuelles() {
+  // Relit les champs déjà remplis : une recherche ou une validation ne doit
+  // pas effacer une réception en cours de saisie.
+  const gardes = {};
+  for (const [attribut, prefixe] of CHAMPS_SAISIE_ENTREE) {
+    for (const champ of document.querySelectorAll("#liste-entrees [" + attribut + "]")) {
+      if (attribut === "data-quantite-entree" && champ.value === "1") continue;
+      if (champ.value !== "") {
+        gardes[prefixe + champ.getAttribute(attribut)] = champ.value;
+      }
+    }
+  }
+  return gardes;
+}
+
+function oublierSaisieEntree(identifiant) {
+  // La ligne vient d'être validée : on repart de zéro pour ne pas la rejouer
+  // au prochain rendu (le serveur renvoie les nouvelles valeurs).
+  for (const [attribut] of CHAMPS_SAISIE_ENTREE) {
+    const champ = document.querySelector(
+      "#liste-entrees [" + attribut + "='" + identifiant + "']"
+    );
+    if (!champ) continue;
+    if (attribut === "data-quantite-entree") champ.value = "1";
+    else if (attribut === "data-tva-mode-entree") champ.value = "produit";
+    else champ.value = "";
+  }
+}
+
+function htmlChampsEntree(medicament, saisies) {
   // Chantier O (issue #42) : chaque champ porte son LIBELLÉ visible au-dessus
   // (plus de devinette de placeholder) et le bloc s'aère en grille.
-  prixGardes = prixGardes || {};
+  saisies = saisies || {};
+  const garde = (cle, defaut) => (
+    saisies[cle] !== undefined ? saisies[cle] : defaut
+  );
+  const modeTva = garde("tva-mode-" + medicament.id, "produit");
+  const optionTva = (valeur, libelle) => (
+    "<option value='" + valeur + "'" +
+    (modeTva === valeur ? " selected" : "") + ">" + libelle + "</option>"
+  );
   return (
     "<div class='champs-entree'>" +
     "<label class='champ'>Quantité" +
-    "<input class='saisie-quantite' type='number' min='1' value='1' data-quantite-entree='" + medicament.id + "'>" +
+    "<input class='saisie-quantite' type='number' min='1' value='" +
+    echapper(garde("qte-" + medicament.id, "1")) +
+    "' data-quantite-entree='" + medicament.id + "'>" +
     "</label>" +
     "<label class='champ'>N° de lot" +
-    "<input class='saisie-lot' data-lot-entree='" + medicament.id + "' value='" + echapper(medicament.numero_lot || "") + "'>" +
+    "<input class='saisie-lot' data-lot-entree='" + medicament.id + "' value='" +
+    echapper(garde("lot-" + medicament.id, medicament.numero_lot || "")) + "'>" +
     "</label>" +
     "<label class='champ'>Péremption" +
-    "<input class='saisie-peremption' type='date' data-peremption-entree='" + medicament.id + "' value='" + medicament.date_peremption + "'>" +
+    "<input class='saisie-peremption' type='date' data-peremption-entree='" +
+    medicament.id + "' value='" +
+    echapper(garde("per-" + medicament.id, medicament.date_peremption || "")) + "'>" +
     "</label>" +
     (peutVoirCouts()
       ? "<label class='champ'>Achat (FCFA)" +
-        "<input class='saisie-prix' type='number' min='0' placeholder='Facultatif' data-achat-entree='" + medicament.id + "' value='" + (prixGardes["achat-" + medicament.id] || "") + "'>" +
+        "<input class='saisie-prix' type='number' min='0' placeholder='Facultatif' data-achat-entree='" +
+        medicament.id + "' value='" +
+        echapper(garde("achat-" + medicament.id, "")) + "'>" +
         "</label>"
       : "") +
     "<label class='champ'>Prix public (FCFA)" +
-    "<input class='saisie-prix' type='number' min='0' placeholder='Facultatif' data-pp-entree='" + medicament.id + "' value='" + (prixGardes["pp-" + medicament.id] || "") + "'>" +
+    "<input class='saisie-prix' type='number' min='0' placeholder='Facultatif' data-pp-entree='" +
+    medicament.id + "' value='" +
+    echapper(garde("pp-" + medicament.id, "")) + "'>" +
     "</label>" +
     (peutVoirCouts()
       ? "<label class='champ'>Montant HT (FCFA)" +
-        "<input class='saisie-prix' type='number' min='0' placeholder='Facultatif' data-ht-entree='" + medicament.id + "' value='" + (prixGardes["ht-" + medicament.id] || "") + "'>" +
+        "<input class='saisie-prix' type='number' min='0' placeholder='Facultatif' data-ht-entree='" +
+        medicament.id + "' value='" +
+        echapper(garde("ht-" + medicament.id, "")) + "'>" +
         "</label>"
       : "") +
     "<label class='champ'>TVA" +
     "<select data-tva-mode-entree='" + medicament.id + "'>" +
-    "<option value='produit'>Taux du produit</option>" +
-    "<option value='exonere'>Exonéré</option>" +
-    "<option value='explicite'>Taux saisi…</option>" +
+    optionTva("produit", "Taux du produit") +
+    optionTva("exonere", "Exonéré") +
+    optionTva("explicite", "Taux saisi…") +
     "</select></label>" +
-    "<label class='champ cache' data-tva-explicite-bloc-entree='" + medicament.id + "'>TVA % " +
-    "<input class='saisie-prix' type='number' min='1' max='100' placeholder='ex. 18' data-tva-explicite-entree='" + medicament.id + "'>" +
+    "<label class='champ" + (modeTva === "explicite" ? "" : " cache") +
+    "' data-tva-explicite-bloc-entree='" + medicament.id + "'>TVA % " +
+    "<input class='saisie-prix' type='number' min='1' max='100' placeholder='ex. 18' data-tva-explicite-entree='" +
+    medicament.id + "' value='" +
+    echapper(garde("tva-exp-" + medicament.id, "")) + "'>" +
     "</label>" +
     "<button class='bouton-ajouter' data-entrer='" + medicament.id + "' title=\"Valider l'entrée\">➕</button>" +
     "</div>"
   );
 }
 
+const LIMITE_ENTREES = 50;
+let generationEntrees = 0;
+
 async function chargerEntrees() {
+  const generation = ++generationEntrees;
   const recherche = $("recherche-entrees").value.trim();
+  const saisies = saisiesEntreesActuelles();
   try {
-    // Les prix déjà saisis survivent au rafraîchissement automatique.
-    const prixGardes = {};
-    for (const [attribut, cle] of [
-      ["data-achat-entree", "achat-"], ["data-pp-entree", "pp-"], ["data-ht-entree", "ht-"],
-    ]) {
-      for (const champ of document.querySelectorAll("[" + attribut + "]")) {
-        if (champ.value !== "") prixGardes[cle + champ.getAttribute(attribut)] = champ.value;
-      }
-    }
+    // Ne jamais demander les 12 000 articles : l'écran n'en affiche que 50.
     const [medicaments, fournisseurs] = await Promise.all([
-      api("/medicaments?recherche=" + encodeURIComponent(recherche)),
+      api("/medicaments?limite=" + LIMITE_ENTREES +
+          "&recherche=" + encodeURIComponent(recherche)),
       api("/fournisseurs"),
     ]);
-    $("entree-fournisseur").innerHTML = "<option value=''>Fournisseur de la réception…</option>" +
-      fournisseurs.map((f) => "<option value='" + f.id + "'>" + echapper(f.nom) + "</option>").join("");
+    if (generation !== generationEntrees) return;   // réponse obsolète
+    remplirSelectFournisseurs(
+      "entree-fournisseur", fournisseurs, "Fournisseur de la réception…"
+    );
     $("liste-entrees").innerHTML = medicaments.map((m) => (
       // Chantier O (issue #42) : le nom de l'article sur sa propre ligne et
       // les champs de saisie en dessous, toute la largeur (voir style.css).
@@ -431,13 +531,21 @@ async function chargerEntrees() {
       (m.fournisseur_nom ? " · fournisseur : " + echapper(m.fournisseur_nom) : "") +
       (m.numero_lot ? " · lot " + echapper(m.numero_lot) : "") +
       (m.date_peremption ? " · péremption " + m.date_peremption : "") + "</div></div>" +
-      htmlChampsEntree(m, prixGardes) +
+      htmlChampsEntree(m, saisies) +
       "</li>"
     )).join("");
     if (medicaments.length === 0) {
       $("liste-entrees").innerHTML = "<li class='sous-titre'>Aucun article trouvé.</li>";
     }
+    if ($("resume-entrees")) {
+      $("resume-entrees").textContent = medicaments.length === 0
+        ? ""
+        : medicaments.length >= LIMITE_ENTREES
+          ? LIMITE_ENTREES + " premiers résultats affichés — précisez la recherche pour affiner."
+          : medicaments.length + " résultat(s) affiché(s).";
+    }
   } catch (erreur) {
+    if (generation !== generationEntrees) return;
     afficherToast(erreur.message, true);
   }
 }
@@ -496,6 +604,7 @@ async function entrerStock(identifiant) {
     afficherToast("Entrée de stock : +" + quantite + " ✓"
       + (corps.numero_lot ? " (lot " + corps.numero_lot + ")" : "")
       + formaterFiscal(reponse.fiscal));
+    oublierSaisieEntree(identifiant);
     chargerEntrees();
   } catch (erreur) {
     afficherToast(erreur.message, true);
@@ -626,11 +735,32 @@ function appliquerPrixPublicDepuisAchat() {
   $("p-prix-vente").value = publicMin ? String(publicMin / divisions) : "";
 }
 
+function remplirSelectFournisseurs(identifiant, fournisseurs, placeholder) {
+  // Le choix en cours est conservé et la liste n'est reconstruite que si elle
+  // a réellement changé : un rafraîchissement ne doit ni vider la sélection
+  // ni refermer le menu que l'opérateur est en train d'ouvrir.
+  const select = $(identifiant);
+  if (!select) return;
+  const signature = placeholder + "|" +
+    fournisseurs.map((f) => f.id + ":" + f.nom).join("|");
+  if (select.dataset.signature === signature) return;
+  select.dataset.signature = signature;
+  const choisi = select.value;
+  select.innerHTML = "<option value=''>" + echapper(placeholder) + "</option>" +
+    fournisseurs.map((f) => (
+      "<option value='" + f.id + "'>" + echapper(f.nom) + "</option>"
+    )).join("");
+  if (choisi) select.value = choisi;
+}
+
+function remplirSelectFournisseurProduit(fournisseurs) {
+  remplirSelectFournisseurs("p-fournisseur", fournisseurs, "Fournisseur (facultatif)");
+}
+
 async function chargerFournisseursPourFormulaire() {
   try {
     const fournisseurs = await api("/fournisseurs");
-    $("p-fournisseur").innerHTML = "<option value=''>Fournisseur (facultatif)</option>" +
-      fournisseurs.map((f) => "<option value='" + f.id + "'>" + echapper(f.nom) + "</option>").join("");
+    remplirSelectFournisseurProduit(fournisseurs);
   } catch (_) { /* facultatif */ }
 }
 
@@ -668,6 +798,9 @@ async function chargerProduits() {
     // permission « voir_prix_achat », l'API ne renvoie déjà pas ce coût.
     $("p-prix-achat").classList.toggle("cache", !peutVoirCouts());
     await chargerFormes();
+    // Le sélecteur « Fournisseur » de la fiche produit doit refléter la base
+    // des fournisseurs existants (et non rester vide).
+    await chargerFournisseursPourFormulaire();
     produitsCache = await api("/medicaments");
     $("liste-produits").innerHTML = produitsCache.map((m) => {
       // Les coûts (achat, marge) ne sont montrés qu'aux comptes autorisés :
@@ -834,6 +967,9 @@ async function chargerFournisseurs() {
   try {
     const fournisseurs = await api("/fournisseurs");
     chargerFournisseurs.cache = fournisseurs;
+    // Un ajout / une modification ici doit aussi apparaître dans le sélecteur
+    // de la fiche produit (onglet Produits), sans recharger la page.
+    remplirSelectFournisseurProduit(fournisseurs);
     $("liste-fournisseurs").innerHTML = fournisseurs.map((f) => (
       "<li><div class='infos'><div class='nom'>" + echapper(f.nom) +
       (f.ifu_actif ? "" : " (IFU désactivé)") + "</div>" +
@@ -913,6 +1049,20 @@ let suggestionsCache = [];
 
 let fournisseursSuggestions = [];
 
+// Grossiste choisi pour toutes les lignes ; les lignes qui pointent ailleurs
+// sont des exceptions (rupture, non disponibilité) signalées à l'écran.
+let grossisteGlobal = "";
+
+// Dès que l'opérateur touche au formulaire de commande, le rafraîchissement
+// automatique (10 s) est suspendu : il ne doit jamais perdre une quantité, une
+// ligne décochée ou un grossiste choisi pendant qu'il travaille.
+let commandesModifiees = false;
+
+// Brouillon en cours de modification dans le formulaire « commande libre ».
+// null = création d'une nouvelle commande ; un identifiant = édition.
+let commandeEnEdition = null;
+let fournisseurEdition = null;
+
 function optionsFournisseursSuggestion(selectionId) {
   const vide = "<option value=''>Choisir le grossiste…</option>";
   return vide + fournisseursSuggestions.map((f) => (
@@ -920,6 +1070,98 @@ function optionsFournisseursSuggestion(selectionId) {
     (selectionId && String(selectionId) === String(f.id) ? " selected" : "") +
     ">" + echapper(f.nom) + "</option>"
   )).join("");
+}
+
+function nomFournisseur(identifiant) {
+  const fournisseur = fournisseursSuggestions.find((f) => String(f.id) === String(identifiant));
+  return fournisseur ? fournisseur.nom : "";
+}
+
+function appliquerGrossisteGlobal(identifiant) {
+  if (!identifiant) {
+    // Revenir à « Choisir un grossiste… » ne doit pas vider les lignes :
+    // le bouton « Grossistes habituels » sert à cela, ligne par ligne.
+    $("grossiste-global").value = grossisteGlobal;
+    return;
+  }
+  grossisteGlobal = String(identifiant);
+  let modifiees = 0;
+  for (const li of document.querySelectorAll("#liste-suggestions .suggestion-ligne")) {
+    const select = li.querySelector("[data-fournisseur-suggestion]");
+    if (!select) continue;
+    if (select.value !== grossisteGlobal) {
+      select.value = grossisteGlobal;
+      modifiees++;
+    }
+  }
+  resumerCommandesSuggestions();
+  if (grossisteGlobal) {
+    const nom = nomFournisseur(grossisteGlobal);
+    afficherToast("Toutes les lignes chez " + nom + " ✓" +
+      (modifiees ? " (" + modifiees + " ligne(s) ajustée(s))" : ""));
+  }
+}
+
+function repartirGrossistesHabituels() {
+  grossisteGlobal = "";
+  $("grossiste-global").value = "";
+  for (const li of document.querySelectorAll("#liste-suggestions .suggestion-ligne")) {
+    const select = li.querySelector("[data-fournisseur-suggestion]");
+    if (select) select.value = li.dataset.fournisseurHabituel || "";
+  }
+  resumerCommandesSuggestions();
+  afficherToast("Grossistes habituels rétablis ✓");
+}
+
+function resumerCommandesSuggestions() {
+  const parGrossiste = new Map();
+  let cochees = 0;
+  let sansGrossiste = 0;
+  for (const li of document.querySelectorAll("#liste-suggestions .suggestion-ligne")) {
+    const inclure = li.querySelector("[data-inclure-suggestion]");
+    const select = li.querySelector("[data-fournisseur-suggestion]");
+    const identifiant = select ? select.value : "";
+    // Une ligne chez un autre grossiste que le choix global est une exception
+    // assumée (produit en rupture chez le grossiste principal).
+    li.classList.toggle(
+      "exception-grossiste",
+      Boolean(inclure && inclure.checked && grossisteGlobal && identifiant && identifiant !== grossisteGlobal),
+    );
+    if (!inclure || !inclure.checked) continue;
+    cochees++;
+    if (!identifiant) {
+      sansGrossiste++;
+      continue;
+    }
+    const entree = parGrossiste.get(identifiant) || {
+      nom: nomFournisseur(identifiant), lignes: 0,
+    };
+    entree.lignes++;
+    parGrossiste.set(identifiant, entree);
+  }
+  const resume = $("resume-commandes-suggestions");
+  if (!resume) return;
+  if (suggestionsCache.length === 0) {
+    resume.textContent = "";
+    resume.classList.remove("avertissement");
+    return;
+  }
+  const morceaux = [...parGrossiste.values()]
+    .sort((a, b) => b.lignes - a.lignes)
+    .map((e) => e.nom + " (" + e.lignes + " ligne" + (e.lignes > 1 ? "s" : "") + ")");
+  let texte;
+  if (cochees === 0) {
+    texte = "Aucune ligne cochée.";
+  } else if (morceaux.length === 0) {
+    texte = "Aucun grossiste choisi pour les lignes cochées.";
+  } else {
+    texte = "Commande(s) à créer : " + morceaux.join(" · ");
+  }
+  if (sansGrossiste > 0) {
+    texte += " — ⚠ " + sansGrossiste + " ligne(s) cochée(s) sans grossiste.";
+  }
+  resume.textContent = texte;
+  resume.classList.toggle("avertissement", sansGrossiste > 0);
 }
 
 async function chargerCommandes() {
@@ -935,23 +1177,43 @@ async function chargerCommandes() {
     const optionsF = "<option value=''>Fournisseur…</option>" +
       fournisseurs.map((f) => "<option value='" + f.id + "'>" + echapper(f.nom) + "</option>").join("");
     $("import-fournisseur").innerHTML = optionsF;
-    if ($("libre-fournisseur")) $("libre-fournisseur").innerHTML = optionsF;
+    if ($("libre-fournisseur")) {
+      const fournisseurChoisi = commandeEnEdition ? fournisseurEdition : $("libre-fournisseur").value;
+      $("libre-fournisseur").innerHTML = optionsF;
+      if (fournisseurChoisi) $("libre-fournisseur").value = String(fournisseurChoisi);
+    }
+
+    // Le choix « tout chez un même grossiste » se fait une fois pour toutes
+    // les lignes ; chaque ligne peut ensuite être changée (rupture).
+    $("grossiste-global").innerHTML =
+      "<option value=''>Choisir un grossiste…</option>" +
+      fournisseurs.map((f) => "<option value='" + f.id + "'>" + echapper(f.nom) + "</option>").join("");
+    grossisteGlobal = "";
+    const habituels = suggestionsCache.map((s) => s.fournisseur_id);
+    if (habituels.length > 0 && habituels.every((id) => id && String(id) === String(habituels[0]))) {
+      grossisteGlobal = String(habituels[0]);
+      $("grossiste-global").value = grossisteGlobal;
+    }
+    $("barre-grossiste-suggestions").classList.toggle("cache", suggestionsCache.length === 0);
 
     $("liste-suggestions").innerHTML = suggestionsCache.map((s) => (
-      "<li class='suggestion-ligne' data-medicament='" + s.medicament_id + "'>" +
-      "<label class='case-a-cocher'><input type='checkbox' data-inclure-suggestion checked title='Commander'></label>" +
+      "<li class='suggestion-ligne' data-medicament='" + s.medicament_id + "'" +
+      " data-fournisseur-habituel='" + (s.fournisseur_id || "") + "'>" +
+      "<label class='case-a-cocher'><input type='checkbox' data-inclure-suggestion checked title='Commander (décocher = rupture, non commandé)'></label>" +
       "<div class='infos'><div class='nom'>" + echapper(s.nom) + " <span class='detail'>(" + echapper(s.code) + ")</span></div>" +
       "<div class='detail'>stock " + s.stock + " · ventes 7 j : " + s.ventes_7j +
       " · besoin " + s.besoin + "</div>" +
       "<div class='champs-suggestion'>" +
       "<input type='number' min='1' class='saisie-quantite' data-qte-suggestion value='" + s.a_commander + "' title='Quantité'>" +
       "<select data-fournisseur-suggestion>" + optionsFournisseursSuggestion(s.fournisseur_id) + "</select>" +
+      "<span class='badge-exception' title='Ce produit sera commandé chez un autre grossiste que le choix global'>autre grossiste</span>" +
       "</div></div></li>"
     )).join("");
     if (suggestionsCache.length === 0) {
       $("liste-suggestions").innerHTML = "<li class='sous-titre'>Rien à commander : le stock couvre les besoins 🎉</li>";
     }
     $("bouton-creer-commandes").classList.toggle("cache", suggestionsCache.length === 0);
+    resumerCommandesSuggestions();
 
     $("liste-commandes").innerHTML = commandes.map((c) => (
       "<li class='" + (c.statut === "recue" ? "vente-annulee" : "") + "'>" +
@@ -960,6 +1222,7 @@ async function chargerCommandes() {
       " ligne(s) · " + c.nb_articles + " article(s) · " + c.statut + "</div></div>" +
       "<button data-detail-commande='" + c.id + "'>👁</button>" +
       "<button data-exporter-commande='" + c.id + "' title='Exporter CSV'>⬇</button>" +
+      (c.statut === "brouillon" ? "<button data-modifier-commande='" + c.id + "' title='Modifier le brouillon (grossiste, quantités, articles)'>✏️</button>" : "") +
       (c.statut === "brouillon" ? "<button data-statut-commande='" + c.id + "' data-statut='envoyee' title='Marquer envoyée'>✉️</button>" : "") +
       (c.statut === "envoyee" ? "<button data-receptionner-commande='" + c.id + "' title='Réceptionner (lot et péremption obligatoires)'>📥</button>" : "") +
       (c.statut === "brouillon" ? "<button data-supprimer-commande='" + c.id + "'>🗑</button>" : "") +
@@ -968,6 +1231,9 @@ async function chargerCommandes() {
     if (commandes.length === 0) {
       $("liste-commandes").innerHTML = "<li class='sous-titre'>Aucune commande pour l'instant.</li>";
     }
+    // Le formulaire vient d'être reconstruit avec les valeurs du serveur.
+    // Une édition de brouillon en cours reste protégée du rafraîchissement.
+    commandesModifiees = commandeEnEdition !== null;
   } catch (erreur) {
     afficherToast(erreur.message, true);
   }
@@ -1032,6 +1298,9 @@ async function changerStatutCommande(identifiant, statut) {
       method: "POST",
       body: JSON.stringify({ statut }),
     });
+    if (commandeEnEdition && String(commandeEnEdition) === String(identifiant)) {
+      reinitialiserFormulaireLibre();
+    }
     afficherToast(statut === "recue" ? "Commande reçue — stock entré ✓" : "Commande marquée envoyée ✓");
     chargerCommandes();
   } catch (erreur) {
@@ -1043,6 +1312,9 @@ async function supprimerCommande(identifiant, bouton) {
   if (bouton.dataset.confirme === "1") {
     try {
       await api("/commandes/" + identifiant, { method: "DELETE" });
+      if (commandeEnEdition && String(commandeEnEdition) === String(identifiant)) {
+        reinitialiserFormulaireLibre();
+      }
       afficherToast("Commande supprimée ✓");
       chargerCommandes();
     } catch (erreur) {
@@ -1985,9 +2257,86 @@ function afficherPanierLibre() {
   }
   liste.innerHTML = panierLibre.map((l, i) => (
     "<li><div class='infos'><div class='nom'>" + echapper(l.nom) + "</div>" +
-    "<div class='detail'>" + echapper(l.code) + " · qté " + l.quantite + "</div></div>" +
+    "<div class='detail'>" + echapper(l.code) + "</div></div>" +
+    "<input type='number' min='1' class='saisie-quantite' data-libre-quantite='" + i +
+    "' value='" + l.quantite + "' title='Quantité'>" +
     "<button type='button' data-libre-retirer='" + i + "'>🗑</button></li>"
   )).join("");
+}
+
+function synchroniserPanierLibre() {
+  // Les quantités sont modifiables directement dans le panier : on relit les
+  // champs avant l'enregistrement (une valeur vide ou 0 est refusée).
+  for (const champ of document.querySelectorAll("[data-libre-quantite]")) {
+    const index = parseInt(champ.dataset.libreQuantite, 10);
+    const quantite = parseInt(champ.value, 10);
+    if (!panierLibre[index] || !quantite || quantite <= 0) {
+      afficherToast("Chaque ligne doit avoir une quantité entière supérieure à 0.", true);
+      return false;
+    }
+    panierLibre[index].quantite = quantite;
+  }
+  return true;
+}
+
+function reinitialiserFormulaireLibre() {
+  commandeEnEdition = null;
+  fournisseurEdition = null;
+  panierLibre = [];
+  afficherPanierLibre();
+  if ($("libre-fournisseur")) $("libre-fournisseur").value = "";
+  if ($("titre-commande-libre")) $("titre-commande-libre").textContent = "🛒 Nouvelle commande (libre)";
+  if ($("aide-commande-libre")) {
+    $("aide-commande-libre").textContent =
+      "Sans passer par les suggestions : choisissez le grossiste, cherchez les produits, validez.";
+  }
+  if ($("bouton-libre-creer")) $("bouton-libre-creer").textContent = "📦 Créer la commande";
+  if ($("bouton-libre-annuler")) $("bouton-libre-annuler").classList.add("cache");
+  if ($("memoriser-fournisseur-libre")) $("memoriser-fournisseur-libre").checked = true;
+  if ($("libre-recherche")) $("libre-recherche").value = "";
+  if ($("liste-libre-resultats")) $("liste-libre-resultats").innerHTML = "";
+}
+
+function annulerEditionCommande() {
+  reinitialiserFormulaireLibre();
+  commandesModifiees = false;
+  afficherToast("Modification annulée.");
+}
+
+async function chargerCommandePourEdition(identifiant) {
+  try {
+    const c = await api("/commandes/" + identifiant);
+    if (c.statut !== "brouillon") {
+      afficherToast("Seule une commande en brouillon peut être modifiée.", true);
+      return;
+    }
+    commandeEnEdition = c.id;
+    fournisseurEdition = c.fournisseur_id;
+    panierLibre = c.lignes.map((l) => ({
+      medicament_id: l.medicament_id,
+      nom: l.nom,
+      code: l.code,
+      quantite: l.quantite,
+    }));
+    afficherPanierLibre();
+    $("libre-fournisseur").value = String(c.fournisseur_id);
+    $("titre-commande-libre").textContent = "✏️ Modifier la commande n° " + c.id;
+    $("aide-commande-libre").textContent =
+      "Changez le grossiste, les quantités, retirez ou ajoutez des produits. " +
+      "Le stock n'entre qu'à la réception : le brouillon reste sans effet sur le stock.";
+    $("bouton-libre-creer").textContent = "💾 Enregistrer les modifications";
+    $("bouton-libre-annuler").classList.remove("cache");
+    if ($("memoriser-fournisseur-libre")) $("memoriser-fournisseur-libre").checked = false;
+    $("resultat-commandes").textContent = "";
+    $("reception-commande").innerHTML = "";
+    if ($("libre-recherche")) $("libre-recherche").value = "";
+    if ($("liste-libre-resultats")) $("liste-libre-resultats").innerHTML = "";
+    commandesModifiees = true;   // pas de rafraîchissement pendant l'édition
+    $("titre-commande-libre").scrollIntoView({ behavior: "smooth", block: "start" });
+    afficherToast("Commande n°" + c.id + " chargée pour modification.");
+  } catch (erreur) {
+    afficherToast(erreur.message, true);
+  }
 }
 
 async function rechercherLibre() {
@@ -2038,22 +2387,31 @@ async function creerCommandeLibre() {
     afficherToast("Ajoutez au moins un produit.", true);
     return;
   }
+  if (!synchroniserPanierLibre()) return;
   const memoriser = $("memoriser-fournisseur-libre") && $("memoriser-fournisseur-libre").checked;
+  const corps = {
+    fournisseur_id: fournisseurId,
+    lignes: panierLibre.map((l) => ({
+      medicament_id: l.medicament_id,
+      quantite: l.quantite,
+    })),
+    memoriser_fournisseur: !!memoriser,
+  };
   try {
-    await api("/commandes", {
-      method: "POST",
-      body: JSON.stringify({
-        fournisseur_id: fournisseurId,
-        lignes: panierLibre.map((l) => ({
-          medicament_id: l.medicament_id,
-          quantite: l.quantite,
-        })),
-        memoriser_fournisseur: !!memoriser,
-      }),
-    });
-    afficherToast("Commande créée ✓");
-    panierLibre = [];
-    afficherPanierLibre();
+    if (commandeEnEdition) {
+      const identifiant = commandeEnEdition;
+      await api("/commandes/" + identifiant, {
+        method: "PUT",
+        body: JSON.stringify(corps),
+      });
+      reinitialiserFormulaireLibre();
+      afficherToast("Commande n°" + identifiant + " modifiée ✓");
+    } else {
+      await api("/commandes", { method: "POST", body: JSON.stringify(corps) });
+      afficherToast("Commande créée ✓");
+      panierLibre = [];
+      afficherPanierLibre();
+    }
     chargerCommandes();
   } catch (erreur) {
     afficherToast(erreur.message, true);
@@ -2063,8 +2421,17 @@ async function creerCommandeLibre() {
 // --- Écouteurs --------------------------------------------------------------
 $("formulaire-connexion").addEventListener("submit", seConnecter);
 $("bouton-deconnexion").addEventListener("click", deconnecter);
-$("recherche-stock").addEventListener("input", chargerStock);
-$("recherche-entrees").addEventListener("input", chargerEntrees);
+// Recherche différée : on n'envoie pas une requête à chaque touche.
+let minuteurRechercheStock = null;
+$("recherche-stock").addEventListener("input", () => {
+  clearTimeout(minuteurRechercheStock);
+  minuteurRechercheStock = setTimeout(chargerStock, 300);
+});
+let minuteurRechercheEntrees = null;
+$("recherche-entrees").addEventListener("input", () => {
+  clearTimeout(minuteurRechercheEntrees);
+  minuteurRechercheEntrees = setTimeout(chargerEntrees, 350);
+});
 $("bouton-inventaire").addEventListener("click", enregistrerInventaire);
 $("bouton-valider-inventaire").addEventListener("click", validerInventaire);
 $("formulaire-produit").addEventListener("submit", enregistrerProduit);
@@ -2076,6 +2443,20 @@ $("formulaire-fournisseur").addEventListener("submit", enregistrerFournisseur);
 $("bouton-export-ventes").addEventListener("click", exporterVentes);
 $("bouton-creer-commandes").addEventListener("click", creerCommandesSuggestions);
 $("bouton-export-suggestions").addEventListener("click", () => telechargerCsv("/export/suggestions", "suggestions.csv"));
+// Choix groupé du grossiste : une seule sélection s'applique à toutes les lignes.
+$("grossiste-global").addEventListener("change", () => {
+  appliquerGrossisteGlobal($("grossiste-global").value);
+});
+$("bouton-repartir-grossistes").addEventListener("click", repartirGrossistesHabituels);
+// Toute interaction dans l'écran Commandes suspend le rafraîchissement 10 s.
+for (const typeEvenement of ["input", "change"]) {
+  $("vue-commandes").addEventListener(typeEvenement, () => { commandesModifiees = true; });
+}
+$("liste-suggestions").addEventListener("change", (evenement) => {
+  if (evenement.target.matches("[data-inclure-suggestion], [data-fournisseur-suggestion], [data-qte-suggestion]")) {
+    resumerCommandesSuggestions();
+  }
+});
 if ($("bouton-libre-ajouter")) $("bouton-libre-ajouter").addEventListener("click", () => {
   const premier = document.querySelector("#liste-libre-resultats [data-libre-prendre]");
   if (!premier) {
@@ -2090,6 +2471,7 @@ if ($("bouton-libre-ajouter")) $("bouton-libre-ajouter").addEventListener("click
 });
 if ($("libre-recherche")) $("libre-recherche").addEventListener("input", rechercherLibre);
 if ($("bouton-libre-creer")) $("bouton-libre-creer").addEventListener("click", creerCommandeLibre);
+if ($("bouton-libre-annuler")) $("bouton-libre-annuler").addEventListener("click", annulerEditionCommande);
 $("fichier-import-commande").addEventListener("change", importerCommandeCsv);
 $("formulaire-compte").addEventListener("submit", creerCompte);
 $("formulaire-mon-mdp").addEventListener("submit", changerMonMotDePasse);
@@ -2142,6 +2524,7 @@ document.addEventListener("click", (evenement) => {
   if (cible.dataset.detailVente) chargerDetailVente(cible.dataset.detailVente);
   if (cible.dataset.annulerVente) annulerVente(cible.dataset.annulerVente, cible);
   if (cible.dataset.detailCommande) chargerDetailCommande(cible.dataset.detailCommande);
+  if (cible.dataset.modifierCommande) chargerCommandePourEdition(cible.dataset.modifierCommande);
   if (cible.dataset.statutCommande) changerStatutCommande(cible.dataset.statutCommande, cible.dataset.statut);
   if (cible.dataset.supprimerCommande) supprimerCommande(cible.dataset.supprimerCommande, cible);
   if (cible.dataset.exporterCommande) telechargerCsv("/export/commandes/" + cible.dataset.exporterCommande, "commande-" + cible.dataset.exporterCommande + ".csv");
@@ -2168,7 +2551,14 @@ document.addEventListener("change", (evenement) => {
 // La saisie d'une quantité de lot met à jour le total reçu de la ligne
 // (comparé au commandé : ⚠ si différent, jamais bloquant).
 document.addEventListener("input", (evenement) => {
-  if (!evenement.target.matches || !evenement.target.matches("[data-quantite-reception]")) return;
+  if (!evenement.target.matches) return;
+  if (evenement.target.matches("[data-libre-quantite]")) {
+    const index = parseInt(evenement.target.dataset.libreQuantite, 10);
+    const quantite = parseInt(evenement.target.value, 10);
+    if (panierLibre[index] && quantite > 0) panierLibre[index].quantite = quantite;
+    return;
+  }
+  if (!evenement.target.matches("[data-quantite-reception]")) return;
   const ligne = evenement.target.closest("[data-ligne-reception]");
   if (ligne) majTotalReception(ligne);
 });

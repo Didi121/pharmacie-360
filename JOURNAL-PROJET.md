@@ -7,6 +7,81 @@
 
 ---
 
+## Séance du 2026-11-11 — Commande groupée chez un même grossiste
+
+**Demande** : le choix du grossiste se faisait produit par produit ; l'opérateur
+risquait d'être lent. Il faut pouvoir tout commander chez un même grossiste, puis
+changer une ligne en cas de rupture ou de non disponibilité.
+
+**Ce qui a été fait** :
+- Écran 📦 Commandes : sélecteur **« Tout commander chez »** qui applique le même
+  grossiste à toutes les lignes d'un coup. Les lignes restent modifiables une par
+  une ; celles qui pointent vers un autre grossiste portent le badge
+  **« autre grossiste »** (exception rupture assumée).
+- **Résumé en direct** des commandes à créer : « UBIPHARM (3 lignes) · LABOREX
+  (1 ligne) », avec alerte si une ligne cochée n'a pas de grossiste.
+- Bouton **« ↩ Grossistes habituels »** pour revenir aux fournisseurs des fiches.
+- **Correctif important** : le rafraîchissement automatique de 10 s reconstruisait
+  tout l'écran et effaçait les quantités, lignes décochées et grossistes en cours
+  de saisie. Il est maintenant suspendu dès la première interaction, tant que le focus
+  est dans l'écran Commandes, et tant qu'une réception ou un détail est ouvert.
+- Documentation : README, CHANGELOG, suivi.
+
+**Vérification** : scénario navigateur réel (Firefox headless, base temporaire) :
+4 suggestions, « tout chez UBIPHARM » → 4 lignes, exception CIP-C → LABOREX,
+attente de 12 s sans perte des choix, création de 2 commandes conformes
+(UBIPHARM 3 lignes, LABOREX 1 ligne), retour aux grossistes habituels.
+Capture : `captures/commande-groupee.png`.
+
+**Suite de la séance — brouillons modifiables** :
+- La disponibilité changeant souvent après la préparation, une commande en
+  **brouillon** est désormais modifiable : bouton ✏️, formulaire « commande
+  libre » prérempli, changement de grossiste, quantités éditables, articles
+  ajoutés ou retirés. Sauvegarde atomique (fournisseur + lignes remplacés),
+  stock intact, refus si la commande est déjà envoyée ou reçue.
+- API : `PUT /api/commandes/{id}` (permission `creer_commande`), schéma
+  `DemandeModificationCommande`, action de journal `modification_commande`.
+- Tableau de bord : le rafraîchissement de 10 s ne vide plus l'écran avant de le
+  remplir (suppression du clignotement « — », garde anti-requêtes superposées).
+- Fiche produit : le champ « Fournisseur » était déclaré mais jamais rempli ;
+  il pointe maintenant vers la base des fournisseurs et suit les ajouts /
+  modifications de l'onglet Fournisseurs.
+- Vérifications : `pytest -q` → **364 passed** ; scénario navigateur du champ
+  fournisseur (options GAPOB / LABOREX / SOBAPS / UBIPHARM / UBPHAR visibles).
+
+**Suite de la séance — onglet Entrées en stock** :
+
+**Symptôme** : l'onglet 📥 Entrées était très lent, le fournisseur était
+impossible à choisir et l'application finissait par planter.
+
+**Cause** : l'écran téléchargeait toute la base (12 354 articles, ≈ 5 Mo de
+JSON) à chaque ouverture, puis reconstruisait un formulaire complet pour chaque
+article — et recommençait toutes les 10 secondes par le rafraîchissement
+automatique, ce qui refermait le menu du fournisseur en cours d'utilisation.
+
+**Correctifs** :
+- L'API `GET /api/medicaments` accepte `limite` (0 = tout, plafond 5 000).
+  L'écran Entrées demande **50 articles** ; l'onglet Stock **501** (500 affichés).
+- Recherche différée de 350 ms (plus une requête par touche) et réponses
+  obsolètes ignorées.
+- Le rafraîchissement automatique de 10 s est **suspendu** sur l'écran Entrées :
+  chargement à l'ouverture, à la recherche et après validation.
+- Le sélecteur fournisseur n'est reconstruit que si la liste change réellement :
+  la sélection survit aux rechargements.
+- Quantités, lots, péremptions, prix et TVA en cours de saisie sont relus avant
+  chaque rendu ; la ligne validée est remise à zéro (quantité 1, lot vide).
+- Un résumé indique « 50 premiers résultats — précisez la recherche ».
+
+**Mesures sur copie de la base réelle** : sans limite 12 354 articles / 4,97 Mo
+/ 327 ms ; avec `limite=50` : 50 articles / 19,6 Ko / 6 ms. Écran affiché en
+436 ms, fournisseur conservé après recherche, saisie intacte après 12 s,
+validation testée (stock 18 → 20).
+
+**Tests** : 2 nouveaux tests (`test_liste_limitee`, `test_liste_medicaments_limitee`) ;
+`pytest -q` → **366 passed**.
+
+---
+
 ## Séance du 2026-11-09 — Correctifs du comptoir
 
 **Ce qui a été fait** :
