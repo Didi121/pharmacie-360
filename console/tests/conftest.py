@@ -10,6 +10,9 @@ from console.main import app
 def client(tmp_path, monkeypatch):
     """Un client de test branché sur une base console temporaire."""
     monkeypatch.setattr(config, "CHEMIN_BASE", tmp_path / "console.db")
+    monkeypatch.setattr(
+        config, "CHEMIN_CLE_PRIVEE", tmp_path / "cles" / "console.key"
+    )
     monkeypatch.setattr(config, "MODE", "dev")
     monkeypatch.setattr(
         config, "SECRET", "console-secret-de-test-32-caracteres-minimum"

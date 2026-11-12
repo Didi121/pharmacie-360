@@ -545,7 +545,15 @@ premier ticket ouvert et non bloqué, une branche et une PR par ticket, sans mer
   `console.scripts.creer_licence` — *vérif :
   `console/tests/test_donnees.py` (8 tests), console **17 passed**, racine
   **420 passed***
-- [ ] **SA-08 (issue #59)** Authentification mutuelle
+- [x] **E70 — SA-08 (issue #59) Authentification mutuelle** : chaîne
+  canonique 5 lignes, signatures Ed25519 base64, clé privée console
+  `console/data/cles/console.key` (0600, dossier 0700, ignorée par git),
+  table `nonces` (oubli 24 h) et colonne `officines.cle_publique` — schéma
+  console v3 ; `POST /api/remontees` refuse d'un 401 uniforme (horloge
+  > 5 min, nonce rejoué, mauvaise clé, corps modifié) et signe la réponse
+  `X-Signature-Console` ; `cryptography` uniquement côté console — *vérif :
+  `console/tests/test_signature.py` (15 tests, vecteur figé), console
+  **32 passed**, racine **420 passed***
 - [ ] **SA-09 (issue #60)** Activation de la licence
 - [ ] **SA-10 (issue #61)** Remontée de la santé et des sauvegardes
 - [ ] **SA-11 (issue #62)** Copie filtrée du journal d'audit
