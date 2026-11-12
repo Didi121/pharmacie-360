@@ -606,7 +606,15 @@ premier ticket ouvert et non bloqué, une branche et une PR par ticket, sans mer
   du nonce, de la licence active et de l'empreinte ; archive modifiée → 500,
   paquet retiré → 410 — *vérif : `console/tests/test_paquets.py`
   (10 tests), console **61 passed**, racine **446 passed***
-- [ ] **SA-14 (issue #65)** Installation à la fermeture, sauvegarde, retour arrière
+- [x] **E76 — SA-14 (issue #65) Installation à la fermeture, sauvegarde, retour arrière** :
+  `serveur/core/mise_a_jour.py` : fenêtre 22 h 30–00 h 30 Porto-Novo, blocage
+  si session active, téléchargement signé, vérification empreinte/signature,
+  sauvegarde hors rotation, extraction dans `releases/<version>/`, migrations,
+  basculement `courant`, vérification santé, rollback automatique ; schéma
+  serveur **v9** avec `officine.cle_publique_publication_console` épinglée à
+  l'activation ; `serveur/api/routes/maj.py` `POST /api/maj/installer`
+  (permission `gerer_acces`) — *vérif : `tests/test_mise_a_jour.py`
+  (12 tests), console **61 passed**, racine **458 passed***
 - [ ] **SA-15 (issue #66)** Compte-rendu de mise à jour
 - [ ] **SA-16 (issue #67)** Accès maintenance ouvert par le pharmacien
 - [ ] **SA-17 (issue #68)** Maintenance côté console

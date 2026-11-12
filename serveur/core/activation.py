@@ -115,7 +115,7 @@ def _url_activation() -> str:
 
 def _valider_reponse(
     donnees: object, id_public_local: str
-) -> tuple[str, str, str, str]:
+) -> tuple[str, str, str, str, str]:
     if not isinstance(donnees, dict):
         raise ReponseInvalide("La console a renvoyé une réponse invalide.")
 
@@ -149,7 +149,18 @@ def _valider_reponse(
             "La console a renvoyé une clé publique invalide."
         ) from exc
 
-    return statut, formule, expire_le, cle_console
+    cle_publication = str(
+        donnees.get("cle_publique_publication_console", "")
+    ).strip()
+    if cle_publication:
+        try:
+            cles.decoder_cle_publique(cle_publication)
+        except ValueError as exc:
+            raise ReponseInvalide(
+                "La console a renvoyé une clé de publication invalide."
+            ) from exc
+
+    return statut, formule, expire_le, cle_console, cle_publication
 
 
 def activer(
@@ -221,7 +232,7 @@ def activer(
             "La console a renvoyé une réponse illisible."
         ) from exc
 
-    statut, formule, expire_le, cle_console = _valider_reponse(
+    statut, formule, expire_le, cle_console, cle_publication = _valider_reponse(
         donnees, identite["id_public"]
     )
     cle_console_epinglee = identite.get("cle_publique_console") or ""
@@ -229,11 +240,19 @@ def activer(
         raise ReponseInvalide(
             "La clé publique de la console a changé depuis l'activation."
         )
+    cle_publication_epinglee = (
+        identite.get("cle_publique_publication_console") or ""
+    )
+    if cle_publication and cle_publication_epinglee and cle_publication_epinglee != cle_publication:
+        raise ReponseInvalide(
+            "La clé de publication de la console a changé depuis l'activation."
+        )
     verifiee_le = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
 
     with transaction(conn, immediate=True):
         epinglee = conn.execute(
-            "SELECT cle_publique_console FROM officine WHERE id = 1"
+            "SELECT cle_publique_console, cle_publique_publication_console "
+            "FROM officine WHERE id = 1"
         ).fetchone()
         if epinglee is None:
             raise OfficineAbsente(
@@ -243,6 +262,11 @@ def activer(
         if cle_actuelle and cle_actuelle != cle_console:
             raise ReponseInvalide(
                 "La clé publique de la console a changé depuis l'activation."
+            )
+        publication_actuelle = epinglee["cle_publique_publication_console"] or ""
+        if publication_actuelle and cle_publication and publication_actuelle != cle_publication:
+            raise ReponseInvalide(
+                "La clé de publication de la console a changé depuis l'activation."
             )
         conn.execute(
             "UPDATE licence_locale SET statut = ?, formule = ?, "
@@ -254,6 +278,11 @@ def activer(
             conn.execute(
                 "UPDATE officine SET cle_publique_console = ? WHERE id = 1",
                 (cle_console,),
+            )
+        if cle_publication and not publication_actuelle:
+            conn.execute(
+                "UPDATE officine SET cle_publique_publication_console = ? WHERE id = 1",
+                (cle_publication,),
             )
         journaliser_sans_commit(
             conn,
@@ -271,4 +300,5 @@ def activer(
         "formule": formule,
         "expire_le": expire_le,
         "cle_publique_console": cle_console,
+        "cle_publique_publication_console": cle_publication,
     }

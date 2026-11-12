@@ -9,6 +9,25 @@
 
 ## À venir (non publié)
 
+### 0.20.8 — Installation à la fermeture, sauvegarde, retour arrière (2026-11-12)
+- **🕙 Fenêtre de fermeture** : installation automatique autorisée de 22 h 30
+  à 00 h 30 (Porto-Novo) si aucune session n'est active depuis 15 minutes.
+- **📦 Protocole complet** : `serveur/core/mise_a_jour.py` télécharge le paquet,
+  vérifie sa signature et son empreinte, sauvegarde la base locale hors
+  rotation (`pharmacie-avant-maj-<version>-<horodatage>.db`), extrait le code
+  dans `releases/<version>/`, applique les migrations avec le nouveau code,
+  bascule le lien `courant`, puis vérifie la santé via `GET /api/sante`.
+- **↩️ Retour arrière automatique** : en cas d'échec avant la santé, la base est
+  restaurée depuis la sauvegarde et le lien `courant` repasse sur la version
+  précédente.
+- **🔑 Clé de publication épinglée** : `officine.cle_publique_publication_console`
+  (schéma serveur **v9**) transmise à l'activation et utilisée pour vérifier
+  le manifeste de mise à jour.
+- **🔘 Bouton « Installer maintenant »** : `POST /api/maj/installer`, protégé par
+  la permission `gerer_acces`, déclenche la même séquence en mode forcé.
+- **🧪 Tests** : `tests/test_mise_a_jour.py` (12 tests). Console **61 passed**,
+  racine **458 passed**.
+
 ### 0.20.7 — Paquet de mise à jour signé (2026-11-12)
 - **📦 Archive signée** : `console/paquets.py` construit un `.tar.gz` du code
   en excluant `.git`, `.venv`, `.env`, `serveur/data/`, `console/data/`,
