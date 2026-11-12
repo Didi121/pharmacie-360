@@ -115,6 +115,7 @@ class ApiFactice:
         self.permissions = permissions
         self.nom_utilisateur = "dr.test"
         self.role = "pharmacien"
+        self.commandes_creees: list[tuple[int, list[dict]]] = []
 
     async def sante(self) -> dict:
         return {"monnaie": {"code": "XOF", "symbole": "FCFA", "divisions": 1}}
@@ -142,6 +143,12 @@ class ApiFactice:
 
     async def suggestions_commande(self) -> list[dict]:
         return list(SUGGESTIONS)
+
+    async def creer_commande(
+        self, fournisseur_id: int, lignes: list[dict]
+    ) -> dict:
+        self.commandes_creees.append((fournisseur_id, lignes))
+        return {**COMMANDES[0], "id": 13, "statut": "brouillon"}
 
     async def obtenir_commande(self, commande_id: int) -> dict:
         return {
@@ -475,5 +482,29 @@ def test_creer_brouillon_sans_fournisseur_affiche_un_avertissement() -> None:
             assert isinstance(pilote.app.screen, EcranCommandes)
             messages = [notification.message for notification in app._notifications]
             assert any("Choisissez d'abord un fournisseur" in texte for texte in messages)
+
+    asyncio.run(scenario())
+
+
+def test_creer_brouillon_avec_fournisseur_appelle_le_serveur() -> None:
+    """Fournisseur choisi : les suggestions partent en brouillon, sans erreur."""
+
+    async def scenario() -> None:
+        app = _app()
+        async with app.run_test(size=(110, 40)) as pilote:
+            await pilote.app.push_screen(EcranCommandes())
+            await pilote.pause()
+            await app.workers.wait_for_complete()
+            ecran = pilote.app.screen
+            assert isinstance(ecran, EcranCommandes)
+
+            ecran.query_one("#fournisseur", Select).value = "1"
+            await pilote.click("#nouvelle")
+            await app.workers.wait_for_complete()
+            await pilote.pause()
+
+            assert app.api.commandes_creees == [
+                (1, [{"medicament_id": 1, "quantite": 16}])
+            ]
 
     asyncio.run(scenario())

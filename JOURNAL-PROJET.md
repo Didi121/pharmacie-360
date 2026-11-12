@@ -436,6 +436,56 @@ l'espace de travail, qui contient les travaux terminal en cours, non touchés).
 
 ---
 
+## Séance du 2026-11-12 — Correction : création d'un brouillon de commande
+
+**Ce qui a été fait** :
+- `client_terminal/ecrans/commandes.py` : un sélecteur de fournisseur vide
+  renvoie `Select.NULL` avec Textual 8 ; la vérification accepte maintenant
+  cette valeur et affiche l'avertissement « Choisissez d'abord un
+  fournisseur » au lieu de planter sur `int(valeur)`.
+- Deux tests TUI : sélecteur vide (aucun appel réseau) et création réelle
+  d'un brouillon avec un fournisseur choisi.
+- Vérification : suite complète **423 passed**.
+
+**Décisions prises** :
+- Ne pas toucher à la base réelle : le parcours est vérifié avec l'API
+  factice des tests TUI.
+
+**Prochaine étape** :
+- La modification d'un brouillon (bouton ✏️ côté web) n'existe pas encore
+  dans le terminal : à proposer comme tâche séparée.
+
+---
+
+## Séance du 2026-11-12 — Caisse : stock et prix visibles sans défilement
+
+**Ce qui a été fait** :
+- `client_terminal/widgets/texte.py` : fonction `tronquer()` (coupe avec « … »)
+  et tests dédiés.
+- **Caisse** (`ecrans/vente.py`) : largeurs fixes Code / Nom / Stock / Prix et
+  quatre paliers selon la largeur réelle du terminal (120, 100, 88, plus
+  étroit). Sous 88 colonnes, Code est masqué ; Nom, Stock et Prix restent.
+- La ligne sélectionnée s'affiche **en entier** sous le tableau (`#article`) :
+  code, nom, quantité, prix et seuil.
+- **Stock** et **Produits** : mêmes largeurs fixes et même troncature ; Stock a
+  aussi sa ligne de détail.
+- Vérification visuelle par captures SVG à 100 et 88 colonnes : le stock et le
+  prix restent dans le cadre, le nom est tronqué, le détail donne le nom complet.
+
+**Décisions prises** :
+- Le nom ne doit **jamais** déterminer la largeur des colonnes : c'est lui qui
+  pousse les chiffres hors écran. On fixe les colonnes et on tronque.
+- Les paliers sont calculés sur la largeur de l'application et recalculés si la
+  fenêtre change de taille (`on_resize`).
+- Le nom complet reste accessible sans élargir le tableau : une ligne de détail
+  suit le curseur.
+
+**Prochaine étape** :
+- Reprendre les modules encore absents du terminal : entrées dédiées,
+  inventaire, fournisseurs, tableau de bord chiffré.
+
+---
+
 ## Séance du 2026-11-11 — Terminal : commandes, ventes et comptes
 
 **Ce qui a été fait** :
@@ -449,8 +499,8 @@ l'espace de travail, qui contient les travaux terminal en cours, non touchés).
   destructrice (suppression, annulation, désactivation).
 - `client_terminal/api_client.py` : appels fournisseurs, commandes, ventes et
   comptes ; `navigation.py` / `accueil.py` : raccourcis **8, 9, 0**.
-- Tests : 4 tests TUI supplémentaires + 4 tests de troncature des colonnes ;
-  suite complète **421 passed**.
+- Tests : 5 tests TUI supplémentaires + 4 tests de troncature des colonnes ;
+  suite complète **422 passed**.
 
 **Décisions prises** :
 - Le terminal reste un client HTTP : aucun import du cœur métier, le serveur
@@ -482,7 +532,7 @@ l'espace de travail, qui contient les travaux terminal en cours, non touchés).
   J-9 (2026-11-20), à écarter par inventaire. Les 85 stupéfiants exigent la
   permission et la grille d'ordonnance.
 
-**Vérification** : 6 tests dédiés au script ; `pytest -q` → **421 passed**
+**Vérification** : 6 tests dédiés au script ; `pytest -q` → **422 passed**
 sur la branche terminal, avec les autres travaux en attente.
 
 **Suite** : SA-03 (#54) instantané de santé.

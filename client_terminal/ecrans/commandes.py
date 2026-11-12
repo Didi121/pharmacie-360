@@ -243,7 +243,7 @@ class EcranCommandes(EcranAvecChrome):
             valeur = self.query_one("#fournisseur", Select).value
         except NoMatches:
             return
-        if valeur in (None, Select.NULL, Select.BLANK, "", "0"):
+        if valeur in (None, Select.NULL, "", "0"):
             self.app.notify("Choisissez d'abord un fournisseur.", severity="warning")
             return
         fournisseur_id = int(valeur)

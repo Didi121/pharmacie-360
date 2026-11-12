@@ -291,6 +291,29 @@
   code d'erreur fermé, copie conservée si l'écriture échoue, script complet et
   rotation) ; suite complète **411 passed**.
 
+### 0.19.8 — Terminal : création de brouillon corrigée (2026-11-12)
+- **🐛 « Créer le brouillon » ne plante plus** quand aucun fournisseur n'est
+  choisi : avec Textual 8, un sélecteur vide vaut `Select.NULL`, pas
+  `Select.BLANK`. L'écran affiche désormais « Choisissez d'abord un
+  fournisseur » au lieu de lever `ValueError`.
+- **Tests** : sélecteur vide (avertissement, aucun appel réseau) et parcours
+  complet (fournisseur choisi → brouillon envoyé à l'API) ; suite complète
+  **423 passed**.
+
+### 0.19.7 — Caisse : stock et prix toujours visibles (2026-11-12)
+- **👁️ Quantité restante et prix sans défilement** : les colonnes Code / Nom /
+  Stock / Prix ont une largeur fixe ; un nom ou une DCI longue est tronqué avec
+  « … » au lieu de pousser le stock et le prix hors de l'écran.
+- **📐 Largeurs adaptatives** : quatre paliers selon la largeur du terminal
+  (≥ 120, ≥ 100, ≥ 88, plus étroit) ; sous 88 colonnes la colonne Code est
+  masquée pour garder Nom, Stock et Prix visibles.
+- **🔎 Nom complet toujours accessible** : la ligne sélectionnée s'affiche en
+  entier sous le tableau (code, nom, quantité, prix, seuil).
+- **Écrans Stock et Produits** alignés sur le même principe : largeurs fixes,
+  troncature et ligne de détail pour le nom complet.
+- **Tests** : troncature (`tests/test_texte_terminal.py`) et paliers de la
+  caisse à 120 / 100 / 88 colonnes ; suite complète **423 passed**.
+
 ### 0.19.4 — Terminal : commandes, ventes et comptes (2026-11-11)
 - **📦 Commandes fournisseurs dans le terminal** : liste des commandes, détail
   des lignes, création d'un brouillon depuis les suggestions pour un grossiste
@@ -306,9 +329,8 @@
 - **Raccourcis 8 / 9 / 0** et entrées de barre latérale filtrées par les modules
   du compte ; nouvelle icône `facture` et boîte de confirmation pour les actions
   destructrices.
-- **Tests** : 4 tests TUI supplémentaires (écrans, réception, caissier sans
-  gestion des accès, raccourcis) + 4 tests de troncature des colonnes ; suite
-  complète **421 passed**.
+- **Tests** : 5 tests TUI supplémentaires (écrans, réception, caissier sans
+  gestion des accès, raccourcis, création d'un brouillon).
 
 ### 0.19.3 — Instantané de santé (2026-11-11)
 - **🩺 Santé technique** : `GET /api/officine/sante`, réservée à `gerer_acces`,
