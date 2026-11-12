@@ -1,0 +1,192 @@
+"""Parc d'officines, licences et journal de la console (SA-07).
+
+La console ne stocke que le technique : identité publique des officines,
+empreintes de licences et journal des gestes du Super admin. Aucune vente,
+aucun client, aucun prix de la caisse.
+"""
+from __future__ import annotations
+
+import hashlib
+import re
+import secrets
+import sqlite3
+import uuid
+from datetime import date
+
+from .base_donnees import transaction
+
+# Alphabet sans caractères ambigus (plan §11.1) : ni I, ni O, ni 0, ni 1.
+ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+FORMAT_CLE = re.compile(
+    rf"^P360-[{ALPHABET}]{{4}}-[{ALPHABET}]{{4}}-[{ALPHABET}]{{4}}$"
+)
+FORMULES = ("essai", "annuelle")
+STATUTS = ("active", "suspendue", "expiree")
+
+
+class ErreurParc(Exception):
+    """Donnée de parc invalide (officine, licence ou journal)."""
+
+
+def _valider_id_public(id_public: str) -> str:
+    try:
+        return str(uuid.UUID(str(id_public).strip()))
+    except (AttributeError, ValueError) as exc:
+        raise ErreurParc("L'identifiant public doit être un UUID.") from exc
+
+
+def creer_officine(conn: sqlite3.Connection, id_public: str, nom: str) -> int:
+    """Crée une officine et renvoie son identifiant local."""
+    id_public = _valider_id_public(id_public)
+    nom = str(nom or "").strip()
+    if not nom:
+        raise ErreurParc("Le nom de l'officine est obligatoire.")
+    if len(nom) > 120:
+        raise ErreurParc("Le nom de l'officine est trop long (120 caractères maximum).")
+    try:
+        with transaction(conn):
+            curseur = conn.execute(
+                "INSERT INTO officines (id_public, nom) VALUES (?, ?)",
+                (id_public, nom),
+            )
+        return int(curseur.lastrowid)
+    except sqlite3.IntegrityError as exc:
+        raise ErreurParc(
+            "Une officine porte déjà cet identifiant public."
+        ) from exc
+
+
+def lister_officines(conn: sqlite3.Connection) -> list[dict]:
+    """Toutes les officines, sans aucune donnée métier de la caisse."""
+    lignes = conn.execute(
+        "SELECT id, id_public, nom, cree_le FROM officines ORDER BY id"
+    ).fetchall()
+    return [dict(ligne) for ligne in lignes]
+
+
+def generer_cle() -> str:
+    """Une clé `P360-XXXX-XXXX-XXXX` tirée avec `secrets`."""
+    groupes = [
+        "".join(secrets.choice(ALPHABET) for _ in range(4)) for _ in range(3)
+    ]
+    return "P360-" + "-".join(groupes)
+
+
+def empreinte_cle(cle: str) -> str:
+    """Empreinte SHA-256 de la clé, dans sa forme affichée canonique."""
+    return hashlib.sha256((cle or "").strip().upper().encode("utf-8")).hexdigest()
+
+
+def _valider_formule(formule: str) -> str:
+    if formule not in FORMULES:
+        raise ErreurParc("La formule doit valoir « essai » ou « annuelle ».")
+    return formule
+
+
+def _valider_expiration(expire_le: str) -> str:
+    try:
+        date.fromisoformat(str(expire_le).strip())
+    except ValueError as exc:
+        raise ErreurParc(
+            "La date d'expiration doit être au format AAAA-MM-JJ."
+        ) from exc
+    return str(expire_le).strip()
+
+
+def _valider_operateur(operateur: str) -> str:
+    nom = str(operateur or "").strip()
+    if not nom:
+        raise ErreurParc("L'opérateur qui émet la licence est obligatoire.")
+    return nom
+
+
+def _journaliser_sans_commit(
+    conn: sqlite3.Connection,
+    *,
+    operateur: str,
+    action: str,
+    cible: str | None = None,
+    details: str | None = None,
+) -> int:
+    """Écrit une ligne du journal ; l'appelant tient la transaction."""
+    curseur = conn.execute(
+        "INSERT INTO journal_console (operateur, action, cible, details) "
+        "VALUES (?, ?, ?, ?)",
+        (operateur, action, cible, details),
+    )
+    return int(curseur.lastrowid)
+
+
+def journaliser(
+    conn: sqlite3.Connection,
+    *,
+    operateur: str,
+    action: str,
+    cible: str | None = None,
+    details: str | None = None,
+) -> int:
+    """Journalise un geste du Super admin (jamais de clé en clair)."""
+    operateur = _valider_operateur(operateur)
+    action = str(action or "").strip()
+    if not action:
+        raise ErreurParc("L'action du journal est obligatoire.")
+    with transaction(conn):
+        return _journaliser_sans_commit(
+            conn,
+            operateur=operateur,
+            action=action,
+            cible=cible,
+            details=details,
+        )
+
+
+def emettre_licence(
+    conn: sqlite3.Connection,
+    officine_id: int,
+    *,
+    formule: str,
+    expire_le: str,
+    operateur: str,
+) -> tuple[int, str]:
+    """Émet une licence et renvoie (identifiant, clé en clair).
+
+    La clé en clair n'est renvoyée qu'à cet appel : la base ne garde que son
+    empreinte SHA-256 et ses 4 derniers caractères pour l'affichage.
+    """
+    formule = _valider_formule(formule)
+    expire_le = _valider_expiration(expire_le)
+    operateur = _valider_operateur(operateur)
+    if (
+        conn.execute(
+            "SELECT 1 FROM officines WHERE id = ?", (officine_id,)
+        ).fetchone()
+        is None
+    ):
+        raise ErreurParc("Officine inconnue.")
+
+    cle = generer_cle()
+    empreinte = empreinte_cle(cle)
+    try:
+        with transaction(conn):
+            curseur = conn.execute(
+                "INSERT INTO licences "
+                "(officine_id, cle_empreinte, cle_apercu, formule, expire_le) "
+                "VALUES (?, ?, ?, ?, ?)",
+                (officine_id, empreinte, cle[-4:], formule, expire_le),
+            )
+            licence_id = int(curseur.lastrowid)
+            _journaliser_sans_commit(
+                conn,
+                operateur=operateur,
+                action="emission_licence",
+                cible=f"licence:{licence_id}",
+                details=(
+                    f"Licence {formule} émise pour l'officine {officine_id}, "
+                    f"expiration {expire_le}."
+                ),
+            )
+        return licence_id, cle
+    except sqlite3.IntegrityError as exc:
+        raise ErreurParc(
+            "Cette empreinte de licence existe déjà ; réessayez."
+        ) from exc

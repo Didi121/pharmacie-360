@@ -537,7 +537,14 @@ premier ticket ouvert et non bloqué, une branche et une PR par ticket, sans mer
   table `operateurs` + bcrypt, login JWT et 401 uniforme, script
   `console.scripts.creer_operateur`, aucun import de `serveur`, CI séparée —
   *vérif : `console/tests/` (9 tests), suite racine **420 passed***
-- [ ] **SA-07 (issue #58)** Données console : officines, licences, journal
+- [x] **E68 — SA-07 (issue #58) Données console : officines, licences,
+  journal** : tables `officines` (`id_public` UUID UNIQUE), `licences`
+  (empreinte SHA-256 UNIQUE, aperçu, formule, statut, expiration) et
+  `journal_console` (triggers append-only, opérateur copié) — schéma console
+  v2 ; émission d'une clé `P360-…` affichée une fois, script
+  `console.scripts.creer_licence` — *vérif :
+  `console/tests/test_donnees.py` (8 tests), console **17 passed**, racine
+  **420 passed***
 - [ ] **SA-08 (issue #59)** Authentification mutuelle
 - [ ] **SA-09 (issue #60)** Activation de la licence
 - [ ] **SA-10 (issue #61)** Remontée de la santé et des sauvegardes

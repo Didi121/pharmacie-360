@@ -37,6 +37,41 @@ script en prod). Suite racine : **420 passed**, inchangée.
 
 ---
 
+## Séance du 2026-11-12 — Super admin, ticket SA-07 : officines, licences et journal
+
+**Ce qui a été fait (SA-07, issue #58)** :
+- Tables `officines`, `licences` et `journal_console` (schéma console **v2**,
+  migration idempotente depuis la v1). Aucune table ni colonne de vente, de
+  client, de prix ou de registre des stupéfiants.
+- `console/parc.py` : création et liste des officines (`id_public` UUID
+  UNIQUE), émission d'une licence (`P360-XXXX-XXXX-XXXX` générée avec
+  `secrets`, empreinte SHA-256 UNIQUE, aperçu des 4 derniers caractères),
+  fonctions de journalisation.
+- `journal_console` est **append-only** : deux triggers refusent UPDATE et
+  DELETE ; le nom de l'opérateur est copié dans chaque ligne.
+- `console/scripts/creer_licence.py` : émet une licence pour une officine
+  existante, affiche la clé **une seule fois**, vérifie que l'opérateur existe
+  et est actif. La clé n'apparaît ni en base ni dans le journal.
+- README : exemple d'opérateur neutre (`admin`) et procédure d'émission.
+
+**Décisions prises** :
+- L'empreinte SHA-256 porte sur la clé affichée en majuscules avec tirets,
+  exactement comme `serveur/core/licence.py` : SA-09 pourra comparer les deux.
+- Le script exige une officine déjà enregistrée ; l'enregistrement par
+  activation viendra avec SA-09, sans passe-droit pour une pharmacie
+  particulière.
+- Le journal ne stocke que le geste et l'identifiant de la licence, jamais la
+  clé en clair.
+
+**Vérification** : 8 tests dédiés dans `console/tests/test_donnees.py`
+(liste vide, création, empreinte/aperçu, unicité, append-only, schéma sans
+tables métier, aucun nom privilégié, script complet). Console **17 passed**,
+suite racine **420 passed**.
+
+**Suite** : SA-08 (#59) authentification mutuelle.
+
+---
+
 ## Séance du 2026-11-12 — Super admin, ticket SA-05 : file de remontée hors ligne
 
 **Ce qui a été fait (SA-05, issue #56)** :

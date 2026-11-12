@@ -9,6 +9,25 @@
 
 ## À venir (non publié)
 
+### 0.20.1 — Console : officines, licences et journal (2026-11-12)
+- **🏥 Parc d'officines** : table `officines` (`id_public` UUID UNIQUE choisi
+  par l'officine, nom, date) ; fonctions de création et de liste. Aucune
+  colonne de vente, de client, de prix ni de registre.
+- **🔑 Licences** : table `licences` (empreinte SHA-256 UNIQUE, aperçu des 4
+  derniers caractères, formule `essai` / `annuelle`, statut, expiration) ;
+  `emettre_licence` génère une clé `P360-XXXX-XXXX-XXXX` avec `secrets`,
+  l'affiche une fois et n'insère que son empreinte.
+- **📜 Journal append-only** : table `journal_console` avec triggers qui
+  refusent tout UPDATE et tout DELETE ; le nom de l'opérateur est copié dans
+  la ligne, aucune clé en clair n'y entre.
+- **🛠️ Script** : `python -m console.scripts.creer_licence --officine-id 1
+  --operateur admin --formule essai --expire-le 2027-11-12`.
+- **Base** : schéma console **v2**, migration idempotente depuis la v1.
+- **Tests** : 8 tests dédiés (liste vide, création, empreinte et aperçu,
+  unicité de deux clés, append-only, schéma sans tables métier, aucun nom
+  d'officine privilégiée, script complet) ; console **17 passed**, racine
+  **420 passed**.
+
 ### 0.20.0 — Console Super admin : socle (2026-11-12)
 - **🖥️ Un deuxième programme séparé** : dossier `console/`, application
   FastAPI sur le port **8100** (exemple lié à `127.0.0.1`), sa propre base
