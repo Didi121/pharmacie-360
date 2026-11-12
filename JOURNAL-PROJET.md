@@ -7,6 +7,36 @@
 
 ---
 
+## Séance du 2026-11-12 — Super admin, ticket SA-06 : socle de la console
+
+**Ce qui a été fait (SA-06, issue #57)** :
+- Dossier `console/` : deuxième application FastAPI, port **8100**, base
+  SQLite propre `console/data/console.db`, secret propre `CONSOLE_SECRET`.
+  Aucun import de `serveur`, aucun chemin vers `serveur/data`.
+- `GET /api/sante` renvoie exactement `{"etat": "ok", "service": "console"}`.
+- Table `operateurs` (schéma console v1) : nom unique, mot de passe **bcrypt**,
+  actif, date. Aucun rôle de la caisse.
+- `console/securite.py` : hachage bcrypt, authentification, jetons JWT signés
+  par `CONSOLE_SECRET` (12 h par défaut), refus uniforme des identifiants.
+- `POST /api/auth/connexion` et `GET /api/auth/moi` ; 401 uniforme pour compte
+  inconnu, mot de passe faux ou compte désactivé.
+- `console/scripts/creer_operateur.py` : amorçage d'un opérateur ; refuse un
+  `CONSOLE_SECRET` absent ou trop court en mode `prod`.
+- `console/requirements.txt` (FastAPI, uvicorn, bcrypt, PyJWT, python-dotenv,
+  httpx, pytest ; **pas** `cryptography`), `console/.env.example` avec des
+  valeurs factices, `console/README.md`.
+- CI : job séparé `tests-console` (`cd console && pytest -q`) ; la suite
+  racine n'est pas modifiée.
+
+**Vérification** : 9 tests console dans `console/tests/` (santé exacte,
+isolation de `serveur/data`, import sans `serveur`, création bcrypt, login +
+jeton, 401 uniforme, secret trop court en prod, script d'amorçage, refus du
+script en prod). Suite racine : **420 passed**, inchangée.
+
+**Suite** : SA-07 (#58) données console : officines, licences, journal.
+
+---
+
 ## Séance du 2026-11-12 — Super admin, ticket SA-05 : file de remontée hors ligne
 
 **Ce qui a été fait (SA-05, issue #56)** :

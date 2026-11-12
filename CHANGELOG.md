@@ -9,6 +9,29 @@
 
 ## À venir (non publié)
 
+### 0.20.0 — Console Super admin : socle (2026-11-12)
+- **🖥️ Un deuxième programme séparé** : dossier `console/`, application
+  FastAPI sur le port **8100** (exemple lié à `127.0.0.1`), sa propre base
+  SQLite `console/data/console.db` et son propre secret `CONSOLE_SECRET`.
+  Elle n'importe jamais `serveur` et n'ouvre jamais `serveur/data/pharmacie.db`.
+- **🩺 Santé console** : `GET /api/sante` renvoie exactement
+  `{"etat": "ok", "service": "console"}` — pas de profil monnaie ni fiscalité
+  de la caisse.
+- **👤 Opérateurs** : table `operateurs`, mots de passe **bcrypt**, aucun rôle
+  de la caisse. `POST /api/auth/connexion` renvoie un jeton JWT ou un **401
+  uniforme** ; `GET /api/auth/moi` vérifie le jeton.
+- **🔐 Secret** : `CONSOLE_SECRET` d'au moins 32 caractères, obligatoire en
+  mode `prod` ; `console/.env.example` ne contient que des valeurs factices.
+- **🛠️ Amorçage** : `python -m console.scripts.creer_operateur <nom>
+  <mot_de_passe>`, sur le modèle de `scripts/creer_compte.py`.
+- **🧪 CI séparée** : nouveau job `tests-console` (`cd console && pytest -q`) ;
+  la suite racine reste inchangée à **420 passed**.
+- **Tests console** : 9 tests (santé exacte, isolation de `serveur/data`,
+  import sans `serveur`, création bcrypt, login + jeton, 401 uniforme, secret
+  trop court en prod, script d'amorçage, refus du script en prod).
+- **Hors périmètre** : officines, licences, réseau vers la caisse, écran joli,
+  bibliothèque `cryptography`.
+
 ### 0.19.6 — File de remontée hors ligne (2026-11-12)
 - **📥 File locale rejouable** : table `file_remontee` (schéma **v6**),
   `cle_idempotence` UUID **UNIQUE**, type fermé (`sante`, `sauvegarde`,

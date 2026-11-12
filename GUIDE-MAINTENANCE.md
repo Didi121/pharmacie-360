@@ -240,3 +240,24 @@ savoir *qui* a fait quoi). Mots de passe d'au moins 8 caractères, uniques.
 **Sans configuration**, l'assistant répond clairement « non configuré » et tout le
 reste fonctionne. Changer de modèle plus tard (Ollama → cloud) ne demande de
 modifier qu'**un seul fichier** : `serveur/services/assistant.py`.
+
+---
+
+## 11. Console Super admin (à partir de SA-06)
+
+La console est un **programme séparé** : elle a sa propre base
+(`console/data/console.db`), son propre secret (`CONSOLE_SECRET`) et le port
+**8100**. Elle ne lit jamais `serveur/data/pharmacie.db`.
+
+```bash
+pip install -r console/requirements.txt
+cp console/.env.example console/.env    # puis changer CONSOLE_SECRET
+python -m console.scripts.creer_operateur sambo 'un-mot-de-passe-solide'
+uvicorn console.main:app --host 127.0.0.1 --port 8100
+```
+
+- Vérifier la santé : `curl http://127.0.0.1:8100/api/sante` →
+  `{"etat":"ok","service":"console"}`.
+- Tests de la console : `cd console && pytest -q` (séparés de la suite racine).
+- `CONSOLE_SECRET` doit faire **32 caractères minimum** ; en mode `prod`, il est
+  obligatoire. C'est un secret **distinct** de `PHARMACIE_SECRET`.
