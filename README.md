@@ -127,9 +127,13 @@ python -m scripts.verifier_tui <nom> <mot_de_passe>   # pilotage auto de l'inter
 ## Sauvegardes et sécurité
 
 ```bash
-bash scripts/sauvegarde.sh    # sauvegarde manuelle (rotation : 30 dernières)
+bash scripts/sauvegarde.sh    # sauvegarde manuelle (rotation : 30 dernières, trace locale)
 python -m scripts.reinitialiser_mot_de_passe <nom> <nouveau_mdp>
 ```
+
+Chaque sauvegarde laisse une ligne dans `evenements_sauvegarde` (succès ou
+échec, taille, empreinte SHA-256) et dans le journal d'audit. Si cette trace
+échoue, la copie est conservée.
 
 Détails : `GUIDE-MAINTENANCE.md` (exploitation), `DEPANNAGE.md` (problèmes courants),
 `SECURITE.md` (incidents et règles).

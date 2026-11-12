@@ -71,6 +71,10 @@ bash scripts/sauvegarde.sh
 ```
 Crée une copie horodatée dans `serveur/data/sauvegardes/`.
 (Le script utilise l'API de sauvegarde de SQLite : on peut le lancer **sans arrêter le serveur**.)
+Chaque exécution laisse aussi une **trace locale** dans la table
+`evenements_sauvegarde` et dans le journal d'audit : succès ou échec, taille et
+empreinte SHA-256. Si l'écriture de cette trace échoue, la copie est conservée
+et le script sort en succès dès que la copie existe.
 
 **Sauvegarde automatique** (phase 6) : une tâche cron l'exécute chaque jour à 2 h du matin :
 ```

@@ -14,6 +14,8 @@ La version 2 ajoute la table ``officine`` (identité locale, SA-01).
 La version 3 ajoute la table ``licence_locale`` (SA-02), qui ne stocke que
 l'empreinte SHA-256 de la clé et son aperçu.
 La version 4 ajoute la table ``instantanes_sante`` (SA-03, 48 lignes au plus).
+La version 5 ajoute la table ``evenements_sauvegarde`` (SA-04) : succès ou
+échec, nom relatif, taille, empreinte SHA-256, code d'erreur fermé.
 """
 from __future__ import annotations
 
@@ -21,7 +23,7 @@ import sqlite3
 
 # Version courante du schéma. À incrémenter UNIQUEMENT en ajoutant une
 # migration numérotée ci-dessous — jamais en réécrivant l'historique.
-SCHEMA_VERSION = 4
+SCHEMA_VERSION = 5
 
 
 def lire_version(conn: sqlite3.Connection) -> int:
@@ -115,12 +117,35 @@ def _migration_4(conn: sqlite3.Connection) -> None:
     )
 
 
+def _migration_5(conn: sqlite3.Connection) -> None:
+    """Trace locale des sauvegardes (SA-04) : table `evenements_sauvegarde`.
+
+    Le nom du fichier est relatif et l'empreinte est un SHA-256. Aucun chemin
+    absolu, aucun texte d'exception.
+    """
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS evenements_sauvegarde (
+            id            INTEGER PRIMARY KEY AUTOINCREMENT,
+            fichier       TEXT NOT NULL DEFAULT '',
+            succes        INTEGER NOT NULL CHECK (succes IN (0, 1)),
+            taille_octets INTEGER NOT NULL DEFAULT 0 CHECK (taille_octets >= 0),
+            empreinte     TEXT NOT NULL DEFAULT '',
+            code_erreur   TEXT NOT NULL DEFAULT ''
+                          CHECK (code_erreur IN ('', 'sauvegarde_echouee')),
+            cree_le       TEXT NOT NULL DEFAULT (datetime('now'))
+        )
+        """
+    )
+
+
 # Liste ordonnée : l'indice 0 = migration vers la version 1, etc.
 _MIGRATIONS = (
     _migration_1,
     _migration_2,
     _migration_3,
     _migration_4,
+    _migration_5,
 )
 
 
