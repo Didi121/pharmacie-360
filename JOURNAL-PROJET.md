@@ -21,10 +21,10 @@
 - `serveur/api/routes/maj.py` : `POST /api/maj/installer` (bouton
   « Installer maintenant »), protégé par `gerer_acces`.
 - `serveur/main.py` : enregistrement du routeur maj.
-- Tests : `tests/test_mise_a_jour.py` (12 tests) + mise à jour des tests
+- Tests : `tests/test_mise_a_jour.py` (14 tests) + mise à jour des tests
   d'activation pour la clé de publication.
 
-**Vérification** : console **61 passed**, suite racine **458 passed**.
+**Vérification** : console **61 passed**, suite racine **460 passed**.
 
 **Suite** : SA-15 (#66) compte-rendu de mise à jour.
 

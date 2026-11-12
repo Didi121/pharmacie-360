@@ -26,7 +26,7 @@ import subprocess
 import sys
 import tarfile
 import uuid
-from datetime import datetime, time, timedelta
+from datetime import datetime, time, timedelta, timezone
 from pathlib import Path
 
 import httpx
@@ -91,22 +91,29 @@ def _racine_installation() -> Path:
 def chemin_base(racine: Path | None = None) -> Path:
     """Le fichier de base SQLite local.
 
-    Si ``PHARMACIE_RACINE_INSTALLATION`` est défini, la base vit sous
-    ``<racine>/data/pharmacie.db``. Sinon on utilise ``config.CHEMIN_BASE``.
+    La base reste dans le dossier de données stable. Une racine de test peut
+    toutefois fournir directement ``<racine>/data/pharmacie.db``.
     """
-    if racine is None and os.getenv("PHARMACIE_RACINE_INSTALLATION"):
-        racine = _racine_installation()
-    if racine is not None:
+    chemin_configure = Path(config.CHEMIN_BASE).expanduser()
+    if racine is None:
+        return chemin_configure
+
+    # En production, le dossier stable de données est conservé à côté du
+    # code (`serveur/data/`) et non dans une release. Les tests peuvent quant
+    # à eux fournir une racine minimale contenant directement `data/`.
+    try:
+        chemin_configure.relative_to(racine)
+    except ValueError:
+        if (racine / "serveur").is_dir():
+            return racine / "serveur" / "data" / "pharmacie.db"
         return racine / "data" / "pharmacie.db"
-    return Path(config.CHEMIN_BASE)
+    return chemin_configure
 
 
 def chemin_courant(racine: Path | None = None) -> Path:
-    if racine is None and os.getenv("PHARMACIE_RACINE_INSTALLATION"):
+    if racine is None:
         racine = _racine_installation()
-    if racine is not None:
-        return racine / "courant"
-    return Path(config.CHEMIN_BASE).parent.parent / "courant"
+    return racine / "courant"
 
 
 def chemin_release(racine: Path, version: str) -> Path:
@@ -136,12 +143,12 @@ def est_dans_fenetre(
     heure = heure if heure is not None else _heure_fermeture()
     duree_min = duree_min if duree_min is not None else _duree_fenetre_min()
 
-    # Convertit l'instant en heure Porto-Novo.
+    # Convertit l'instant en heure Porto-Novo. La fenêtre traverse minuit
+    # (22 h 30 → 00 h 30), donc on teste aussi le début de la veille.
     local = horloge.heure_porto_novo(maintenant)
     debut = datetime.combine(local.date(), heure, tzinfo=local.tzinfo)
     fin = debut + timedelta(minutes=duree_min)
-    instant = datetime.combine(local.date(), local.timetz())
-    return debut <= instant <= fin
+    return debut <= local <= fin or debut - timedelta(days=1) <= local <= fin - timedelta(days=1)
 
 
 def session_active(
@@ -151,9 +158,18 @@ def session_active(
 ) -> bool:
     """Vrai si une session a eu une activité dans les ``delai_min`` dernières minutes."""
     delai_min = delai_min if delai_min is not None else _delai_inactivite_min()
-    depuis = (maintenant - timedelta(minutes=delai_min)).timestamp()
+    if maintenant.tzinfo is None:
+        maintenant = maintenant.replace(tzinfo=timezone.utc)
+    maintenant_utc = maintenant.astimezone(timezone.utc)
+    depuis = (maintenant_utc - timedelta(minutes=delai_min)).strftime(
+        "%Y-%m-%d %H:%M:%S"
+    )
+    maintenant_texte = maintenant_utc.strftime("%Y-%m-%d %H:%M:%S")
     ligne = conn.execute(
-        "SELECT 1 FROM sessions WHERE derniere_activite >= ? LIMIT 1", (depuis,)
+        "SELECT 1 FROM sessions "
+        "WHERE revoquee_le = '' AND expire_le > ? "
+        "AND derniere_activite >= ? LIMIT 1",
+        (maintenant_texte, depuis),
     ).fetchone()
     return ligne is not None
 
@@ -224,15 +240,35 @@ def telecharger_paquet(version: str) -> tuple[bytes, bytes, dict]:
         corps = reponse.json()
     except json.JSONDecodeError as exc:
         raise ErreurMiseAJour("Réponse de la console invalide.") from exc
+    if not isinstance(corps, dict):
+        raise ErreurMiseAJour("Réponse de la console invalide.")
 
     try:
-        archive_bytes = base64.b64decode(corps["archive_base64"])
+        archive_bytes = base64.b64decode(corps["archive_base64"], validate=True)
     except (KeyError, ValueError) as exc:
         raise ErreurMiseAJour("Archive manquante ou invalide.") from exc
 
     manifeste_dict = corps.get("manifeste", {})
+    if not isinstance(manifeste_dict, dict):
+        raise SignatureInvalide("Manifeste incomplet.")
+    try:
+        date_manifeste = manifeste_dict.get("date")
+        if date_manifeste is None:
+            date_manifeste = manifeste_dict["date_publication"]
+        contenu_signe = {
+            "version": manifeste_dict["version"],
+            "version_schema_cible": manifeste_dict["version_schema_cible"],
+            "empreinte_archive": manifeste_dict["empreinte_archive"],
+            "notes": manifeste_dict.get("notes", ""),
+            # La console expose `date_publication` depuis la base, tandis que
+            # le fichier signé emploie le nom court `date`.
+            "date": date_manifeste,
+        }
+        signature_manifeste = manifeste_dict["signature_manifeste"]
+    except (KeyError, TypeError) as exc:
+        raise SignatureInvalide("Manifeste incomplet.") from exc
     manifeste_bytes = json.dumps(
-        manifeste_dict, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+        contenu_signe, ensure_ascii=False, sort_keys=True, separators=(",", ":")
     ).encode("utf-8")
 
     # Vérification de la signature du manifeste avec la clé publique de publication.
@@ -241,7 +277,6 @@ def telecharger_paquet(version: str) -> tuple[bytes, bytes, dict]:
     except ValueError as exc:
         raise ErreurMiseAJour("Clé de publication de la console invalide.") from exc
 
-    signature_manifeste = manifeste_dict.get("signature_manifeste", "")
     try:
         signature_brute = base64.b64decode(signature_manifeste, validate=True)
     except Exception as exc:
@@ -275,13 +310,22 @@ def _verifier_empreinte(archive: Path, empreinte_attendue: str) -> None:
 
 
 def sauvegarder_base(racine: Path, version: str, maintenant: datetime) -> Path:
-    """Copie la base actuelle hors rotation des 30 sauvegardes."""
+    """Copie la base actuelle avec l'API SQLite, hors rotation des 30."""
     source = chemin_base(racine)
-    cible = racine / "data" / f"pharmacie-avant-maj-{version}-{int(maintenant.timestamp())}.db"
+    cible = source.parent / f"pharmacie-avant-maj-{version}-{int(maintenant.timestamp())}.db"
     cible.parent.mkdir(parents=True, exist_ok=True)
-    if source.exists():
-        import shutil
-        shutil.copy2(source, cible)
+    if not source.exists():
+        raise ErreurMiseAJour(f"Base locale introuvable : {source}")
+    source_conn = sqlite3.connect(str(source), timeout=5)
+    destination_conn = sqlite3.connect(str(cible), timeout=5)
+    try:
+        source_conn.backup(destination_conn)
+    except Exception:
+        cible.unlink(missing_ok=True)
+        raise
+    finally:
+        destination_conn.close()
+        source_conn.close()
     return cible
 
 
@@ -291,6 +335,10 @@ def extraire_paquet(archive: Path, release_dir: Path) -> None:
     with tarfile.open(archive, "r:gz") as tf:
         for membre in tf.getmembers():
             nom = Path(membre.name)
+            if nom.is_absolute() or ".." in nom.parts:
+                raise ErreurMiseAJour("Archive contenant un chemin invalide.")
+            if membre.issym() or membre.islnk():
+                raise ErreurMiseAJour("Archive contenant un lien symbolique invalide.")
             if ".env" in nom.parts or nom.suffix == ".db":
                 continue
             tf.extract(membre, release_dir)
@@ -298,15 +346,25 @@ def extraire_paquet(archive: Path, release_dir: Path) -> None:
 
 def appliquer_migrations_sous_processus(base_path: Path, release_dir: Path) -> None:
     """Lance le nouveau code pour appliquer les migrations sur ``base_path``."""
-    script = release_dir / "serveur" / "core" / "mise_a_jour.py"
+    environnement = os.environ.copy()
+    environnement["PHARMACIE_BASE"] = str(base_path)
+    chemin_python = str(release_dir)
+    environnement["PYTHONPATH"] = (
+        chemin_python
+        + os.pathsep
+        + environnement.get("PYTHONPATH", "")
+    )
     resultat = subprocess.run(
         [
             sys.executable,
-            str(script),
+            "-m",
+            "serveur.core.mise_a_jour",
             "--apply-migrations",
             str(base_path),
             str(release_dir),
         ],
+        cwd=str(release_dir),
+        env=environnement,
         capture_output=True,
         text=True,
         timeout=60,
@@ -365,6 +423,11 @@ def verifier_sante_sous_processus(racine: Path) -> dict:
             "--app-dir",
             str(courant),
         ],
+        env={
+            **os.environ,
+            "PHARMACIE_BASE": str(chemin_base(racine)),
+            "PHARMACIE_RACINE_INSTALLATION": str(racine),
+        },
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
     )
@@ -418,6 +481,15 @@ def _restaurer(base_path: Path, backup_path: Path) -> None:
         shutil.copy2(backup_path, base_path)
 
 
+def _version_schema(base_path: Path) -> int:
+    """Lit la version SQLite après le redémarrage de la nouvelle release."""
+    conn = sqlite3.connect(str(base_path), timeout=5)
+    try:
+        return int(conn.execute("PRAGMA user_version").fetchone()[0])
+    finally:
+        conn.close()
+
+
 def installer(
     version: str,
     *,
@@ -460,8 +532,16 @@ def installer(
     except SignatureInvalide:
         raise
 
+    try:
+        if str(manifeste["version"]) != str(version):
+            raise SignatureInvalide("Version du manifeste différente du paquet demandé.")
+        version_schema_cible = int(manifeste["version_schema_cible"])
+        empreinte_attendue = str(manifeste["empreinte_archive"])
+    except (KeyError, TypeError, ValueError) as exc:
+        raise SignatureInvalide("Manifeste incomplet.") from exc
+
     archive = _ecrire_paquet(racine, version, manifeste_bytes, archive_bytes)
-    _verifier_empreinte(archive, manifeste["empreinte_archive"])
+    _verifier_empreinte(archive, empreinte_attendue)
 
     base_path = chemin_base(racine)
     version_precedente = version_courante(racine)
@@ -484,6 +564,10 @@ def installer(
         sante = _verifier_sante(racine)
         if sante.get("etat") != "ok":
             raise SantéEchouee("La santé du nouveau code indique un problème.")
+        if _version_schema(base_path) != version_schema_cible:
+            raise SantéEchouee(
+                "Le schéma SQLite ne correspond pas à la cible du manifeste."
+            )
 
     except Exception as exc:
         # 8. Retour arrière automatique.
@@ -505,7 +589,7 @@ def installer(
     )
     return {
         "version": version,
-        "version_schema": manifeste["version_schema_cible"],
+        "version_schema": version_schema_cible,
         "sante": sante,
         "backup": str(backup),
     }

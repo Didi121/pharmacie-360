@@ -140,6 +140,26 @@ def _sante_ko(racine: Path) -> dict:
     return {"etat": "erreur"}
 
 
+def _sante_ok_avec_vente(racine: Path) -> dict:
+    """Simule une vente après le redémarrage sain de la nouvelle release."""
+    base = racine / "data" / "pharmacie.db"
+    conn = sqlite3.connect(str(base), timeout=5)
+    try:
+        utilisateur_id = securite.creer_utilisateur(
+            conn, "vendeur.apres.maj", "motdepasse123", "vendeur"
+        )
+        conn.execute(
+            "INSERT INTO ventes "
+            "(utilisateur_id, total_min, mode_paiement, reference_paiement) "
+            "VALUES (?, ?, ?, ?)",
+            (utilisateur_id, 1234, "especes", "vente-apres-sante"),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+    return {"etat": "ok"}
+
+
 def _install_dir(tmp_path: Path) -> Path:
     racine = tmp_path / "install"
     racine.mkdir()
@@ -173,6 +193,68 @@ def test_signature_invalide_ne_modifie_rien(tmp_path, monkeypatch):
     assert not (racine / "downloads").exists()
 
 
+def test_telechargement_verifie_le_manifeste_console(tmp_path, monkeypatch):
+    """Le format enrichi renvoyé par la console reste signé sur le manifeste canonique."""
+    base = tmp_path / "pharmacie.db"
+    _initialiser_base(base)
+    chemin_cle_officine = tmp_path / "cles" / "officine.key"
+    monkeypatch.setattr(config, "CHEMIN_BASE", base)
+    monkeypatch.setattr(config, "CHEMIN_CLE_OFFICINE", chemin_cle_officine)
+    monkeypatch.setattr(config, "CONSOLE_URL", "https://console.test")
+
+    cle_officine = cles.charger_ou_creer_cle_privee()
+    cle_publication = Ed25519PrivateKey.generate()
+    date_publication = "2026-11-12 12:00:00"
+    contenu_signe = {
+        "version": "0.99.0",
+        "version_schema_cible": 99,
+        "empreinte_archive": "a" * 64,
+        "notes": "",
+        "date": date_publication,
+    }
+    manifeste_bytes = json.dumps(
+        contenu_signe, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+    ).encode("utf-8")
+    signature_manifeste = base64.b64encode(
+        cle_publication.sign(manifeste_bytes)
+    ).decode("ascii")
+    cle_console = cles.encoder_cle_publique(cle_officine.public_key())
+    cle_publication_base64 = cles.encoder_cle_publique(cle_publication.public_key())
+    conn = sqlite3.connect(str(base), timeout=5)
+    try:
+        conn.execute(
+            "UPDATE officine SET cle_publique_console = ?, "
+            "cle_publique_publication_console = ? WHERE id = 1",
+            (cle_console, cle_publication_base64),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+    archive_bytes = b"archive de test"
+    reponse_json = {
+        "version": "0.99.0",
+        "manifeste": {
+            **contenu_signe,
+            "date_publication": date_publication,
+            "signature_manifeste": signature_manifeste,
+            "retire_le": "",
+        },
+        "archive_base64": base64.b64encode(archive_bytes).decode("ascii"),
+    }
+
+    class FauxReponse:
+        status_code = 200
+
+        def json(self):
+            return reponse_json
+
+    monkeypatch.setattr(mise_a_jour.httpx, "get", lambda *args, **kwargs: FauxReponse())
+    manifeste_obtenu, archive_obtenue, _ = mise_a_jour.telecharger_paquet("0.99.0")
+    assert manifeste_obtenu == manifeste_bytes
+    assert archive_obtenue == archive_bytes
+
+
 def test_succes_bascule_version_et_journalise(tmp_path, monkeypatch):
     racine = _install_dir(tmp_path)
     monkeypatch.setattr(config, "CHEMIN_BASE", racine / "data" / "pharmacie.db")
@@ -185,7 +267,7 @@ def test_succes_bascule_version_et_journalise(tmp_path, monkeypatch):
         racine=racine,
         _telecharger=_telechargeur(manifeste_bytes, archive_bytes, manifeste),
         _appliquer_migrations=lambda bp, rd: _applique_migrations_ok(bp, rd, 99),
-        _verifier_sante=_sante_ok,
+        _verifier_sante=_sante_ok_avec_vente,
     )
 
     assert resultat["version"] == "0.99.0"
@@ -194,6 +276,10 @@ def test_succes_bascule_version_et_journalise(tmp_path, monkeypatch):
     conn.row_factory = sqlite3.Row
     try:
         assert conn.execute("PRAGMA user_version").fetchone()[0] == 99
+        assert conn.execute(
+            "SELECT total_min FROM ventes WHERE reference_paiement = ?",
+            ("vente-apres-sante",),
+        ).fetchone()[0] == 1234
         actions = [
             ligne["action"]
             for ligne in conn.execute("SELECT action FROM journal").fetchall()
@@ -304,15 +390,20 @@ def test_session_active_reporte_installation(tmp_path, monkeypatch):
         ).fetchone()[0]
         conn.execute(
             "INSERT INTO sessions (utilisateur_id, jti, expire_le, derniere_activite) "
-            "VALUES (?, ?, datetime('now', '+12 hours'), datetime('now'))",
-            (utilisateur, str(uuid.uuid4())),
+            "VALUES (?, ?, ?, ?)",
+            (
+                utilisateur,
+                str(uuid.uuid4()),
+                "2026-11-13 10:30:00",
+                "2026-11-12 22:30:00",
+            ),
         )
         conn.commit()
     finally:
         conn.close()
 
     maintenant = datetime(2026, 11, 12, 22, 30, tzinfo=timezone.utc)
-    with pytest.raises(mise_a_jour.ErreurMiseAJour):
+    with pytest.raises(mise_a_jour.ErreurMiseAJour, match="Session active"):
         mise_a_jour.installer("0.99.0", maintenant=maintenant, racine=racine)
 
 
@@ -323,6 +414,13 @@ def test_hors_fenetre_reporte_installation(tmp_path, monkeypatch):
     maintenant = datetime(2026, 11, 12, 14, 0, tzinfo=timezone.utc)
     with pytest.raises(mise_a_jour.ErreurMiseAJour):
         mise_a_jour.installer("0.99.0", maintenant=maintenant, racine=racine)
+
+
+def test_fenetre_traversant_minuit_est_acceptee():
+    debut = datetime(2026, 11, 12, 21, 30, tzinfo=timezone.utc)
+    apres_minuit = datetime(2026, 11, 12, 23, 15, tzinfo=timezone.utc)
+    assert mise_a_jour.est_dans_fenetre(debut)
+    assert mise_a_jour.est_dans_fenetre(apres_minuit)
 
 
 def test_extraction_ne_supprime_pas_la_base(tmp_path, monkeypatch):

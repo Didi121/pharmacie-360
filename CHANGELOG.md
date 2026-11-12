@@ -25,8 +25,8 @@
   le manifeste de mise à jour.
 - **🔘 Bouton « Installer maintenant »** : `POST /api/maj/installer`, protégé par
   la permission `gerer_acces`, déclenche la même séquence en mode forcé.
-- **🧪 Tests** : `tests/test_mise_a_jour.py` (12 tests). Console **61 passed**,
-  racine **458 passed**.
+- **🧪 Tests** : `tests/test_mise_a_jour.py` (14 tests). Console **61 passed**,
+  racine **460 passed**.
 
 ### 0.20.7 — Paquet de mise à jour signé (2026-11-12)
 - **📦 Archive signée** : `console/paquets.py` construit un `.tar.gz` du code

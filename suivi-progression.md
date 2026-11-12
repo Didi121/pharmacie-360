@@ -614,7 +614,7 @@ premier ticket ouvert et non bloqué, une branche et une PR par ticket, sans mer
   serveur **v9** avec `officine.cle_publique_publication_console` épinglée à
   l'activation ; `serveur/api/routes/maj.py` `POST /api/maj/installer`
   (permission `gerer_acces`) — *vérif : `tests/test_mise_a_jour.py`
-  (12 tests), console **61 passed**, racine **458 passed***
+  (14 tests), console **61 passed**, racine **460 passed***
 - [ ] **SA-15 (issue #66)** Compte-rendu de mise à jour
 - [ ] **SA-16 (issue #67)** Accès maintenance ouvert par le pharmacien
 - [ ] **SA-17 (issue #68)** Maintenance côté console
