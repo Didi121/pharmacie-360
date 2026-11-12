@@ -7,6 +7,33 @@
 
 ---
 
+## Séance du 2026-11-12 — Super admin, ticket SA-11 : copie filtrée du journal d'audit
+
+**Ce qui a été fait (SA-11, issue #62)** :
+- Liste blanche exacte du plan §8.1 dans `serveur/core/file_remontee.py` ;
+  aucune action métier (`vente`, `ajout_client`, `modification_medicament`,
+  …), aucune ligne du registre des stupéfiants ne part.
+- Colonne `journal.remonte_le` (schéma **v8**) et migration idempotente ;
+  trigger append-only du journal conservé.
+- `file_remontee.empiler_audit(conn)` : empile les lignes blanches non
+  remontées dans `file_remontee` avec `journal_id`, auteur, action, détails et
+  `cree_le`.
+- `file_remontee.envoyer_file()` envoie aussi les lignes `audit`, marque
+  `journal.remonte_le` après un accusé 200 vérifié.
+- Console : schéma **v6**, table `copies_journal` avec
+  `UNIQUE(officine_id, journal_id)` ; `POST /api/remontees` accepte et stocke
+  le type `audit` ; rejeu idempotent.
+- API console en lecture seule : `GET /api/journal/{id_public}`, protégée par
+  jeton opérateur ; pas de modification ni suppression.
+- Tests : `tests/test_remontee_audit.py` (5 tests) et
+  `console/tests/test_remontees_audit.py` (3 tests).
+
+**Vérification** : console **47 passed**, suite racine **446 passed**.
+
+**Suite** : SA-12 (#63) écran console : parc et dernière remontée.
+
+---
+
 ## Séance du 2026-11-12 — Super admin, ticket SA-10 : remontée santé / sauvegardes
 
 **Ce qui a été fait (SA-10, issue #61)** :

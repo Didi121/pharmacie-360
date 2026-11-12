@@ -579,7 +579,16 @@ premier ticket ouvert et non bloqué, une branche et une PR par ticket, sans mer
   `UNIQUE(officine_id, cle_idempotence)`, licence active vérifiée avant
   stockage, rejeu idempotent — *vérif : `tests/test_remontee_envoi.py`
   (7 tests), console **44 passed**, racine **441 passed***
-- [ ] **SA-11 (issue #62)** Copie filtrée du journal d'audit
+- [x] **E73 — SA-11 (issue #62) Copie filtrée du journal d'audit** : liste
+  blanche exacte du plan §8.1 dans `serveur/core/file_remontee.py`, colonne
+  `journal.remonte_le` (schéma **v8**) et trigger append-only conservé,
+  `empiler_audit()` et envoi des lignes `audit`, console : schéma **v6**,
+  table `copies_journal` `UNIQUE(officine_id, journal_id)`,
+  `GET /api/journal/{id_public}` en lecture seule — *vérif :
+  `tests/test_remontee_audit.py` (5 tests) +
+  `console/tests/test_remontees_audit.py` (3 tests), console **47 passed**,
+  racine **446 passed***
+- [ ] **SA-12 (issue #63)** Écran console : parc et dernière remontée
 - [ ] **SA-12 (issue #63)** Écran console : parc et dernière remontée
 - [ ] **SA-13 (issue #64)** Paquet de mise à jour signé
 - [ ] **SA-14 (issue #65)** Installation à la fermeture, sauvegarde, retour arrière
