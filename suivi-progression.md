@@ -655,7 +655,7 @@ premier ticket ouvert et non bloqué, une branche et une PR par ticket, sans mer
   supplémentaires : montage des écrans, réception, caissier sans `gerer_acces`,
   raccourcis, création d'un brouillon)*
 
-- [x] **E66 — Caisse : quantité restante et prix toujours visibles** : largeurs
+- [x] **E69 — Caisse : quantité restante et prix toujours visibles** : largeurs
   fixes Code / Nom / Stock / Prix, nom tronqué avec « … » et ligne de détail
   (nom complet, stock, prix, seuil) sous le tableau ; paliers adaptatifs
   **120 / 100 / 88** colonnes, Code masqué sous 88 ; `on_resize` recalcule le
