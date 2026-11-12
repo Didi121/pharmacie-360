@@ -119,7 +119,7 @@ son propre niveau d'accès : menus ET opérations. Liste vide = préréglage du 
 ## Tests et démonstrations
 
 ```bash
-pytest                        # suite complète (360 tests)
+pytest                        # suite complète de la caisse (420 tests)
 python -m scripts.demo        # démo du cœur métier (base temporaire)
 python -m scripts.verifier_tui <nom> <mot_de_passe>   # pilotage auto de l'interface terminal (serveur lancé)
 ```
@@ -141,6 +141,22 @@ La santé et les sauvegardes s'empilent aussi dans la file locale
 
 Détails : `GUIDE-MAINTENANCE.md` (exploitation), `DEPANNAGE.md` (problèmes courants),
 `SECURITE.md` (incidents et règles).
+
+## Console Super admin
+
+La console est un **programme séparé** dans `console/` : sa propre base
+`console/data/console.db`, son propre secret `CONSOLE_SECRET` et le port
+**8100**. Elle n'importe pas `serveur` et ne lit jamais la base de la pharmacie.
+
+```bash
+pip install -r console/requirements.txt
+cp console/.env.example console/.env    # puis changer CONSOLE_SECRET
+python -m console.scripts.creer_operateur sambo 'un-mot-de-passe-solide'
+uvicorn console.main:app --host 127.0.0.1 --port 8100
+cd console && pytest -q                 # tests de la console
+```
+
+Détails : `console/README.md`.
 
 ## Commandes courtes
 

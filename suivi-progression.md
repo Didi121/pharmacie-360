@@ -531,7 +531,12 @@ premier ticket ouvert et non bloqué, une branche et une PR par ticket, sans mer
   vide = aucun socket, lignes conservées ; charge > 64 Ko marquée
   `charge_trop_grosse` et jamais envoyée — *vérif :
   `tests/test_file_remontee.py` (9 tests), suite complète **420 passed***
-- [ ] **SA-06 (issue #57)** Socle de la console
+- [x] **E67 — SA-06 (issue #57) Socle de la console** : dossier `console/`
+  (FastAPI, port 8100, base `console/data/console.db`, secret
+  `CONSOLE_SECRET`), santé exacte `{"etat":"ok","service":"console"}`,
+  table `operateurs` + bcrypt, login JWT et 401 uniforme, script
+  `console.scripts.creer_operateur`, aucun import de `serveur`, CI séparée —
+  *vérif : `console/tests/` (9 tests), suite racine **420 passed***
 - [ ] **SA-07 (issue #58)** Données console : officines, licences, journal
 - [ ] **SA-08 (issue #59)** Authentification mutuelle
 - [ ] **SA-09 (issue #60)** Activation de la licence

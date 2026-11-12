@@ -1,0 +1,7 @@
+[tool.pytest.ini_options]
+# La console est un programme séparé : ses tests ne font pas partie de
+# `testpaths` de la racine. Les lancer depuis le dossier console :
+#   cd console && pytest -q
+# `..` place la racine du dépôt dans sys.path pour importer `console.*`.
+pythonpath = [".."]
+testpaths = ["tests"]
