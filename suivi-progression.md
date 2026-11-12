@@ -588,7 +588,13 @@ premier ticket ouvert et non bloqué, une branche et une PR par ticket, sans mer
   `tests/test_remontee_audit.py` (5 tests) +
   `console/tests/test_remontees_audit.py` (3 tests), console **47 passed**,
   racine **446 passed***
-- [ ] **SA-12 (issue #63)** Écran console : parc et dernière remontée
+- [x] **E74 — SA-12 (issue #63) Écran console : parc et dernière remontée** :
+  `console/routes/officines.py` (`GET /api/officines` et
+  `GET /api/officines/{id_public}`), `console/parc.py` `resume_officines()`,
+  données techniques uniquement, isolation des copies d'audit — *vérif :
+  `console/tests/test_officines.py` (4 tests), console **51 passed**, racine
+  **446 passed***
+- [ ] **SA-13 (issue #64)** Paquet de mise à jour signé
 - [ ] **SA-12 (issue #63)** Écran console : parc et dernière remontée
 - [ ] **SA-13 (issue #64)** Paquet de mise à jour signé
 - [ ] **SA-14 (issue #65)** Installation à la fermeture, sauvegarde, retour arrière

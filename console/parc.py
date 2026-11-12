@@ -7,6 +7,7 @@ aucun client, aucun prix de la caisse.
 from __future__ import annotations
 
 import hashlib
+import json
 import re
 import secrets
 import sqlite3
@@ -94,6 +95,68 @@ def licence_pour_officine(conn: sqlite3.Connection, officine_id: int) -> dict | 
         (int(officine_id),),
     ).fetchone()
     return dict(ligne) if ligne is not None else None
+
+
+def _derniere_remontee(
+    conn: sqlite3.Connection, officine_id: int, type_remontee: str
+) -> dict | None:
+    ligne = conn.execute(
+        "SELECT recu_le, charge_json "
+        "FROM remontees "
+        "WHERE officine_id = ? AND type = ? "
+        "ORDER BY recu_le DESC LIMIT 1",
+        (int(officine_id), type_remontee),
+    ).fetchone()
+    if ligne is None:
+        return None
+    charge = {}
+    try:
+        charge = json.loads(ligne["charge_json"])
+    except Exception:
+        pass
+    return {"recu_le": ligne["recu_le"], "charge": charge}
+
+
+def resume_officines(conn: sqlite3.Connection) -> list[dict]:
+    """Vue technique du parc pour l'écran Super admin.
+
+    Ne renvoie jamais de prix, de client, de patient ni de registre.
+    """
+    officines = lister_officines(conn)
+    resultats = []
+    for off in officines:
+        licence_active = licence_pour_officine(conn, off["id"])
+        sante = _derniere_remontee(conn, off["id"], "sante")
+        sauvegarde = _derniere_remontee(conn, off["id"], "sauvegarde")
+        nb_copies = conn.execute(
+            "SELECT COUNT(*) FROM copies_journal WHERE officine_id = ?",
+            (int(off["id"]),),
+        ).fetchone()[0]
+        resultats.append(
+            {
+                "id_public": off["id_public"],
+                "nom": off["nom"],
+                "ville": off["ville"],
+                "licence": {
+                    "statut": licence_active["statut"] if licence_active else "aucune",
+                    "formule": (
+                        licence_active["formule"] if licence_active else ""
+                    ),
+                    "expire_le": (
+                        licence_active["expire_le"] if licence_active else ""
+                    ),
+                },
+                "derniere_sante": sante["recu_le"] if sante else "",
+                "derniere_sauvegarde": {
+                    "recu_le": sauvegarde["recu_le"] if sauvegarde else "",
+                    "succes": bool(
+                        sauvegarde["charge"].get("succes", 0)
+                    ) if sauvegarde else False,
+                },
+                "nb_copies_journal": nb_copies,
+            }
+        )
+    return resultats
 
 
 def enregistrer_cle_publique(
