@@ -97,6 +97,7 @@ def _reponse(
         "formule": licence["formule"],
         "expire_le": licence["expire_le"],
         "cle_publique_console": cle_publique_console,
+        "cle_publique_publication_console": cles.cle_publique_publication_base64(),
     }
 
 

@@ -22,6 +22,8 @@ La version 7 ajoute ``officine.cle_publique_console`` (SA-09) : clé Ed25519
 de la console épinglée à l'activation, vide avant.
 La version 8 ajoute ``journal.remonte_le`` (SA-11) : horodatage de la remontée
 à la console, vide tant que la ligne n'a pas été copiée.
+La version 9 ajoute ``officine.cle_publique_publication_console`` (SA-14) :
+clé publique de publication des paquets, épinglée à l'activation.
 """
 from __future__ import annotations
 
@@ -29,7 +31,7 @@ import sqlite3
 
 # Version courante du schéma. À incrémenter UNIQUEMENT en ajoutant une
 # migration numérotée ci-dessous — jamais en réécrivant l'historique.
-SCHEMA_VERSION = 8
+SCHEMA_VERSION = 9
 
 
 def lire_version(conn: sqlite3.Connection) -> int:
@@ -212,6 +214,22 @@ def _migration_8(conn: sqlite3.Connection) -> None:
         )
 
 
+def _migration_9(conn: sqlite3.Connection) -> None:
+    """Clé publique de publication de la console (SA-14).
+
+    Épinglée à l'activation pour vérifier les manifestes de mise à jour.
+    """
+    colonnes = {
+        ligne["name"]
+        for ligne in conn.execute("PRAGMA table_info(officine)").fetchall()
+    }
+    if "cle_publique_publication_console" not in colonnes:
+        conn.execute(
+            "ALTER TABLE officine "
+            "ADD COLUMN cle_publique_publication_console TEXT NOT NULL DEFAULT ''"
+        )
+
+
 # Liste ordonnée : l'indice 0 = migration vers la version 1, etc.
 _MIGRATIONS = (
     _migration_1,
@@ -222,6 +240,7 @@ _MIGRATIONS = (
     _migration_6,
     _migration_7,
     _migration_8,
+    _migration_9,
 )
 
 

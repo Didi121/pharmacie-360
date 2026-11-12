@@ -7,6 +7,29 @@
 
 ---
 
+## Séance du 2026-11-12 — Super admin, ticket SA-14 : installation à la fermeture, sauvegarde, retour arrière
+
+**Ce qui a été fait (SA-14, issue #65)** :
+- `serveur/core/mise_a_jour.py` : protocole complet de mise à jour
+  (téléchargement signé, vérification empreinte/signature, sauvegarde hors
+  rotation, extraction, migrations, basculement `courant`, vérification de
+  santé, retour arrière automatique).
+- `serveur/core/activation.py` + `console/activation.py` : transmission et
+  épinglage de `cle_publique_publication_console` à l'activation.
+- `serveur/core/schema.sql` + `serveur/core/migrations.py` : schéma serveur
+  **v9**, colonne `officine.cle_publique_publication_console`.
+- `serveur/api/routes/maj.py` : `POST /api/maj/installer` (bouton
+  « Installer maintenant »), protégé par `gerer_acces`.
+- `serveur/main.py` : enregistrement du routeur maj.
+- Tests : `tests/test_mise_a_jour.py` (14 tests) + mise à jour des tests
+  d'activation pour la clé de publication.
+
+**Vérification** : console **61 passed**, suite racine **460 passed**.
+
+**Suite** : SA-15 (#66) compte-rendu de mise à jour.
+
+---
+
 ## Séance du 2026-11-12 — Super admin, ticket SA-13 : paquet de mise à jour signé
 
 **Ce qui a été fait (SA-13, issue #64)** :

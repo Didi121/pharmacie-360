@@ -115,12 +115,13 @@ def _port_libre() -> int:
         return int(prise.getsockname()[1])
 
 
-def _environ_console(base: Path, cle: Path) -> dict:
+def _environ_console(base: Path, cle: Path, publication: Path) -> dict:
     env = os.environ.copy()
     env.update(
         {
             "CONSOLE_BASE": str(base),
             "CONSOLE_CLE_PRIVEE": str(cle),
+            "CONSOLE_CLE_PUBLICATION": str(publication),
             "CONSOLE_MODE": "dev",
             "CONSOLE_SECRET": SECRET_CONSOLE,
             "CONSOLE_COUT_BCRYPT": "4",
@@ -131,7 +132,7 @@ def _environ_console(base: Path, cle: Path) -> dict:
 
 
 @contextmanager
-def _console_demarree(base: Path, cle: Path):
+def _console_demarree(base: Path, cle: Path, publication: Path):
     """Démarre une console uvicorn temporaire et attend /api/sante."""
     port = _port_libre()
     url = f"http://127.0.0.1:{port}"
@@ -150,7 +151,7 @@ def _console_demarree(base: Path, cle: Path):
             "warning",
         ],
         cwd=str(RACINE),
-        env=_environ_console(base, cle),
+        env=_environ_console(base, cle, publication),
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         text=True,
@@ -186,8 +187,10 @@ def console(tmp_path_factory):
     dossier = tmp_path_factory.mktemp("console-sa09")
     base = dossier / "console.db"
     cle = dossier / "cles" / "console.key"
-    with _console_demarree(base, cle) as url:
-        yield {"url": url, "base": base, "cle": cle}
+    publication = dossier / "cles" / "publication.key"
+    console_cles.charger_ou_creer_cle_publication(publication)
+    with _console_demarree(base, cle, publication) as url:
+        yield {"url": url, "base": base, "cle": cle, "publication": publication}
 
 
 def _licence_console(console: dict, nom: str = "Ancien nom") -> tuple[str, str]:
@@ -279,10 +282,12 @@ def test_migration_v6_vers_v7_ajoute_cle_publique_console(tmp_path):
             for ligne in conn.execute("PRAGMA table_info(officine)").fetchall()
         }
         assert "cle_publique_console" in colonnes
+        assert "cle_publique_publication_console" in colonnes
         ligne = conn.execute("SELECT * FROM officine").fetchone()
         assert ligne["nom"] == "Ancienne officine"
         assert ligne["ville"] == "Cotonou"
         assert ligne["cle_publique_console"] == ""
+        assert ligne["cle_publique_publication_console"] == ""
     finally:
         conn.close()
 
@@ -445,12 +450,14 @@ def test_activation_heureuse_et_rejeu_idempotent(client, console, monkeypatch):
     assert reponse.status_code == 200, reponse.text
     corps = reponse.json()
     cle_console = console_cles.cle_publique_base64(console["cle"])
+    cle_publication = console_cles.cle_publique_publication_base64(console["publication"])
     assert corps == {
         "id_public": id_public_local,
         "statut": "active",
         "formule": "essai",
         "expire_le": "2027-11-12",
         "cle_publique_console": cle_console,
+        "cle_publique_publication_console": cle_publication,
     }
 
     conn = base_donnees.connexion()
@@ -458,6 +465,7 @@ def test_activation_heureuse_et_rejeu_idempotent(client, console, monkeypatch):
         identite = officine.lire_officine(conn)
         locale = licence.lire_licence(conn)
         assert identite["cle_publique_console"] == cle_console
+        assert identite["cle_publique_publication_console"] == cle_publication
         assert identite["id_public"] == id_public_local
         assert locale["statut"] == "active"
         assert locale["formule"] == "essai"
@@ -607,6 +615,7 @@ def test_rejeu_ne_remplace_pas_la_cle_console_deja_epinglee(
                 "formule": "essai",
                 "expire_le": "2027-11-12",
                 "cle_publique_console": cle_differente,
+                "cle_publique_publication_console": console_cles.cle_publique_publication_base64(),
             }
 
     class ClientFaux:
