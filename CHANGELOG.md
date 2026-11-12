@@ -9,6 +9,27 @@
 
 ## À venir (non publié)
 
+### 0.20.7 — Paquet de mise à jour signé (2026-11-12)
+- **📦 Archive signée** : `console/paquets.py` construit un `.tar.gz` du code
+  en excluant `.git`, `.venv`, `.env`, `serveur/data/`, `console/data/`,
+  `*.db`, `captures/`. Un manifeste JSON contient version, schéma cible,
+  empreinte SHA-256 et notes ; il est signé avec la clé de publication
+  Ed25519 dédiée (`console/data/cles/publication.key`, distincte de la clé
+  de session des opérateurs).
+- **🗃️ Table `paquets`** (schéma console **v7**) : version unique, empreinte,
+  signature, notes, date de publication, date de retrait.
+- **🔑 API opérateur** : `POST /api/paquets` (publier), `GET /api/paquets`
+  (liste), `POST /api/paquets/{version}/retirer`. Chaque action est
+  journalisée dans `journal_console`.
+- **📥 API officine** : `GET /api/paquets/{version}/telecharger`, protégée par
+  la signature Ed25519 de l'officine, l'horodatage, le nonce anti-rejeu et
+  la licence active. Renvoie manifeste + archive encodée en base64.
+- **🛡️ Vérification** : empreinte et signature sont revérifiées à chaque
+  téléchargement ; archive modifiée → 500, paquet retiré → 410, signature
+  fausse ou licence inactive → 401.
+- **🧪 Tests** : `console/tests/test_paquets.py` (10 tests). Console
+  **61 passed**, racine **446 passed**.
+
 ### 0.20.6 — Écran console : parc et dernière remontée (2026-11-12)
 - **🖥️ Écran Super admin** : routes `GET /api/officines` et
   `GET /api/officines/{id_public}` protégées par jeton opérateur.

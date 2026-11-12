@@ -7,6 +7,32 @@
 
 ---
 
+## Séance du 2026-11-12 — Super admin, ticket SA-13 : paquet de mise à jour signé
+
+**Ce qui a été fait (SA-13, issue #64)** :
+- `console/config.py` : `CONSOLE_CLE_PUBLICATION` et `CONSOLE_DOSSIER_PAQUETS`
+  (clé dédiée et dossier de stockage) ; `CONSOLE_RACINE_CODE` surchargeable.
+- `console/cles.py` : création/chargement de la clé de publication Ed25519 et
+  export de sa clé publique.
+- `console/paquets.py` : construction de l'archive `.tar.gz` avec exclusions,
+  manifeste JSON signé, empreinte SHA-256, helpers `lister_paquets`,
+  `obtenir_paquet`, `retirer_paquet`, vérification de la signature et de
+  l'empreinte.
+- `console/schema.sql` + `console/base_donnees.py` : schéma console **v7**,
+  table `paquets` avec `version` UNIQUE et `retire_le`.
+- `console/routes/paquets.py` : `POST /api/paquets`, `GET /api/paquets`,
+  `POST /api/paquets/{version}/retirer` (opérateur) ;
+  `GET /api/paquets/{version}/telecharger` (officine signée, licence active).
+- `console/main.py` : enregistrement du routeur paquets.
+- Tests : `console/tests/test_paquets.py` (10 tests) + mise à jour des tests
+  de migration console pour v7.
+
+**Vérification** : console **61 passed**, suite racine **446 passed**.
+
+**Suite** : SA-14 (#65) installation à la fermeture.
+
+---
+
 ## Séance du 2026-11-12 — Super admin, ticket SA-12 : écran console, parc et dernière remontée
 
 **Ce qui a été fait (SA-12, issue #63)** :
