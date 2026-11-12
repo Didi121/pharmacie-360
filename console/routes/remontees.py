@@ -1,15 +1,15 @@
-"""Réception des remontées signées (SA-10).
+"""Réception des remontées signées (SA-10, SA-11).
 
-La console ne stocke que les remontées autorisées : pour ce ticket, les types
-``sante`` et ``sauvegarde`` d'une officine dont la licence est active et non
-expirée. Une même clé d'idempotence ne crée qu'une seule ligne ; le rejeu
-renvoie la même réponse 200.
+La console ne stocke que les remontées autorisées : ``sante``, ``sauvegarde`` et
+``audit`` (liste blanche du plan §8.1) d'une officine dont la licence est active
+et non expirée. Une même clé d'idempotence ne crée qu'une seule ligne ; le
+rejeu renvoie la même réponse 200.
 
 En-têtes attendus :
 
 - ``X-Officine-Id`` : UUID public de l'officine ;
 - ``X-Horodatage`` : secondes Unix ;
-- ``X-Nonce`` : UUID ;
+- ``X-Nnonce`` : UUID ;
 - ``X-Signature`` : signature Ed25519 base64 de la chaîne canonique.
 
 La réponse porte ``X-Signature-Console``, calculée avec les mêmes méthode,
@@ -28,12 +28,13 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from .. import cles, nonces, parc, signature
 from ..base_donnees import transaction
 from ..dependances import obtenir_connexion
+from .auth import operateur_courant
 
 routeur = APIRouter(prefix="/api", tags=["remontées"])
 
 MESSAGE_401 = signature.MESSAGE_401
 MESSAGE_LICENCE = "Licence suspendue."
-TYPES_SA10: tuple[str, ...] = ("sante", "sauvegarde")
+TYPES_ACCEPTES: tuple[str, ...] = ("sante", "sauvegarde", "audit")
 
 
 def _entete(request: Request, nom: str) -> str:
@@ -44,6 +45,63 @@ def _entete(request: Request, nom: str) -> str:
             detail=MESSAGE_401,
         )
     return valeur
+
+
+def _enregistrer_remontee(
+    conn: sqlite3.Connection,
+    *,
+    officine_id: int,
+    cle_idempotence: str,
+    type_remontee: str,
+    corps: bytes,
+    empreinte_corps: str,
+) -> None:
+    try:
+        conn.execute(
+            "INSERT INTO remontees "
+            "(officine_id, cle_idempotence, type, charge_json, empreinte_corps) "
+            "VALUES (?, ?, ?, ?, ?)",
+            (
+                int(officine_id),
+                cle_idempotence,
+                type_remontee,
+                corps.decode("utf-8"),
+                empreinte_corps,
+            ),
+        )
+    except sqlite3.IntegrityError:
+        # Rejeu : la remontée existe déjà.
+        pass
+
+
+def _enregistrer_copie_journal(
+    conn: sqlite3.Connection,
+    *,
+    officine_id: int,
+    charge: dict,
+) -> None:
+    journal_id = charge.get("journal_id")
+    if not isinstance(journal_id, int):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Le journal_id doit être un entier.",
+        )
+    try:
+        conn.execute(
+            "INSERT INTO copies_journal "
+            "(officine_id, journal_id, auteur, action, details) "
+            "VALUES (?, ?, ?, ?, ?)",
+            (
+                int(officine_id),
+                journal_id,
+                str(charge.get("auteur", "")),
+                str(charge.get("action", "")),
+                str(charge.get("details", "")),
+            ),
+        )
+    except sqlite3.IntegrityError:
+        # Rejeu : la copie existe déjà.
+        pass
 
 
 @routeur.post("/remontees")
@@ -126,7 +184,7 @@ async def recevoir_remontee(
         )
 
     type_remontee = str(charge.get("type", "")).strip()
-    if type_remontee not in TYPES_SA10:
+    if type_remontee not in TYPES_ACCEPTES:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail=f"Type de remontée non accepté : {type_remontee!r}.",
@@ -154,22 +212,19 @@ async def recevoir_remontee(
             )
         nonces.purger(conn, maintenant)
 
-        try:
-            conn.execute(
-                "INSERT INTO remontees "
-                "(officine_id, cle_idempotence, type, charge_json, empreinte_corps) "
-                "VALUES (?, ?, ?, ?, ?)",
-                (
-                    int(officine["id"]),
-                    cle_idempotence,
-                    type_remontee,
-                    corps.decode("utf-8"),
-                    empreinte_corps,
-                ),
+        if type_remontee == "audit":
+            _enregistrer_copie_journal(
+                conn, officine_id=int(officine["id"]), charge=charge
             )
-        except sqlite3.IntegrityError:
-            # Rejeu : la remontée existe déjà, on renvoie la même réponse 200.
-            pass
+        else:
+            _enregistrer_remontee(
+                conn,
+                officine_id=int(officine["id"]),
+                cle_idempotence=cle_idempotence,
+                type_remontee=type_remontee,
+                corps=corps,
+                empreinte_corps=empreinte_corps,
+            )
 
     corps_reponse = json.dumps(
         {"recu": True, "cle_idempotence": cle_idempotence},
@@ -189,3 +244,24 @@ async def recevoir_remontee(
         media_type="application/json",
         headers={"X-Signature-Console": signature_reponse},
     )
+
+
+@routeur.get("/journal/{id_public}")
+def lire_journal_officine(
+    id_public: str,
+    conn: sqlite3.Connection = Depends(obtenir_connexion),
+    _operateur: dict = Depends(operateur_courant),
+) -> list[dict]:
+    """Copies filtrées du journal d'une officine (lecture seule)."""
+    officine = parc.obtenir_officine(conn, id_public)
+    if officine is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Officine inconnue.",
+        )
+    lignes = conn.execute(
+        "SELECT id, journal_id, auteur, action, details, recu_le "
+        "FROM copies_journal WHERE officine_id = ? ORDER BY recu_le DESC",
+        (int(officine["id"]),),
+    ).fetchall()
+    return [dict(ligne) for ligne in lignes]

@@ -1,8 +1,9 @@
--- Console Super admin — schéma v5 (SA-06 → SA-10).
+-- Console Super admin — schéma v6 (SA-06 → SA-11).
 --
 -- Une base neuve, séparée de celle de la pharmacie. Aucune table « au cas où » :
--- opérateurs, officines, licences, journal, nonces et remontées acceptées.
--- Pas de ventes, de clients, de prix ni de registre des stupéfiants.
+-- opérateurs, officines, licences, journal, nonces, remontées et copies du
+-- journal d'audit. Pas de ventes, de clients, de prix ni de registre des
+-- stupéfiants.
 CREATE TABLE IF NOT EXISTS operateurs (
     id                INTEGER PRIMARY KEY AUTOINCREMENT,
     nom_utilisateur   TEXT NOT NULL UNIQUE,
@@ -88,3 +89,20 @@ CREATE TABLE IF NOT EXISTS remontees (
 
 CREATE INDEX IF NOT EXISTS remontees_officine
     ON remontees (officine_id, type);
+
+-- Copies filtrées du journal d'audit des officines (SA-11). Seules les actions
+-- de la liste blanche du plan §8.1 y figurent. La contrainte UNIQUE garantit
+-- qu'une même ligne de journal local ne produit qu'une seule copie console.
+CREATE TABLE IF NOT EXISTS copies_journal (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    officine_id INTEGER NOT NULL REFERENCES officines(id),
+    journal_id  INTEGER NOT NULL,        -- identifiant local dans la base officine
+    auteur      TEXT NOT NULL DEFAULT '',
+    action      TEXT NOT NULL,
+    details     TEXT NOT NULL DEFAULT '',
+    recu_le     TEXT NOT NULL DEFAULT (datetime('now')),
+    UNIQUE (officine_id, journal_id)
+);
+
+CREATE INDEX IF NOT EXISTS copies_journal_officine
+    ON copies_journal (officine_id, recu_le);

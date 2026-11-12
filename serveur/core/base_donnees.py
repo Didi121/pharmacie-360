@@ -122,6 +122,7 @@ CREATE TABLE journal_nouvelle (
     details          TEXT NOT NULL DEFAULT '',
     avant            INTEGER,
     apres            INTEGER,
+    remonte_le       TEXT NOT NULL DEFAULT '',
     cree_le          TEXT NOT NULL DEFAULT (datetime('now'))
 );
 """
@@ -189,9 +190,9 @@ def _migrations(conn: sqlite3.Connection) -> None:
             conn.execute(DDL_JOURNAL_NOUVEAU)
             conn.execute(
                 "INSERT INTO journal_nouvelle "
-                "(id, utilisateur_id, utilisateur_nom, action, details, avant, apres, cree_le) "
+                "(id, utilisateur_id, utilisateur_nom, action, details, avant, apres, remonte_le, cree_le) "
                 "SELECT j.id, j.utilisateur_id, COALESCE(u.nom_utilisateur, ''), "
-                "j.action, j.details, j.avant, j.apres, j.cree_le "
+                "j.action, j.details, j.avant, j.apres, '', j.cree_le "
                 "FROM journal j LEFT JOIN utilisateurs u ON u.id = j.utilisateur_id"
             )
             conn.execute("DROP TABLE journal")

@@ -36,7 +36,7 @@ TYPES_REMONTEE: tuple[str, ...] = (
     "mise_a_jour",
     "maintenance",
 )
-TYPES_ENVOI: tuple[str, ...] = ("sante", "sauvegarde")
+TYPES_ENVOI: tuple[str, ...] = ("sante", "sauvegarde", "audit")
 TAILLE_MAX_CHARGE = 64 * 1024  # 64 Ko par ligne, en octets UTF-8.
 CODES_ERREUR: tuple[str, ...] = (
     "",
@@ -46,6 +46,35 @@ CODES_ERREUR: tuple[str, ...] = (
     "licence_suspendue",
 )
 CODE_CHARGE_TROP_GROSSE = "charge_trop_grosse"
+
+# Liste blanche exacte du plan §8.1 : seules ces actions d'audit partent vers
+# la console sans consentement explicite. Aucune vente, aucun client, aucun
+# prix, aucune ligne du registre des stupéfiants.
+LISTE_BLANCHE_AUDIT: tuple[str, ...] = (
+    "connexion",
+    "deconnexion",
+    "creation_compte",
+    "definition_modules",
+    "definition_permissions",
+    "activation_compte",
+    "desactivation_compte",
+    "changement_mot_de_passe",
+    "reinitialisation_mot_de_passe",
+    "ajout_forme",
+    "identite_officine",
+    "licence_enregistree",
+    "licence_activee",
+    "licence_suspendue",
+    "sauvegarde",
+    "mise_a_jour_demarree",
+    "mise_a_jour_reussie",
+    "mise_a_jour_echec",
+    "mise_a_jour_retour_arriere",
+    "ouverture_acces_maintenance",
+    "fermeture_acces_maintenance",
+    "consentement_accorde",
+    "consentement_revoque",
+)
 
 # Délais de réessai après un échec (en secondes). Le i-ème échec utilise
 # DELAIS_REESSAI[min(i - 1, len(...) - 1)] : 30 s, 2 min, 10 min, 1 h, 6 h.
@@ -177,6 +206,46 @@ def compter_bloquees(conn: sqlite3.Connection) -> int:
     )
 
 
+def empiler_audit(conn: sqlite3.Connection) -> int:
+    """Empile dans la file les lignes du journal autorisées et non encore remontées.
+
+    Seules les actions de ``LISTE_BLANCHE_AUDIT`` sont copiées. Une ligne déjà
+    empilée (``remonte_le`` non vide) est ignorée : la file locale gère les
+    réessais.
+
+    Renvoie le nombre de lignes empilées.
+    """
+    placeholders = ",".join("?" for _ in LISTE_BLANCHE_AUDIT)
+    lignes = conn.execute(
+        f"SELECT * FROM journal "
+        f"WHERE remonte_le = '' AND action IN ({placeholders}) "
+        f"ORDER BY id",
+        tuple(LISTE_BLANCHE_AUDIT),
+    ).fetchall()
+
+    empilees = 0
+    with transaction(conn):
+        for ligne in lignes:
+            journal_id = int(ligne["id"])
+            cle_idempotence = uuid.uuid5(
+                uuid.NAMESPACE_OID, f"audit-{journal_id}"
+            )
+            charge = {
+                "journal_id": journal_id,
+                "auteur": ligne["utilisateur_nom"] or "",
+                "action": ligne["action"],
+                "details": ligne["details"] or "",
+                "cree_le": ligne["cree_le"],
+            }
+            empiler_sans_commit(conn, "audit", charge, cle_idempotence=cle_idempotence)
+            conn.execute(
+                "UPDATE journal SET remonte_le = 'en_file' WHERE id = ?",
+                (journal_id,),
+            )
+            empilees += 1
+    return empilees
+
+
 def _prochaine_tentative(tentatives: int, reference: datetime) -> str:
     """Calcule l'heure du prochain essai après un échec."""
     index = min(tentatives, len(DELAIS_REESSAI)) - 1
@@ -239,6 +308,26 @@ def _suspendre_licence_locale(conn: sqlite3.Connection) -> None:
         )
 
 
+def _marquer_journal_remonte(
+    conn: sqlite3.Connection, charge_json: str, reference_iso: str
+) -> None:
+    """Marque la ligne de journal correspondante comme remontée avec succès."""
+    try:
+        charge = json.loads(charge_json)
+    except json.JSONDecodeError:
+        return
+    if not isinstance(charge, dict):
+        return
+    journal_id = charge.get("journal_id")
+    if not isinstance(journal_id, int):
+        return
+    with transaction(conn):
+        conn.execute(
+            "UPDATE journal SET remonte_le = ? WHERE id = ?",
+            (reference_iso, journal_id),
+        )
+
+
 def envoyer_file(conn: sqlite3.Connection) -> dict:
     """Envoie la file vers la console quand tout est prêt.
 
@@ -249,10 +338,11 @@ def envoyer_file(conn: sqlite3.Connection) -> dict:
       épinglée ;
     - la licence locale est ``active``.
 
-    Les lignes ``sante`` et ``sauvegarde`` non bloquées et dont l'heure de
-    prochaine tentative est atteinte sont envoyées une par une. Un échec réseau
-    ou une réponse non vérifiée laisse la ligne en place et programme le prochain
-    essai. Un 401 "Licence suspendue" met aussi la licence locale en ``suspendue``.
+    Les lignes ``sante``, ``sauvegarde`` et ``audit`` non bloquées et dont l'heure
+    de prochaine tentative est atteinte sont envoyées une par une. Un échec
+    réseau ou une réponse non vérifiée laisse la ligne en place et programme le
+    prochain essai. Un 401 "Licence suspendue" met aussi la licence locale en
+    ``suspendue``.
     """
     restantes = compter_en_attente(conn)
     bloquees = compter_bloquees(conn)
@@ -303,13 +393,14 @@ def envoyer_file(conn: sqlite3.Connection) -> dict:
 
     lignes = conn.execute(
         "SELECT * FROM file_remontee "
-        "WHERE envoye_le = '' AND type IN (?, ?) "
+        "WHERE envoye_le = '' AND type IN (?, ?, ?) "
         "AND derniere_erreur_code != ? "
         "AND (prochaine_tentative = '' OR prochaine_tentative <= ?) "
         "ORDER BY id LIMIT 50",
         (
             TYPES_ENVOI[0],
             TYPES_ENVOI[1],
+            TYPES_ENVOI[2],
             CODE_CHARGE_TROP_GROSSE,
             reference_iso,
         ),
@@ -360,6 +451,8 @@ def envoyer_file(conn: sqlite3.Connection) -> dict:
                     reponse.content,
                 ):
                     _marquer_succes(conn, ligne, reference_iso)
+                    if ligne["type"] == "audit":
+                        _marquer_journal_remonte(conn, ligne["charge_json"], reference_iso)
                     envoyees += 1
                 else:
                     _marquer_echec(conn, ligne, reference_iso, "envoi_refuse")

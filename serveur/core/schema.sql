@@ -313,6 +313,7 @@ CREATE TABLE IF NOT EXISTS journal (                 -- piste d'audit
     details          TEXT NOT NULL DEFAULT '',
     avant            INTEGER,                          -- ancienne quantité de stock (NULL si non pertinent)
     apres            INTEGER,                          -- nouvelle quantité de stock (NULL si non pertinent)
+    remonte_le       TEXT NOT NULL DEFAULT '',         -- horodatage UTC quand la ligne a été remontée à la console
     cree_le          TEXT NOT NULL DEFAULT (datetime('now'))
 );
 -- Aucune clé étrangère sur utilisateur_id : supprimer un compte ne change

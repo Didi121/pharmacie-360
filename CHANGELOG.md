@@ -9,6 +9,28 @@
 
 ## À venir (non publié)
 
+### 0.20.5 — Copie filtrée du journal d'audit (2026-11-12)
+- **📋 Liste blanche** : constante `file_remontee.LISTE_BLANCHE_AUDIT` avec les
+  23 actions exactes du plan §8.1. Les actions métier (`vente`,
+  `annulation_vente`, `ajout_client`, `modification_medicament`, …) ne créent
+  **aucune** ligne de file ; le registre des stupéfiants n'est jamais lu.
+- **🗃️ Table locale** : colonne `journal.remonte_le` (schéma **v8**) pour
+  savoir quelles lignes ont déjà été empilées. Le trigger append-only du
+  journal reste intact : on ne peut modifier aucune ligne d'audit.
+- **📤 Empilement** : `file_remontee.empiler_audit(conn)` copie dans la file
+  locale les lignes blanches non encore remontées, avec `journal_id`, auteur,
+  action, détails et horodatage.
+- **📥 Console** : table `copies_journal` (schéma console **v6**),
+  `UNIQUE(officine_id, journal_id)` ; `POST /api/remontees` accepte le type
+  `audit` et stocke la copie. Rejeu idempotent.
+- **🔁 Envoi** : `envoyer_file()` envoie aussi les lignes `audit` signées,
+  vérifie la réponse et marque `journal.remonte_le` après succès.
+- **🛡️ Lecture seule** : `GET /api/journal/{id_public}` renvoie les copies
+  d'une officine, protégée par jeton opérateur ; aucune route DELETE/PUT.
+- **🧪 Tests** : `tests/test_remontee_audit.py` (5 tests) et
+  `console/tests/test_remontees_audit.py` (3 tests). Console **47 passed**,
+  racine **446 passed**.
+
 ### 0.20.4 — Remontée de la santé et des sauvegardes (2026-11-12)
 - **📡 Envoi signé** : `serveur/core/file_remontee.py` envoie les remontées
   `sante` et `sauvegarde` vers `POST /api/remontees` de la console quand
