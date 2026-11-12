@@ -7,6 +7,53 @@
 
 ---
 
+## Séance du 2026-11-12 — Super admin, ticket SA-08 : authentification mutuelle
+
+**Ce qui a été fait (SA-08, issue #59)** :
+- `console/signature.py` : chaîne canonique de cinq lignes (méthode, chemin,
+  horodatage, nonce, SHA-256 hex du corps brut), signature **Ed25519** en
+  base64 standard, vérification et fenêtre d'horloge de ±5 minutes.
+- `console/cles.py` : clé privée de la console en fichier de 32 octets bruts
+  `console/data/cles/console.key` (droits `0600`, dossier `0700`, créé au
+  premier usage), encodage/décodage base64 de la clé publique.
+- Schéma console **v3** : colonne `officines.cle_publique` (base64, vide
+  avant activation) et table `nonces` (clé primaire `officine_id` + `nonce`,
+  `vu_le`, purge après 24 h). Migration idempotente depuis la v2.
+- `POST /api/remontees` : vérifie l'horodatage, la clé publique épinglée, la
+  signature et le nonce, puis signe la réponse `{"recu":true}` dans
+  `X-Signature-Console`. **401 uniforme** pour tous les refus.
+- `console/requirements.txt` : `cryptography>=43` côté console seulement.
+
+**Décisions prises** :
+- La chaîne canonique n'ajoute **pas** de fin de ligne après l'empreinte ; le
+  vecteur figé de `console/tests/test_signature.py` fait foi pour SA-09.
+- Les en-têtes `X-Horodatage` et `X-Nonce` entrent dans la chaîne **tels
+  qu'envoyés** ; le nonce est stocké sous forme UUID canonique pour l'unicité.
+- La réponse est signée avec les mêmes méthode, chemin, horodatage et nonce
+  que la requête, et l'empreinte du corps de la réponse : l'officine peut
+  vérifier avec les valeurs qu'elle vient d'envoyer.
+- Le nonce n'est inséré qu'après validation de la signature : une tentative
+  falsifiée ne peut pas consommer le nonce d'une requête légitime.
+- Une clé publique déjà épinglée ne peut pas être remplacée silencieusement :
+  la même clé est idempotente, une autre est refusée. SA-09 appliquera cette
+  règle à l'activation.
+- `base_donnees.connexion` ouvre SQLite avec `check_same_thread=False` : les
+  dépendances et routes synchrones de FastAPI peuvent s'exécuter dans deux
+  threads du pool, sans usage concurrent de la connexion.
+- Aucune clé privée réelle n'est versionnée : le vecteur utilise une graine
+  factice de 32 octets, et `console/data/cles/` est ignoré par git.
+
+**Vérification** : 15 tests dédiés dans `console/tests/test_signature.py`
+(vecteur canonique et signature figés, requête 200 et réponse vérifiable,
+corps modifié, nonce rejoué, horodatage ±10 min, mauvaise clé, officine sans
+clé, clé `0600`, purge 24 h, migration v2 → v3, racine sans `cryptography`).
+Console **32 passed**, suite racine **420 passed**.
+
+**Suite** : SA-09 (#60) activation de la licence, avec `cryptography` côté
+officine et la même chaîne canonique.
+
+---
+
 ## Séance du 2026-11-12 — Super admin, ticket SA-06 : socle de la console
 
 **Ce qui a été fait (SA-06, issue #57)** :

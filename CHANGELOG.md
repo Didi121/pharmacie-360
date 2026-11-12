@@ -9,6 +9,31 @@
 
 ## À venir (non publié)
 
+### 0.20.2 — Console : authentification mutuelle (2026-11-12)
+- **🔏 Messages signés** : `console/signature.py` implémente la chaîne
+  canonique du plan §7.2 — méthode, chemin, horodatage Unix, nonce UUID et
+  empreinte SHA-256 du corps brut, cinq lignes UTF-8 sans fin de ligne
+  ajoutée. Signatures **Ed25519** en base64 standard.
+- **🗝️ Clés** : `console/cles.py` crée la clé privée de la console au premier
+  usage dans `console/data/cles/console.key` (32 octets bruts, droits
+  `0600`, dossier `0700`, chemin ignoré par git) ; la clé publique est
+  encodée en base64 pour être épinglée sur une officine, sans remplacement
+  silencieux.
+- **🚫 Anti-rejeu** : table `nonces` (clé primaire `officine_id` + `nonce`,
+  oubli après 24 h) ; un nonce n'est consommé qu'après une signature valide.
+- **📥 Remontées** : `POST /api/remontees` refuse d'un **401 uniforme** si
+  l'horloge s'écarte de plus de 5 minutes, si le nonce est rejoué, si la clé
+  publique ne correspond pas ou si le corps est modifié. La réponse `200`
+  `{"recu":true}` porte `X-Signature-Console`.
+- **🗃️ Base** : schéma console **v3** — `officines.cle_publique` et table
+  `nonces`, migration idempotente depuis la v2.
+- **📦 Dépendance** : `cryptography>=43` dans `console/requirements.txt`
+  **uniquement** ; la racine reste sans cette dépendance jusqu'à SA-09.
+- **🧪 Tests** : 15 tests dédiés avec vecteur figé (chaîne canonique et
+  signature attendues), dont corps modifié, nonce rejoué, horodatage ±10 min,
+  mauvaise clé, clé privée `0600` et migration v2 → v3 ; console
+  **32 passed**, racine **420 passed**.
+
 ### 0.20.1 — Console : officines, licences et journal (2026-11-12)
 - **🏥 Parc d'officines** : table `officines` (`id_public` UUID UNIQUE choisi
   par l'officine, nom, date) ; fonctions de création et de liste. Aucune

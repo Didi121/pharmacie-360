@@ -12,7 +12,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from . import __version__, base_donnees, config
-from .routes import auth
+from .routes import auth, remontees
 
 
 @asynccontextmanager
@@ -38,3 +38,4 @@ def sante() -> dict:
 
 
 app.include_router(auth.routeur)
+app.include_router(remontees.routeur)

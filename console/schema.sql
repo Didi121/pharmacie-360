@@ -1,8 +1,8 @@
--- Console Super admin — schéma v2 (SA-06, SA-07).
+-- Console Super admin — schéma v3 (SA-06, SA-07, SA-08).
 --
 -- Une base neuve, séparée de celle de la pharmacie. Aucune table « au cas où » :
--- opérateurs, officines, licences et journal. Pas de ventes, de clients, de
--- prix ni de registre des stupéfiants.
+-- opérateurs, officines, licences, journal et nonces. Pas de ventes, de clients,
+-- de prix ni de registre des stupéfiants.
 CREATE TABLE IF NOT EXISTS operateurs (
     id                INTEGER PRIMARY KEY AUTOINCREMENT,
     nom_utilisateur   TEXT NOT NULL UNIQUE,
@@ -12,10 +12,11 @@ CREATE TABLE IF NOT EXISTS operateurs (
 );
 
 CREATE TABLE IF NOT EXISTS officines (
-    id        INTEGER PRIMARY KEY AUTOINCREMENT,
-    id_public TEXT NOT NULL UNIQUE,            -- UUID choisi par l'officine
-    nom       TEXT NOT NULL,
-    cree_le   TEXT NOT NULL DEFAULT (datetime('now'))
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    id_public    TEXT NOT NULL UNIQUE,          -- UUID choisi par l'officine
+    nom          TEXT NOT NULL,
+    cle_publique TEXT NOT NULL DEFAULT '',     -- base64 Ed25519, vide avant activation
+    cree_le      TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
 CREATE TABLE IF NOT EXISTS licences (
@@ -32,6 +33,18 @@ CREATE TABLE IF NOT EXISTS licences (
 
 CREATE INDEX IF NOT EXISTS licences_officine
     ON licences (officine_id);
+
+-- Nonces déjà vus, par officine. La clé primaire composite rend le rejeu
+-- impossible même si deux requêtes arrivent en même temps. `vu_le` est un
+-- horodatage Unix (secondes) ; les lignes de plus de 24 h sont purgées.
+CREATE TABLE IF NOT EXISTS nonces (
+    officine_id INTEGER NOT NULL REFERENCES officines(id),
+    nonce       TEXT NOT NULL,
+    vu_le       INTEGER NOT NULL,
+    PRIMARY KEY (officine_id, nonce)
+);
+
+CREATE INDEX IF NOT EXISTS nonces_vu_le ON nonces (vu_le);
 
 -- Journal des gestes du Super admin. Le nom de l'opérateur est copié dans la
 -- ligne : la suppression d'un compte ne réécrit pas l'historique.

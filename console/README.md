@@ -29,6 +29,53 @@ La clé `P360-XXXX-XXXX-XXXX` s'affiche **une seule fois**. La base ne garde
 que son empreinte SHA-256 et ses 4 derniers caractères ; le journal
 `journal_console` est append-only (aucun UPDATE ni DELETE).
 
+## Remontées signées (SA-08)
+
+`POST /api/remontees` n'accepte que les requêtes dont la signature Ed25519,
+l'horodatage et le nonce sont valides. Aucune donnée métier n'est encore
+stockée : SA-10 ouvrira la boîte de réception.
+
+En-têtes attendus :
+
+| En-tête | Contenu |
+|---|---|
+| `X-Officine-Id` | UUID public de l'officine |
+| `X-Horodatage` | secondes Unix |
+| `X-Nonce` | UUID, unique par officine |
+| `X-Signature` | signature Ed25519 **base64 standard** |
+
+La signature porte sur cinq lignes UTF-8, sans espace superflu et **sans fin de
+ligne ajoutée** :
+
+```
+POST
+/api/remontees
+1700000000
+6f0c3e1a-7b2d-4e5f-9a1c-2d3e4f5a6b7c
+<hex sha256 du corps brut>
+```
+
+La console refuse d'un **401 uniforme** si l'horloge s'écarte de plus de
+5 minutes, si le nonce a déjà été vu pour cette officine, si la clé publique ne
+correspond pas ou si le corps a été modifié. Le nonce n'est consommé qu'après
+une signature valide ; il est oublié après 24 heures.
+
+La réponse `200` (`{"recu":true}`) porte `X-Signature-Console`, calculée de la
+même façon avec les en-têtes de la requête (même méthode, même chemin, même
+horodatage, même nonce) et l'empreinte du corps de la réponse.
+
+La clé privée de la console est créée au premier usage dans
+`console/data/cles/console.key` (32 octets bruts, droits `0600`, dossier
+`0700`). Elle est **ignorée par git** et doit être sauvegardée avec la base.
+Pour afficher la clé publique à épingler côté officine :
+
+```bash
+python -c "from console import cles; print(cles.cle_publique_base64())"
+```
+
+Le vecteur de référence (graine de test factice, corps, horodatage, nonce et
+signature attendue) est figé dans `console/tests/test_signature.py`.
+
 ## Tests
 
 ```bash

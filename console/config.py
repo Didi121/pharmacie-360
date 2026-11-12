@@ -20,6 +20,15 @@ CHEMIN_BASE = Path(
     os.getenv("CONSOLE_BASE", str(DOSSIER_CONSOLE / "data" / "console.db"))
 ).expanduser()
 
+# Clé privée Ed25519 de la console (32 octets bruts, droits 0600). Ce chemin
+# est sous console/data/, ignoré par git ; la clé est créée au premier usage.
+CHEMIN_CLE_PRIVEE = Path(
+    os.getenv(
+        "CONSOLE_CLE_PRIVEE",
+        str(DOSSIER_CONSOLE / "data" / "cles" / "console.key"),
+    )
+).expanduser()
+
 # « dev » tolère le secret de développement ; « prod » exige CONSOLE_SECRET.
 MODE = os.getenv("CONSOLE_MODE", "dev").lower()
 

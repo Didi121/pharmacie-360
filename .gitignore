@@ -6,6 +6,9 @@ __pycache__/
 # Secrets — JAMAIS versionnés
 .env
 
+# Clé privée Ed25519 de la console — JAMAIS versionnée
+console/data/cles/
+
 # Données réelles — JAMAIS versionnées
 serveur/data/
 *.db

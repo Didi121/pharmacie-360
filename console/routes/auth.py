@@ -7,7 +7,8 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
 
-from .. import base_donnees, securite
+from .. import securite
+from ..dependances import obtenir_connexion
 
 routeur = APIRouter(prefix="/api/auth", tags=["authentification"])
 jeton_bearer = HTTPBearer(auto_error=False)
@@ -19,14 +20,6 @@ MESSAGE_JETON = "Jeton absent, invalide ou expiré."
 class DemandeConnexion(BaseModel):
     nom_utilisateur: str = Field(min_length=1, max_length=64)
     mot_de_passe: str = Field(min_length=1, max_length=128)
-
-
-def obtenir_connexion():
-    conn = base_donnees.connexion()
-    try:
-        yield conn
-    finally:
-        conn.close()
 
 
 def operateur_courant(

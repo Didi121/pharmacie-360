@@ -13,6 +13,7 @@ import sqlite3
 import uuid
 from datetime import date
 
+from . import cles
 from .base_donnees import transaction
 
 # Alphabet sans caractères ambigus (plan §11.1) : ni I, ni O, ni 0, ni 1.
@@ -62,6 +63,43 @@ def lister_officines(conn: sqlite3.Connection) -> list[dict]:
         "SELECT id, id_public, nom, cree_le FROM officines ORDER BY id"
     ).fetchall()
     return [dict(ligne) for ligne in lignes]
+
+
+def obtenir_officine(conn: sqlite3.Connection, id_public: str) -> dict | None:
+    """Une officine par son identifiant public (UUID), ou None."""
+    identifiant = _valider_id_public(id_public)
+    ligne = conn.execute(
+        "SELECT id, id_public, nom, cle_publique, cree_le "
+        "FROM officines WHERE id_public = ?",
+        (identifiant,),
+    ).fetchone()
+    return dict(ligne) if ligne is not None else None
+
+
+def enregistrer_cle_publique(
+    conn: sqlite3.Connection, officine_id: int, cle_publique: str
+) -> None:
+    """Épingle la clé publique Ed25519 d'une officine (activation).
+
+    La valeur est validée puis stockée sous sa forme base64 canonique.
+    """
+    cle = cles.encoder_cle_publique(cles.decoder_cle_publique(cle_publique))
+    with transaction(conn):
+        ligne = conn.execute(
+            "SELECT cle_publique FROM officines WHERE id = ?",
+            (int(officine_id),),
+        ).fetchone()
+        if ligne is None:
+            raise ErreurParc("Officine inconnue.")
+        existante = ligne["cle_publique"]
+        if existante and existante != cle:
+            raise ErreurParc(
+                "Une clé publique est déjà épinglée pour cette officine."
+            )
+        conn.execute(
+            "UPDATE officines SET cle_publique = ? WHERE id = ?",
+            (cle, int(officine_id)),
+        )
 
 
 def generer_cle() -> str:
