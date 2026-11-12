@@ -29,6 +29,49 @@ La clé `P360-XXXX-XXXX-XXXX` s'affiche **une seule fois**. La base ne garde
 que son empreinte SHA-256 et ses 4 derniers caractères ; le journal
 `journal_console` est append-only (aucun UPDATE ni DELETE).
 
+## Activation d'une officine (SA-09)
+
+`POST /api/activation` est la seule route qui n'exige pas de signature
+d'officine : elle est protégée par TLS et par la clé de licence. Corps :
+
+Le serveur de l'officine exige **HTTPS** pour une console distante ; `http://`
+n'est accepté que sur `localhost` ou une adresse loopback, pour une console
+hébergée sur la même machine et les tests.
+
+```json
+{
+  "cle_licence": "P360-XXXX-XXXX-XXXX",
+  "cle_publique": "<clé Ed25519 base64 de l'officine>",
+  "id_public": "<UUID de l'officine>",
+  "nom": "Pharmacie du Marché",
+  "ville": "Cotonou"
+}
+```
+
+Réponse `200` :
+
+```json
+{
+  "id_public": "<UUID>",
+  "statut": "active",
+  "formule": "essai",
+  "expire_le": "2027-11-12",
+  "cle_publique_console": "<clé Ed25519 base64 de la console>"
+}
+```
+
+- clé inconnue ou mal formée → **401** `{"detail":"Clé refusée."}` ;
+- licence déjà liée à une autre clé publique → **409**, même message ;
+- même clé + même clé publique → **200**, même réponse, aucune deuxième
+  officine (idempotent) ;
+- 5 échecs par adresse en 15 minutes → **429** ; un succès remet le
+  compteur à zéro.
+
+La clé de licence n'est écrite ni dans la base ni dans `journal_console`.
+La clé privée de la console est celle de SA-08
+(`console/data/cles/console.key`). Côté officine, la clé publique renvoyée
+est épinglée dans `officine.cle_publique_console` (schéma v7).
+
 ## Remontées signées (SA-08)
 
 `POST /api/remontees` n'accepte que les requêtes dont la signature Ed25519,

@@ -32,13 +32,16 @@ def test_liste_des_officines_vide_au_debut(client, conn):
 
 def test_creation_et_liste_des_officines(client, conn):
     id_public = str(uuid.uuid4())
-    identifiant = parc.creer_officine(conn, id_public, "Pharmacie du Marché")
+    identifiant = parc.creer_officine(
+        conn, id_public, "Pharmacie du Marché", "Cotonou"
+    )
 
     lignes = parc.lister_officines(conn)
     assert len(lignes) == 1
     assert lignes[0]["id"] == identifiant
     assert lignes[0]["id_public"] == id_public
     assert lignes[0]["nom"] == "Pharmacie du Marché"
+    assert lignes[0]["ville"] == "Cotonou"
     # Aucune donnée métier de la caisse ne doit apparaître.
     assert "prix" not in lignes[0]
     assert "ventes" not in lignes[0]

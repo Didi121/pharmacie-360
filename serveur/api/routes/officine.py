@@ -6,7 +6,7 @@ import sqlite3
 from fastapi import APIRouter, Depends, HTTPException, status
 
 from .. import dependances, schemas
-from ...core import licence, officine, sante
+from ...core import activation, licence, officine, sante
 
 routeur = APIRouter(prefix="/api", tags=["officine"])
 
@@ -19,6 +19,7 @@ def _identite_vide() -> dict:
         "nom": "",
         "ville": "",
         "pays": officine.PAYS_DEFAUT,
+        "cle_publique_console": "",
         "cree_le": None,
         "modifie_le": None,
     }
@@ -103,6 +104,59 @@ def enregistrer_licence(
     except licence.ErreurLicence as exc:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
+        ) from exc
+
+
+@routeur.post("/officine/activation")
+def activer_licence(
+    demande: schemas.DemandeActivationLicence,
+    autorise: dict = Depends(dependances.exiger_permission("gerer_acces")),
+    conn: sqlite3.Connection = Depends(dependances.obtenir_connexion),
+):
+    """Active la licence auprès de la console et épingle sa clé publique.
+
+    La clé est redemandée (elle n'est pas stockée en clair). Une URL de console
+    vide répond « Console non configurée. » sans bloquer la caisse.
+    """
+    try:
+        return activation.activer(
+            conn, demande.cle, utilisateur_id=autorise["id"]
+        )
+    except activation.ConsoleNonConfiguree as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT, detail=str(exc)
+        ) from exc
+    except activation.ConsoleNonSecurisee as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT, detail=str(exc)
+        ) from exc
+    except activation.OfficineAbsente as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT, detail=str(exc)
+        ) from exc
+    except activation.LicenceAbsente as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT, detail=str(exc)
+        ) from exc
+    except activation.CleRefusee as exc:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED, detail=str(exc)
+        ) from exc
+    except activation.ActivationConflit as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT, detail=str(exc)
+        ) from exc
+    except activation.TropDeTentatives as exc:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail=str(exc)
+        ) from exc
+    except activation.ConsoleInjoignable as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)
+        ) from exc
+    except activation.ReponseInvalide as exc:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY, detail=str(exc)
         ) from exc
 
 

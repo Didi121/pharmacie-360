@@ -1797,7 +1797,8 @@ async function chargerLicence(force = false) {
     } else {
       $("l-etat").textContent = "clé …" + l.apercu + " · " +
         libelleStatutLicence(l.statut) +
-        (l.expire_le ? " · expire le " + l.expire_le : "");
+        (l.expire_le ? " · expire le " + l.expire_le : "") +
+        (l.verifiee_le ? " · vérifiée le " + l.verifiee_le : "");
     }
     licenceChargee = true;
   } catch (erreur) {
@@ -1819,6 +1820,35 @@ async function enregistrerLicence(evenement) {
     licenceChargee = true;
   } catch (erreur) {
     afficherToast(erreur.message, true);
+  }
+}
+
+async function activerLicence(evenement) {
+  evenement.preventDefault();
+  const champ = $("l-cle-activation");
+  const bouton = $("l-bouton-activer");
+  const etatActivation = $("l-activation-etat");
+  bouton.disabled = true;
+  etatActivation.textContent = "Activation en cours…";
+  try {
+    const l = await api("/officine/activation", {
+      method: "POST",
+      body: JSON.stringify({ cle: champ.value.trim() }),
+    });
+    etatActivation.textContent = "Licence activée · " +
+      libelleStatutLicence(l.statut) + " · expire le " + l.expire_le +
+      " · clé publique de la console épinglée.";
+    $("o-identifiant").textContent = "Identifiant public : " + l.id_public +
+      " — stable, clé de la console épinglée ✓";
+    afficherToast("Licence activée ✓");
+    await chargerLicence(true);
+  } catch (erreur) {
+    etatActivation.textContent = erreur.message;
+    afficherToast(erreur.message, true);
+  } finally {
+    // La seconde saisie ne reste ni dans le champ ni dans le navigateur.
+    champ.value = "";
+    bouton.disabled = false;
   }
 }
 
@@ -2568,6 +2598,7 @@ $("formulaire-compte").addEventListener("submit", creerCompte);
 $("formulaire-mon-mdp").addEventListener("submit", changerMonMotDePasse);
 $("formulaire-officine").addEventListener("submit", enregistrerOfficine);
 $("formulaire-licence").addEventListener("submit", enregistrerLicence);
+$("formulaire-activation-licence").addEventListener("submit", activerLicence);
 $("bouton-encaisser").addEventListener("click", encaisser);
 $("bouton-valider-ordonnance").addEventListener("click", validerGrille);
 $("bouton-annuler-ordonnance").addEventListener("click", fermerGrille);

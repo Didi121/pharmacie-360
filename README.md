@@ -95,8 +95,10 @@ son propre niveau d'accès : menus ET opérations. Liste vide = préréglage du 
 - **🧾 Ventes** : historique, **facture interne** (`F-AAAA-NNNNNNNNN`, compteur local,
   pas une facture MECeF), annulation (retour), export CSV — pharmacien
 - **👥 Comptes** : création, réinitialisation, **modules par compte**, mon mot de passe,
-  **identité de l'officine** (nom, ville, pays, identifiant public stable) et
+  **identité de l'officine** (nom, ville, pays, identifiant public stable),
   **licence locale** (empreinte de la clé, statut « en attente » sans bloquer la caisse)
+  et **activation auprès de la console** (seconde saisie de la clé, clé publique
+  Ed25519 épinglée, URL vide = « Console non configurée. »)
 - **🩺 Santé technique** : `GET /api/officine/sante` (version, schéma, taille de
   la base, espace disque libre) — pharmacien ; la route publique `/api/sante`
   ne change pas

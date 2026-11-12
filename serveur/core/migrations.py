@@ -18,6 +18,8 @@ La version 5 ajoute la table ``evenements_sauvegarde`` (SA-04) : succès ou
 échec, nom relatif, taille, empreinte SHA-256, code d'erreur fermé.
 La version 6 ajoute la table ``file_remontee`` (SA-05) : clé d'idempotence
 UNIQUE, type fermé, charge JSON, état d'envoi et compteur de tentatives.
+La version 7 ajoute ``officine.cle_publique_console`` (SA-09) : clé Ed25519
+de la console épinglée à l'activation, vide avant.
 """
 from __future__ import annotations
 
@@ -25,7 +27,7 @@ import sqlite3
 
 # Version courante du schéma. À incrémenter UNIQUEMENT en ajoutant une
 # migration numérotée ci-dessous — jamais en réécrivant l'historique.
-SCHEMA_VERSION = 6
+SCHEMA_VERSION = 7
 
 
 def lire_version(conn: sqlite3.Connection) -> int:
@@ -176,6 +178,23 @@ def _migration_6(conn: sqlite3.Connection) -> None:
     )
 
 
+def _migration_7(conn: sqlite3.Connection) -> None:
+    """Clé publique de la console épinglée à l'activation (SA-09).
+
+    La colonne reste vide tant que l'officine n'est pas activée. Une migration
+    idempotente : une base neuve reçoit déjà la colonne par ``schema.sql``.
+    """
+    colonnes = {
+        ligne["name"]
+        for ligne in conn.execute("PRAGMA table_info(officine)").fetchall()
+    }
+    if "cle_publique_console" not in colonnes:
+        conn.execute(
+            "ALTER TABLE officine "
+            "ADD COLUMN cle_publique_console TEXT NOT NULL DEFAULT ''"
+        )
+
+
 # Liste ordonnée : l'indice 0 = migration vers la version 1, etc.
 _MIGRATIONS = (
     _migration_1,
@@ -184,6 +203,7 @@ _MIGRATIONS = (
     _migration_4,
     _migration_5,
     _migration_6,
+    _migration_7,
 )
 
 

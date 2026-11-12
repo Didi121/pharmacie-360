@@ -62,6 +62,11 @@ class DemandeLicence(BaseModel):
     cle: str = Field(min_length=1, max_length=128)
 
 
+class DemandeActivationLicence(BaseModel):
+    """Seconde saisie de la clé pour activer auprès de la console (SA-09)."""
+    cle: str = Field(min_length=1, max_length=128)
+
+
 class DemandeMedicament(BaseModel):
     code: str = Field(min_length=1, max_length=64)
     nom: str = Field(min_length=1, max_length=128)
