@@ -84,6 +84,18 @@ def obtenir_officine(conn: sqlite3.Connection, id_public: str) -> dict | None:
     return dict(ligne) if ligne is not None else None
 
 
+def licence_pour_officine(conn: sqlite3.Connection, officine_id: int) -> dict | None:
+    """La licence active et non expirée d'une officine, ou None."""
+    ligne = conn.execute(
+        "SELECT id, statut, formule, expire_le "
+        "FROM licences "
+        "WHERE officine_id = ? AND statut = 'active' AND expire_le >= date('now') "
+        "ORDER BY id DESC LIMIT 1",
+        (int(officine_id),),
+    ).fetchone()
+    return dict(ligne) if ligne is not None else None
+
+
 def enregistrer_cle_publique(
     conn: sqlite3.Connection, officine_id: int, cle_publique: str
 ) -> None:

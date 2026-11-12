@@ -11,7 +11,7 @@ from pathlib import Path
 
 from . import config
 
-SCHEMA_VERSION = 4
+SCHEMA_VERSION = 5
 
 
 def _chemin_schema() -> Path:
