@@ -1,4 +1,4 @@
--- Console Super admin — schéma v3 (SA-06, SA-07, SA-08).
+-- Console Super admin — schéma v4 (SA-06, SA-07, SA-08, SA-09).
 --
 -- Une base neuve, séparée de celle de la pharmacie. Aucune table « au cas où » :
 -- opérateurs, officines, licences, journal et nonces. Pas de ventes, de clients,
@@ -15,6 +15,7 @@ CREATE TABLE IF NOT EXISTS officines (
     id           INTEGER PRIMARY KEY AUTOINCREMENT,
     id_public    TEXT NOT NULL UNIQUE,          -- UUID choisi par l'officine
     nom          TEXT NOT NULL,
+    ville        TEXT NOT NULL DEFAULT '',     -- renseignée à l'activation
     cle_publique TEXT NOT NULL DEFAULT '',     -- base64 Ed25519, vide avant activation
     cree_le      TEXT NOT NULL DEFAULT (datetime('now'))
 );

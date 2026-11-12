@@ -14,6 +14,8 @@
 | Secret de la console (`CONSOLE_SECRET`) | `console/.env` | **distinct** de `PHARMACIE_SECRET` ; jamais dans git ; 32 caractères minimum en production |
 | Mots de passe utilisateurs | base de données, **hachés** (bcrypt) | jamais en clair ; 8 caractères minimum ; un compte par personne |
 | Clé de licence (`P360-…`) | **jamais en clair** : empreinte SHA-256 + 4 derniers caractères en base | ne pas la recopier dans un message, un journal ou une capture ; la console la montrera une seule fois |
+| Clé privée Ed25519 de l'officine | `serveur/data/cles/officine.key` (32 octets, `0600`, dossier `0700`) | jamais dans git, jamais copiée dans un message ; la sauvegarder avec la base ; seule la clé publique part à l'activation |
+| Clé publique de la console | `officine.cle_publique_console` en base | épinglée à l'activation ; une réponse qui ne correspond pas à cette clé est refusée (messages suivants) |
 | Clés Tailscale | gérées par Tailscale | ne jamais partager un appareil, ne jamais donner ses identifiants |
 
 `.env` est exclu de git par `.gitignore` — **vérifier avant chaque commit**
@@ -22,7 +24,10 @@ jamais montrer `.env`.
 
 `PHARMACIE_CONSOLE_URL` n'est **pas** un secret : c'est l'adresse de la console
 Super admin. Vide par défaut, elle signifie « aucun envoi réseau » ; les
-remontées restent alors dans la file locale `file_remontee`.
+remontées restent alors dans la file locale `file_remontee` et l'activation
+répond « Console non configurée. » sans aucune connexion.
+Une console distante doit utiliser **HTTPS** : l'activation transmet la clé
+de licence en clair une seule fois. HTTP n'est autorisé que sur loopback.
 
 ---
 

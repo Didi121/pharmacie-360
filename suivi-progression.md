@@ -554,7 +554,21 @@ premier ticket ouvert et non bloqué, une branche et une PR par ticket, sans mer
   `X-Signature-Console` ; `cryptography` uniquement côté console — *vérif :
   `console/tests/test_signature.py` (15 tests, vecteur figé), console
   **32 passed**, racine **420 passed***
-- [ ] **SA-09 (issue #60)** Activation de la licence
+- [x] **E71 — SA-09 (issue #60) Activation de la licence** :
+  `POST /api/activation` côté console (clé de licence + clé publique Ed25519
+  + `id_public`/nom/ville), **401 « Clé refusée. »** uniforme, **409** si la
+  licence est déjà liée à une autre clé, rejeu idempotent sans deuxième
+  officine, limite **5 échecs / 15 min** ; schéma console **v4**
+  (`officines.ville`) — côté officine, clé privée
+  `serveur/data/cles/officine.key` (`0600`, dossier `0700`, ignorée par
+  git), `POST /api/officine/activation` avec seconde saisie, URL vide =
+  « Console non configurée. », épinglage de `officine.cle_publique_console`
+  non remplaçable (schéma **v7**), formulaire web avec champ vidé après
+  l'appel, HTTPS obligatoire pour console distante (HTTP loopback seulement)
+  et `cryptography>=43` ajoutée à la racine — *vérif :
+  `console/tests/test_activation.py` (12 tests) et
+  `tests/test_activation_locale.py` (14 tests, console uvicorn temporaire),
+  console **44 passed**, racine **434 passed***
 - [ ] **SA-10 (issue #61)** Remontée de la santé et des sauvegardes
 - [ ] **SA-11 (issue #62)** Copie filtrée du journal d'audit
 - [ ] **SA-12 (issue #63)** Écran console : parc et dernière remontée

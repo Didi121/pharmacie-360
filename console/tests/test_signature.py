@@ -350,7 +350,7 @@ def test_nonce_oublie_apres_24_heures(conn):
     assert conn.execute("SELECT COUNT(*) FROM nonces").fetchone()[0] == 0
 
 
-def test_migration_v2_vers_v3_ajoute_colonne_et_nonces(tmp_path):
+def test_migration_v2_vers_v4_ajoute_colonne_nonces_et_ville(tmp_path):
     chemin = tmp_path / "console-v2.db"
     conn = sqlite3.connect(str(chemin))
     try:
@@ -375,15 +375,17 @@ def test_migration_v2_vers_v3_ajoute_colonne_et_nonces(tmp_path):
 
     conn = base_donnees.connexion(chemin)
     try:
-        assert base_donnees.lire_version(conn) == 3
+        assert base_donnees.lire_version(conn) == 4
         colonnes = {
             ligne["name"]
             for ligne in conn.execute("PRAGMA table_info(officines)").fetchall()
         }
         assert "cle_publique" in colonnes
+        assert "ville" in colonnes
         assert (
             conn.execute("SELECT cle_publique FROM officines").fetchone()[0] == ""
         )
+        assert conn.execute("SELECT ville FROM officines").fetchone()[0] == ""
         tables = {
             ligne["name"]
             for ligne in conn.execute(
@@ -395,6 +397,10 @@ def test_migration_v2_vers_v3_ajoute_colonne_et_nonces(tmp_path):
         conn.close()
 
 
-def test_requirements_racine_sans_cryptography():
-    contenu = (RACINE / "requirements.txt").read_text(encoding="utf-8").lower()
-    assert "cryptography" not in contenu
+def test_requirements_racine_et_console_ont_cryptography():
+    racine = (RACINE / "requirements.txt").read_text(encoding="utf-8").lower()
+    console = (RACINE / "console" / "requirements.txt").read_text(
+        encoding="utf-8"
+    ).lower()
+    assert "cryptography" in racine
+    assert "cryptography" in console

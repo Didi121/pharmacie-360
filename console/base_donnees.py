@@ -1,4 +1,4 @@
-"""Accès à la base SQLite de la console (SA-06, schéma v3 depuis SA-08).
+"""Accès à la base SQLite de la console (SA-06, schéma v4 depuis SA-09).
 
 Aucun chemin de ce module ne pointe vers `serveur/data` : la base par défaut
 est `console/data/console.db`, surchargeable par `CONSOLE_BASE`.
@@ -11,7 +11,7 @@ from pathlib import Path
 
 from . import config
 
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 
 
 def _chemin_schema() -> Path:
@@ -55,6 +55,14 @@ def _migrer_v3(conn: sqlite3.Connection) -> None:
         )
 
 
+def _migrer_v4(conn: sqlite3.Connection) -> None:
+    """Ajoute la ville aux officines d'une base v3 (idempotent)."""
+    if "ville" not in _colonnes(conn, "officines"):
+        conn.execute(
+            "ALTER TABLE officines ADD COLUMN ville TEXT NOT NULL DEFAULT ''"
+        )
+
+
 def initialiser_base(chemin: Path | None = None) -> None:
     """Crée les tables manquantes puis marque la base à la version courante.
 
@@ -67,6 +75,8 @@ def initialiser_base(chemin: Path | None = None) -> None:
         version = lire_version(conn)
         if version < 3:
             _migrer_v3(conn)
+        if version < 4:
+            _migrer_v4(conn)
         if version < SCHEMA_VERSION:
             _fixer_version(conn, SCHEMA_VERSION)
         conn.commit()

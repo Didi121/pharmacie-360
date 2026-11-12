@@ -9,6 +9,41 @@
 
 ## À venir (non publié)
 
+### 0.20.3 — Activation de la licence (2026-11-12)
+- **🔑 Activation** : `POST /api/activation` côté console — clé de licence,
+  clé publique Ed25519, `id_public`, nom et ville ; la console compare
+  l'empreinte à `licences`, épingle la clé publique et renvoie statut,
+  formule, expiration et clé publique de la console.
+- **♻️ Idempotence** : même clé + même clé publique → même réponse, aucune
+  deuxième officine ; même clé + autre clé publique → **409** « Clé
+  refusée. » ; clé inconnue ou mal formée → **401** « Clé refusée. »
+  (message unique).
+- **🚦 Limite** : 5 échecs par adresse en 15 minutes
+  (`CONSOLE_MAX_ECHECS_ACTIVATION`, `CONSOLE_FENETRE_ECHECS_ACTIVATION`) ;
+  un succès remet le compteur à zéro, la 6e tentative est bloquée en **429**.
+- **🗃️ Console** : schéma **v4** — colonne `officines.ville`, migration
+  idempotente depuis la v3.
+- **🔐 Officine** : `serveur/core/cles.py` crée la clé privée Ed25519 dans
+  `serveur/data/cles/officine.key` (32 octets, `0600`, dossier `0700`,
+  ignorée par git) ; `serveur/core/activation.py` redemande la clé de
+  licence (jamais stockée en clair), appelle la console et épingle sa clé
+  publique dans `officine.cle_publique_console` (schéma **v7**). Une clé de
+  console déjà épinglée ne peut pas être remplacée à la réactivation.
+- **🌐 Route** : `POST /api/officine/activation` (permission `gerer_acces`) ;
+  URL vide → 409 « Console non configurée. » sans aucun appel réseau ;
+  console injoignable → 503 ; clé refusée → 401 ; conflit → 409 ; limite
+  console → 429. Le client web propose une seconde saisie temporaire et vide
+  le champ après la tentative.
+- **🔒 Transport** : la clé de licence ne part que vers une console en HTTPS ;
+  HTTP est permis uniquement sur loopback pour les installations locales et
+  les tests.
+- **📦 Dépendance** : `cryptography>=43` ajoutée à `requirements.txt` racine
+  (elle était déjà dans `console/requirements.txt` depuis SA-08).
+- **🧪 Tests** : 12 tests console et 14 tests racine, dont une console
+  uvicorn temporaire pour l'activation heureuse, le rejeu et la vente
+  avant/après, clé console déjà épinglée et formulaire web ; console
+  **44 passed**, racine **434 passed**.
+
 ### 0.20.2 — Console : authentification mutuelle (2026-11-12)
 - **🔏 Messages signés** : `console/signature.py` implémente la chaîne
   canonique du plan §7.2 — méthode, chemin, horodatage Unix, nonce UUID et

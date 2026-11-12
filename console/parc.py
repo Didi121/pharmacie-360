@@ -36,19 +36,27 @@ def _valider_id_public(id_public: str) -> str:
         raise ErreurParc("L'identifiant public doit être un UUID.") from exc
 
 
-def creer_officine(conn: sqlite3.Connection, id_public: str, nom: str) -> int:
+def creer_officine(
+    conn: sqlite3.Connection,
+    id_public: str,
+    nom: str,
+    ville: str = "",
+) -> int:
     """Crée une officine et renvoie son identifiant local."""
     id_public = _valider_id_public(id_public)
     nom = str(nom or "").strip()
+    ville = str(ville or "").strip()
     if not nom:
         raise ErreurParc("Le nom de l'officine est obligatoire.")
     if len(nom) > 120:
         raise ErreurParc("Le nom de l'officine est trop long (120 caractères maximum).")
+    if len(ville) > 120:
+        raise ErreurParc("La ville de l'officine est trop longue (120 caractères maximum).")
     try:
         with transaction(conn):
             curseur = conn.execute(
-                "INSERT INTO officines (id_public, nom) VALUES (?, ?)",
-                (id_public, nom),
+                "INSERT INTO officines (id_public, nom, ville) VALUES (?, ?, ?)",
+                (id_public, nom, ville),
             )
         return int(curseur.lastrowid)
     except sqlite3.IntegrityError as exc:
@@ -60,7 +68,7 @@ def creer_officine(conn: sqlite3.Connection, id_public: str, nom: str) -> int:
 def lister_officines(conn: sqlite3.Connection) -> list[dict]:
     """Toutes les officines, sans aucune donnée métier de la caisse."""
     lignes = conn.execute(
-        "SELECT id, id_public, nom, cree_le FROM officines ORDER BY id"
+        "SELECT id, id_public, nom, ville, cree_le FROM officines ORDER BY id"
     ).fetchall()
     return [dict(ligne) for ligne in lignes]
 
@@ -69,7 +77,7 @@ def obtenir_officine(conn: sqlite3.Connection, id_public: str) -> dict | None:
     """Une officine par son identifiant public (UUID), ou None."""
     identifiant = _valider_id_public(id_public)
     ligne = conn.execute(
-        "SELECT id, id_public, nom, cle_publique, cree_le "
+        "SELECT id, id_public, nom, ville, cle_publique, cree_le "
         "FROM officines WHERE id_public = ?",
         (identifiant,),
     ).fetchone()

@@ -7,6 +7,70 @@
 
 ---
 
+## Séance du 2026-11-12 — Super admin, ticket SA-09 : activation de la licence
+
+**Ce qui a été fait (SA-09, issue #60)** :
+- `console/activation.py` : activation d'une officine par sa clé de licence,
+  message unique **« Clé refusée. »**, idempotence (même clé + même clé
+  publique → même réponse, aucune deuxième officine), conflit **409** si la
+  licence est déjà liée à une autre clé publique.
+- `console/limites.py` et `POST /api/activation` : 5 échecs par adresse en
+  15 minutes, succès = compteur remis à zéro ; schéma console **v4**
+  (`officines.ville`, migration idempotente depuis la v3).
+- `serveur/core/cles.py` : clé privée Ed25519 de l'officine dans
+  `serveur/data/cles/officine.key` (32 octets bruts, `0600`, dossier `0700`,
+  chemin ignoré par git), clé publique base64.
+- `serveur/core/activation.py` : seconde saisie de la clé de licence (jamais
+  stockée en clair), appel HTTP à `POST /api/activation`, validation de la
+  réponse, passage de la licence en `active` avec formule, expiration et
+  `verifiee_le`, épinglage de la clé publique de la console dans
+  `officine.cle_publique_console`. Une clé déjà épinglée ne peut pas être
+  remplacée par une réponse différente.
+- `POST /api/officine/activation` (permission `gerer_acces`) : URL vide →
+  « Console non configurée. » sans réseau, console injoignable → 503, clé
+  refusée → 401, conflit → 409, limite → 429.
+- Client web : formulaire de seconde saisie dans Comptes → Mon officine ;
+  champ masqué et vidé après chaque tentative. La clé n'est pas mémorisée.
+- Transport : HTTPS exigé pour une console distante ; HTTP n'est toléré que
+  sur loopback.
+- Schéma officine **v7** : colonne `officine.cle_publique_console`,
+  migration idempotente depuis la v6.
+- `requirements.txt` racine : **`cryptography>=43`** ajoutée explicitement
+  (elle était déjà côté console depuis SA-08).
+
+**Décisions prises** :
+- La clé de licence n'est **jamais** écrite dans les deux bases, dans le
+  journal local ni dans `journal_console` ; l'activation la redemande.
+- Le 401 « clé inconnue » et le 409 « licence déjà liée à une autre clé »
+  portent le **même message** « Clé refusée. » : le client ne peut pas
+  distinguer une clé inexistante d'une clé volée.
+- Une clé publique déjà épinglée n'est jamais remplacée : la même clé est
+  idempotente, une autre est refusée. Un fichier `officine.key` perdu oblige
+  à contacter le Super admin, jamais à écraser la clé en silence.
+- La clé publique de console épinglée est revérifiée dans la transaction
+  locale avant écriture, afin qu'une réactivation concurrente ou une console
+  dont la clé aurait été régénérée ne change pas le pin.
+- La réponse d'activation n'est pas encore signée (le plan §7.1 protège
+  cette étape par TLS + clé de licence) ; les messages suivants le seront
+  avec la clé épinglée (SA-10).
+- La vente reste possible en `en_attente` et juste après l'activation :
+  aucun contrôle de licence n'est branché sur la caisse à ce ticket.
+
+**Vérification** : 12 tests console dans `console/tests/test_activation.py`
+(activation heureuse, idempotence, 401/409, limite 5/15 min, absence de clé
+en clair, expiration de la fenêtre, nom/ville jusqu'à 128 caractères,
+migration v3 → v4) et 14 tests racine dans
+`tests/test_activation_locale.py` (clé `0600`, migration v6 → v7, URL vide
+sans réseau, HTTPS distant obligatoire, console injoignable, clé locale
+différente, activation réelle via une console uvicorn temporaire, rejeu,
+conflit, pin non remplaçable, ventes avant/après et formulaire web).
+Console **44 passed**, suite racine **434 passed**.
+
+**Suite** : SA-10 (#61) remontée de la santé et des sauvegardes, en signant
+les requêtes avec la clé épinglée à ce ticket.
+
+---
+
 ## Séance du 2026-11-12 — Super admin, ticket SA-08 : authentification mutuelle
 
 **Ce qui a été fait (SA-08, issue #59)** :

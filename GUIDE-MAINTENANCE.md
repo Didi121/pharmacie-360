@@ -261,3 +261,40 @@ uvicorn console.main:app --host 127.0.0.1 --port 8100
 - Tests de la console : `cd console && pytest -q` (séparés de la suite racine).
 - `CONSOLE_SECRET` doit faire **32 caractères minimum** ; en mode `prod`, il est
   obligatoire. C'est un secret **distinct** de `PHARMACIE_SECRET`.
+
+### Activer une licence (SA-09)
+
+1. Dans la console, créer l'officine et émettre sa licence
+   (`console.scripts.creer_licence`). La clé `P360-…` s'affiche une seule fois.
+2. Sur l'officine, renseigner l'identité puis enregistrer la licence
+   (`PUT /api/officine` puis `POST /api/officine/licence`).
+3. Renseigner `PHARMACIE_CONSOLE_URL` dans `.env` (adresse de la console, sans
+   secret) et redémarrer le serveur.
+4. Dans **Comptes → Mon officine**, saisir à nouveau la clé dans le formulaire
+   d'activation puis cliquer sur **Activer la licence**. Le champ est vidé après
+   la tentative et la clé n'est pas stockée en clair. Pour un appel manuel :
+
+   ```bash
+   curl -X POST http://127.0.0.1:8000/api/officine/activation \
+     -H "Authorization: Bearer <jeton pharmacien>" \
+     -H "Content-Type: application/json" \
+     -d '{"cle":"P360-XXXX-XXXX-XXXX"}'
+   ```
+
+5. Vérifier `GET /api/officine/licence` : statut `active`, formule, date
+   d'expiration et `verifiee_le` renseignés ; `GET /api/officine` montre la
+   clé publique de la console dans `cle_publique_console`.
+
+La clé privée de l'officine est créée automatiquement dans
+`serveur/data/cles/officine.key` (32 octets, droits `0600`, dossier `0700`).
+Elle est **ignorée par git** et doit être sauvegardée avec la base. Si ce
+fichier est perdu, la console refuse une nouvelle clé (409) : contacter le
+Super admin, ne jamais écraser la clé en silence.
+
+Si `PHARMACIE_CONSOLE_URL` est vide, l'activation répond « Console non
+configurée. » sans aucun appel réseau : la caisse continue de fonctionner et
+les ventes restent possibles.
+
+Pour une console distante, `PHARMACIE_CONSOLE_URL` doit commencer par
+`https://`. `http://` est accepté uniquement pour `localhost` ou une adresse
+loopback (`127.0.0.1`, `::1`), lorsque la console tourne sur la même machine.

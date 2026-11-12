@@ -37,6 +37,13 @@ MODE = os.getenv("CONSOLE_MODE", "dev").lower()
 SECRET = os.getenv("CONSOLE_SECRET", "console-secret-de-developpement-a-changer")
 
 DUREE_JETON_S = int(os.getenv("CONSOLE_DUREE_JETON", "43200"))  # 12 heures
+
+# Limite anti force-brute de l'activation (SA-09) : 5 échecs par adresse dans
+# une fenêtre de 15 minutes, comme la connexion de la caisse.
+MAX_ECHECS_ACTIVATION = int(os.getenv("CONSOLE_MAX_ECHECS_ACTIVATION", "5"))
+FENETRE_ECHECS_ACTIVATION_S = int(
+    os.getenv("CONSOLE_FENETRE_ECHECS_ACTIVATION", "900")
+)
 COUT_BCRYPT = int(os.getenv("CONSOLE_COUT_BCRYPT", "12"))
 
 
