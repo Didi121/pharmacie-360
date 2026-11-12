@@ -1,4 +1,4 @@
-"""Accès à la base SQLite de la console (SA-06).
+"""Accès à la base SQLite de la console (SA-06, schéma v2 depuis SA-07).
 
 Aucun chemin de ce module ne pointe vers `serveur/data` : la base par défaut
 est `console/data/console.db`, surchargeable par `CONSOLE_BASE`.
@@ -11,7 +11,7 @@ from pathlib import Path
 
 from . import config
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 
 def _chemin_schema() -> Path:
