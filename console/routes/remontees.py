@@ -1,8 +1,9 @@
-"""Réception des remontées signées (SA-08).
+"""Réception des remontées signées (SA-10).
 
-Aucune donnée métier n'est encore stockée ici : SA-10 ouvrira la boîte de
-réception. Ce ticket vérifie la signature Ed25519, l'horodatage et le nonce,
-puis signe la réponse avec la clé de la console.
+La console ne stocke que les remontées autorisées : pour ce ticket, les types
+``sante`` et ``sauvegarde`` d'une officine dont la licence est active et non
+expirée. Une même clé d'idempotence ne crée qu'une seule ligne ; le rejeu
+renvoie la même réponse 200.
 
 En-têtes attendus :
 
@@ -16,6 +17,7 @@ chemin, horodatage et nonce, et l'empreinte du corps de la réponse.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import sqlite3
 import time
@@ -30,6 +32,8 @@ from ..dependances import obtenir_connexion
 routeur = APIRouter(prefix="/api", tags=["remontées"])
 
 MESSAGE_401 = signature.MESSAGE_401
+MESSAGE_LICENCE = "Licence suspendue."
+TYPES_SA10: tuple[str, ...] = ("sante", "sauvegarde")
 
 
 def _entete(request: Request, nom: str) -> str:
@@ -47,7 +51,7 @@ async def recevoir_remontee(
     request: Request,
     conn: sqlite3.Connection = Depends(obtenir_connexion),
 ) -> Response:
-    """Vérifie la signature, l'heure et le nonce, puis signe la réponse."""
+    """Vérifie la signature, la licence, le nonce, puis enregistre la remontée."""
     corps = await request.body()
     identifiant = _entete(request, "X-Officine-Id")
     horodatage_brut = _entete(request, "X-Horodatage")
@@ -101,9 +105,47 @@ async def recevoir_remontee(
             detail=MESSAGE_401,
         )
 
-    # Le nonce n'est consommé qu'après une signature valide : une tentative
-    # falsifiée ne peut pas griller le nonce d'une requête légitime.
+    if parc.licence_pour_officine(conn, officine["id"]) is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail=MESSAGE_LICENCE,
+        )
+
+    try:
+        charge = json.loads(corps.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Le corps doit être un JSON valide.",
+        ) from exc
+
+    if not isinstance(charge, dict):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Le corps doit être un objet JSON.",
+        )
+
+    type_remontee = str(charge.get("type", "")).strip()
+    if type_remontee not in TYPES_SA10:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=f"Type de remontée non accepté : {type_remontee!r}.",
+        )
+
+    cle_idempotence = str(charge.get("cle_idempotence", "")).strip()
+    try:
+        cle_idempotence = str(uuid.UUID(cle_idempotence))
+    except (TypeError, ValueError) as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="La clé d'idempotence doit être un UUID.",
+        ) from exc
+
+    # Le nonce n'est consommé qu'après une signature et une licence valides :
+    # une tentative falsifiée ne peut pas griller le nonce d'une requête légitime.
     maintenant = int(time.time())
+    empreinte_corps = hashlib.sha256(corps).hexdigest()
+
     with transaction(conn):
         if not nonces.enregistrer(conn, officine["id"], nonce, maintenant):
             raise HTTPException(
@@ -112,8 +154,27 @@ async def recevoir_remontee(
             )
         nonces.purger(conn, maintenant)
 
+        try:
+            conn.execute(
+                "INSERT INTO remontees "
+                "(officine_id, cle_idempotence, type, charge_json, empreinte_corps) "
+                "VALUES (?, ?, ?, ?, ?)",
+                (
+                    int(officine["id"]),
+                    cle_idempotence,
+                    type_remontee,
+                    corps.decode("utf-8"),
+                    empreinte_corps,
+                ),
+            )
+        except sqlite3.IntegrityError:
+            # Rejeu : la remontée existe déjà, on renvoie la même réponse 200.
+            pass
+
     corps_reponse = json.dumps(
-        {"recu": True}, ensure_ascii=False, separators=(",", ":")
+        {"recu": True, "cle_idempotence": cle_idempotence},
+        ensure_ascii=False,
+        separators=(",", ":"),
     ).encode("utf-8")
     signature_reponse = signature.signer(
         cles.charger_ou_creer_cle_privee(),

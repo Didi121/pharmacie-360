@@ -569,7 +569,16 @@ premier ticket ouvert et non bloqué, une branche et une PR par ticket, sans mer
   `console/tests/test_activation.py` (12 tests) et
   `tests/test_activation_locale.py` (14 tests, console uvicorn temporaire),
   console **44 passed**, racine **434 passed***
-- [ ] **SA-10 (issue #61)** Remontée de la santé et des sauvegardes
+- [x] **E72 — SA-10 (issue #61) Remontée de la santé et des sauvegardes** :
+  `serveur/core/signature.py`, envoi signé Ed25519 depuis
+  `serveur/core/file_remontee.py` vers `POST /api/remontees` (types
+  `sante`/`sauvegarde` uniquement) quand l'URL console est renseignée et la
+  licence locale active ; réessais 30 s / 2 min / 10 min / 1 h / 6 h,
+  réponse vérifiée, 401 « Licence suspendue » → licence locale suspendue ;
+  console : schéma **v5**, table `remontees` avec
+  `UNIQUE(officine_id, cle_idempotence)`, licence active vérifiée avant
+  stockage, rejeu idempotent — *vérif : `tests/test_remontee_envoi.py`
+  (7 tests), console **44 passed**, racine **441 passed***
 - [ ] **SA-11 (issue #62)** Copie filtrée du journal d'audit
 - [ ] **SA-12 (issue #63)** Écran console : parc et dernière remontée
 - [ ] **SA-13 (issue #64)** Paquet de mise à jour signé

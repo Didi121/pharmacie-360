@@ -7,6 +7,37 @@
 
 ---
 
+## Séance du 2026-11-12 — Super admin, ticket SA-10 : remontée santé / sauvegardes
+
+**Ce qui a été fait (SA-10, issue #61)** :
+- `serveur/core/signature.py` : chaîne canonique et signatures Ed25519 pour les
+  requêtes de la caisse vers la console (même format que `console/signature.py`).
+- `serveur/core/file_remontee.py` :
+  - la charge JSON empilée inclut désormais `type` et `cle_idempotence` ;
+  - `envoyer_file()` envoie les lignes `sante` et `sauvegarde` signées à
+    `POST /api/remontees` quand l'URL est renseignée, la clé publique de la
+    console est épinglée et la licence locale est `active` ;
+  - vérification de la signature de réponse, échecs réseau → réessais
+    programmés (30 s, 2 min, 10 min, 1 h, 6 h), 401 « Licence suspendue » →
+    licence locale passée en `suspendue` ;
+  - URL vide / console non prête / licence inactive → retour immédiat sans
+    appel réseau.
+- `console/routes/remontees.py` : vérifie la signature, l'horodatage, le nonce,
+  la licence active, puis enregistre la remontée dans `remontees`. Rejeu
+  idempotent : `200 {"recu":true}`.
+- `console/schema.sql` + `console/base_donnees.py` : schéma console **v5**,
+  table `remontees` avec `UNIQUE(officine_id, cle_idempotence)`.
+- `console/parc.py` : helper `licence_pour_officine`.
+- Tests : `tests/test_remontee_envoi.py` (7 tests) + mises à jour de
+  `tests/test_file_remontee.py`, `console/tests/test_signature.py` et
+  `console/tests/test_activation.py` (version 5 et table `remontees`).
+
+**Vérification** : console **44 passed**, suite racine **441 passed**.
+
+**Suite** : SA-11 (#62) copie filtrée du journal d'audit.
+
+---
+
 ## Séance du 2026-11-12 — Super admin, ticket SA-09 : activation de la licence
 
 **Ce qui a été fait (SA-09, issue #60)** :

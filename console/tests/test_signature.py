@@ -22,6 +22,7 @@ RACINE = Path(__file__).resolve().parents[2]
 # Graine factice de 32 octets, réservée au vecteur de test. Elle n'est jamais
 # utilisée par la console en fonctionnement.
 GRAINE_VECTEUR = b"pharmacie-360-sa08-vecteur-test!"
+CORPS_SANTE = b'{"type":"sante","cle_idempotence":"6f0c3e1a-7b2d-4e5f-9a1c-2d3e4f5a6b7c","charge":{}}'
 CORPS_VECTEUR = b'{"type":"sante","charge":{}}'
 NONCE_VECTEUR = "6f0c3e1a-7b2d-4e5f-9a1c-2d3e4f5a6b7c"
 HORODATAGE_VECTEUR = 1700000000
@@ -68,10 +69,17 @@ def _entetes(
 
 @pytest.fixture
 def officine_signee(client, conn):
-    """Une officine de test avec sa clé publique Ed25519 enregistrée."""
+    """Une officine de test avec sa clé publique Ed25519 et une licence active."""
     cle_privee = Ed25519PrivateKey.generate()
     id_public = str(uuid.uuid4())
     officine_id = parc.creer_officine(conn, id_public, "Pharmacie Test")
+    parc.emettre_licence(
+        conn,
+        officine_id,
+        formule="essai",
+        expire_le="2099-12-31",
+        operateur="admin",
+    )
     parc.enregistrer_cle_publique(
         conn,
         officine_id,
@@ -140,7 +148,7 @@ def test_fenetre_horloge_de_cinq_minutes():
 
 
 def test_requete_bien_signee_200_et_reponse_verifiable(client, officine_signee):
-    corps = b'{"type":"sante","charge":{}}'
+    corps = CORPS_SANTE
     horodatage = int(time.time())
     nonce = str(uuid.uuid4())
 
@@ -157,7 +165,9 @@ def test_requete_bien_signee_200_et_reponse_verifiable(client, officine_signee):
     )
 
     assert reponse.status_code == 200, reponse.text
-    assert reponse.json() == {"recu": True}
+    corps = reponse.json()
+    assert corps["recu"] is True
+    assert "cle_idempotence" in corps
     signature_reponse = reponse.headers.get("X-Signature-Console")
     assert signature_reponse
     assert signature.verifier(
@@ -172,7 +182,7 @@ def test_requete_bien_signee_200_et_reponse_verifiable(client, officine_signee):
 
 
 def test_un_octet_modifie_dans_le_corps_est_refuse(client, officine_signee):
-    corps = b'{"type":"sante","charge":{}}'
+    corps = CORPS_SANTE
     corps_modifie = corps[:-1] + b"x"
     horodatage = int(time.time())
     nonce = str(uuid.uuid4())
@@ -190,10 +200,11 @@ def test_un_octet_modifie_dans_le_corps_est_refuse(client, officine_signee):
     # La signature refusée ne doit pas avoir consommé le nonce.
     accepte = client.post("/api/remontees", content=corps, headers=entetes)
     assert accepte.status_code == 200, accepte.text
+    assert accepte.json()["recu"] is True
 
 
 def test_nonce_rejoue_est_refuse(client, officine_signee):
-    corps = b'{"type":"sante","charge":{}}'
+    corps = CORPS_SANTE
     horodatage = int(time.time())
     nonce = str(uuid.uuid4())
     entetes = _entetes(
@@ -204,17 +215,16 @@ def test_nonce_rejoue_est_refuse(client, officine_signee):
         nonce=nonce,
     )
 
-    assert (
-        client.post("/api/remontees", content=corps, headers=entetes).status_code
-        == 200
-    )
+    premiere = client.post("/api/remontees", content=corps, headers=entetes)
+    assert premiere.status_code == 200, premiere.text
+    assert premiere.json()["recu"] is True
     rejoue = client.post("/api/remontees", content=corps, headers=entetes)
     assert rejoue.status_code == 401
     assert rejoue.json()["detail"] == signature.MESSAGE_401
 
 
 def test_horodatage_a_plus_de_dix_minutes_est_refuse(client, officine_signee):
-    corps = b'{"type":"sante","charge":{}}'
+    corps = CORPS_SANTE
     horodatage = int(time.time()) + 600
     nonce = str(uuid.uuid4())
 
@@ -235,7 +245,7 @@ def test_horodatage_a_plus_de_dix_minutes_est_refuse(client, officine_signee):
 
 
 def test_horodatage_trop_ancien_est_refuse(client, officine_signee):
-    corps = b'{"type":"sante","charge":{}}'
+    corps = CORPS_SANTE
     horodatage = int(time.time()) - 600
     nonce = str(uuid.uuid4())
 
@@ -255,7 +265,7 @@ def test_horodatage_trop_ancien_est_refuse(client, officine_signee):
 
 
 def test_mauvaise_cle_est_refusee(client, officine_signee):
-    corps = b'{"type":"sante","charge":{}}'
+    corps = CORPS_SANTE
     autre_cle = Ed25519PrivateKey.generate()
     horodatage = int(time.time())
     nonce = str(uuid.uuid4())
@@ -279,7 +289,7 @@ def test_mauvaise_cle_est_refusee(client, officine_signee):
 def test_officine_sans_cle_publique_est_refusee(client, conn):
     id_public = str(uuid.uuid4())
     parc.creer_officine(conn, id_public, "Pharmacie Sans Clé")
-    corps = b'{"type":"sante","charge":{}}'
+    corps = CORPS_SANTE
     horodatage = int(time.time())
     nonce = str(uuid.uuid4())
 
@@ -375,7 +385,7 @@ def test_migration_v2_vers_v4_ajoute_colonne_nonces_et_ville(tmp_path):
 
     conn = base_donnees.connexion(chemin)
     try:
-        assert base_donnees.lire_version(conn) == 4
+        assert base_donnees.lire_version(conn) == 5
         colonnes = {
             ligne["name"]
             for ligne in conn.execute("PRAGMA table_info(officines)").fetchall()
@@ -393,6 +403,7 @@ def test_migration_v2_vers_v4_ajoute_colonne_nonces_et_ville(tmp_path):
             ).fetchall()
         }
         assert "nonces" in tables
+        assert "remontees" in tables
     finally:
         conn.close()
 

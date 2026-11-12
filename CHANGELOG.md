@@ -9,6 +9,31 @@
 
 ## À venir (non publié)
 
+### 0.20.4 — Remontée de la santé et des sauvegardes (2026-11-12)
+- **📡 Envoi signé** : `serveur/core/file_remontee.py` envoie les remontées
+  `sante` et `sauvegarde` vers `POST /api/remontees` de la console quand
+  `PHARMACIE_CONSOLE_URL` est renseignée et la licence locale est `active`.
+  Chaque requête est signée avec la clé privée Ed25519 de l'officine ; la
+  réponse de la console est vérifiée avec la clé publique épinglée dans
+  `officine.cle_publique_console`.
+- **🗃️ Réception console** : `POST /api/remontees` vérifie la signature,
+  l'horodatage (±5 min), le nonce anti-rejeu, la licence active de
+  l'officine, puis enregistre la remontée dans `remontees` (schéma console
+  **v5**). Une même clé d'idempotence pour une même officine ne crée qu'une
+  seule ligne : le rejeu renvoie le même `200 {"recu":true}`.
+- **🔁 Réessais** : en cas d'échec réseau ou de réponse non vérifiée, la ligne
+  reste locale, `tentatives` augmente et le prochain essai est programmé :
+  30 s, 2 min, 10 min, 1 h, puis toutes les 6 h.
+- **🚫 Hors ligne** : URL vide, console non préparée ou licence inactive →
+  aucun appel réseau, la file reste intacte.
+- **🔒 Filtrage** : seuls les types `sante` et `sauvegarde` partent pour ce
+  ticket ; le JSON ne contient aucun nom de médicament, prix, client ou
+  montant de vente.
+- **🧪 Tests** : `tests/test_remontee_envoi.py` (7 tests, aller-retour signé,
+  rejeu, panne réseau + réessai, licence inactive, absence de chemin absolu,
+  vente inchangée) ; `console/tests/test_signature.py` mis à jour pour la
+  nouvelle réponse. Console **44 passed**, racine **441 passed**.
+
 ### 0.20.3 — Activation de la licence (2026-11-12)
 - **🔑 Activation** : `POST /api/activation` côté console — clé de licence,
   clé publique Ed25519, `id_public`, nom et ville ; la console compare

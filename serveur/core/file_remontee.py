@@ -1,9 +1,9 @@
-"""File locale de remontée vers la console Super admin (SA-05, schéma v6).
+"""File locale de remontée vers la console Super admin (SA-05, SA-10).
 
-La file est **locale et rejouable**. Elle ne fait aucun appel réseau : tant que
-``PHARMACIE_CONSOLE_URL`` est vide (le défaut), ``envoyer_file()`` retourne
-immédiatement et les lignes restent en place. L'envoi HTTP réel viendra avec
-SA-10.
+La file est **locale et rejouable**. Tant que ``PHARMACIE_CONSOLE_URL`` est vide
+(le défaut), ``envoyer_file()`` retourne immédiatement et les lignes restent en
+place. Quand l'URL est renseignée et la licence active, les lignes ``sante`` et
+``sauvegarde`` sont envoyées signées avec Ed25519.
 
 Règles :
 
@@ -12,16 +12,20 @@ Règles :
 - une charge de plus de **64 Ko** est conservée localement avec le code
   ``charge_trop_grosse`` et n'est jamais envoyée — rien n'est coupé en silence ;
 - le type est choisi dans une liste fermée ;
-- aucune donnée métier n'est ajoutée ici : les appelants (santé, sauvegardes)
-  décident de la charge.
+- un échec réseau laisse la ligne intacte, augmente ``tentatives`` et programme
+  le prochain essai : 30 s, 2 min, 10 min, 1 h, puis toutes les 6 h ;
+- l'envoi n'est jamais déclenché par ``POST /api/ventes``.
 """
 from __future__ import annotations
 
 import json
 import sqlite3
 import uuid
+from datetime import datetime, timedelta, timezone
 
-from . import config
+import httpx
+
+from . import cles, config, licence, officine, signature
 from .base_donnees import transaction
 
 TYPES_REMONTEE: tuple[str, ...] = (
@@ -32,6 +36,7 @@ TYPES_REMONTEE: tuple[str, ...] = (
     "mise_a_jour",
     "maintenance",
 )
+TYPES_ENVOI: tuple[str, ...] = ("sante", "sauvegarde")
 TAILLE_MAX_CHARGE = 64 * 1024  # 64 Ko par ligne, en octets UTF-8.
 CODES_ERREUR: tuple[str, ...] = (
     "",
@@ -42,9 +47,18 @@ CODES_ERREUR: tuple[str, ...] = (
 )
 CODE_CHARGE_TROP_GROSSE = "charge_trop_grosse"
 
+# Délais de réessai après un échec (en secondes). Le i-ème échec utilise
+# DELAIS_REESSAI[min(i - 1, len(...) - 1)] : 30 s, 2 min, 10 min, 1 h, 6 h.
+DELAIS_REESSAI = [30, 120, 600, 3600, 6 * 3600]
+
 
 class ErreurFile(Exception):
     """Valeur invalide pour une ligne de la file de remontée."""
+
+
+def _utc_now() -> datetime:
+    """Instant présent en UTC — injectable dans les tests."""
+    return datetime.now(timezone.utc)
 
 
 def _normaliser_cle(cle_idempotence: str | uuid.UUID | None) -> str:
@@ -100,7 +114,12 @@ def empiler_sans_commit(
             + "."
         )
     cle = _normaliser_cle(cle_idempotence)
-    charge_json = _serialiser_charge(charge)
+    charge_injectee = charge
+    if isinstance(charge, dict):
+        charge_injectee = dict(charge)
+        charge_injectee["type"] = type_remontee
+        charge_injectee["cle_idempotence"] = cle
+    charge_json = _serialiser_charge(charge_injectee)
     taille = len(charge_json.encode("utf-8"))
     code_erreur = (
         CODE_CHARGE_TROP_GROSSE if taille > TAILLE_MAX_CHARGE else ""
@@ -158,22 +177,214 @@ def compter_bloquees(conn: sqlite3.Connection) -> int:
     )
 
 
-def envoyer_file(conn: sqlite3.Connection) -> dict:
-    """Tente l'envoi de la file — sans réseau en SA-05.
+def _prochaine_tentative(tentatives: int, reference: datetime) -> str:
+    """Calcule l'heure du prochain essai après un échec."""
+    index = min(tentatives, len(DELAIS_REESSAI)) - 1
+    if index < 0:
+        index = 0
+    delta = timedelta(seconds=DELAIS_REESSAI[index])
+    return (reference + delta).strftime("%Y-%m-%d %H:%M:%S")
 
-    URL vide (défaut) : retour immédiat, aucune ligne modifiée, aucun socket.
-    URL renseignée : l'envoi HTTP n'existe pas encore (SA-10) ; on le signale
-    sans ouvrir de connexion et sans perdre de ligne.
+
+def _detail_reponse(reponse: httpx.Response) -> str:
+    """Extrait le message d'erreur d'une réponse, sans jamais lever."""
+    try:
+        corps = reponse.json()
+    except Exception:
+        return ""
+    if isinstance(corps, dict):
+        return str(corps.get("detail", ""))
+    return ""
+
+
+def _marquer_succes(
+    conn: sqlite3.Connection,
+    ligne: sqlite3.Row,
+    envoye_le: str,
+) -> None:
+    with transaction(conn):
+        conn.execute(
+            "UPDATE file_remontee SET envoye_le = ?, "
+            "derniere_erreur_code = '', prochaine_tentative = '' "
+            "WHERE id = ?",
+            (envoye_le, int(ligne["id"])),
+        )
+
+
+def _marquer_echec(
+    conn: sqlite3.Connection,
+    ligne: sqlite3.Row,
+    reference_le: str,
+    code_erreur: str,
+) -> None:
+    tentatives = int(ligne["tentatives"]) + 1
+    prochain = _prochaine_tentative(tentatives, datetime.strptime(
+        reference_le, "%Y-%m-%d %H:%M:%S"
+    ).replace(tzinfo=timezone.utc))
+    with transaction(conn):
+        conn.execute(
+            "UPDATE file_remontee SET tentatives = ?, "
+            "derniere_erreur_code = ?, prochaine_tentative = ? "
+            "WHERE id = ?",
+            (tentatives, code_erreur, prochain, int(ligne["id"])),
+        )
+
+
+def _suspendre_licence_locale(conn: sqlite3.Connection) -> None:
+    """Passe la licence locale en suspendue (réponse 401 de la console)."""
+    with transaction(conn):
+        conn.execute(
+            "UPDATE licence_locale SET statut = 'suspendue', "
+            "modifie_le = datetime('now') WHERE id = 1"
+        )
+
+
+def envoyer_file(conn: sqlite3.Connection) -> dict:
+    """Envoie la file vers la console quand tout est prêt.
+
+    Conditions pour tenter un envoi :
+
+    - ``PHARMACIE_CONSOLE_URL`` est renseignée ;
+    - l'identité de l'officine existe et la clé publique de la console est
+      épinglée ;
+    - la licence locale est ``active``.
+
+    Les lignes ``sante`` et ``sauvegarde`` non bloquées et dont l'heure de
+    prochaine tentative est atteinte sont envoyées une par une. Un échec réseau
+    ou une réponse non vérifiée laisse la ligne en place et programme le prochain
+    essai. Un 401 "Licence suspendue" met aussi la licence locale en ``suspendue``.
     """
     restantes = compter_en_attente(conn)
     bloquees = compter_bloquees(conn)
-    raison = (
-        "console_non_configuree"
-        if not config.CONSOLE_URL
-        else "envoi_non_implemente"
-    )
+
+    if not config.CONSOLE_URL:
+        return {
+            "envoyees": 0,
+            "restantes": restantes,
+            "bloquees": bloquees,
+            "raison": "console_non_configuree",
+        }
+
+    identite = officine.lire_officine(conn)
+    if identite is None or not identite.get("cle_publique_console"):
+        return {
+            "envoyees": 0,
+            "restantes": restantes,
+            "bloquees": bloquees,
+            "raison": "console_non_prete",
+        }
+
+    licence_locale = licence.lire_licence(conn)
+    if licence_locale is None or licence_locale.get("statut") != "active":
+        return {
+            "envoyees": 0,
+            "restantes": restantes,
+            "bloquees": bloquees,
+            "raison": "licence_inactive",
+        }
+
+    cle_privee = cles.charger_ou_creer_cle_privee()
+    try:
+        cle_publique_console = cles.decoder_cle_publique(
+            identite["cle_publique_console"]
+        )
+    except ValueError:
+        return {
+            "envoyees": 0,
+            "restantes": restantes,
+            "bloquees": bloquees,
+            "raison": "console_non_prete",
+        }
+
+    url = f"{config.CONSOLE_URL.rstrip('/')}/api/remontees"
+    reference_dt = _utc_now()
+    reference_iso = reference_dt.strftime("%Y-%m-%d %H:%M:%S")
+    reference_unix = int(reference_dt.timestamp())
+
+    lignes = conn.execute(
+        "SELECT * FROM file_remontee "
+        "WHERE envoye_le = '' AND type IN (?, ?) "
+        "AND derniere_erreur_code != ? "
+        "AND (prochaine_tentative = '' OR prochaine_tentative <= ?) "
+        "ORDER BY id LIMIT 50",
+        (
+            TYPES_ENVOI[0],
+            TYPES_ENVOI[1],
+            CODE_CHARGE_TROP_GROSSE,
+            reference_iso,
+        ),
+    ).fetchall()
+
+    envoyees = 0
+    echecs = 0
+
+    with httpx.Client(timeout=10.0) as client:
+        for ligne in lignes:
+            corps = ligne["charge_json"].encode("utf-8")
+            nonce = str(uuid.uuid4())
+            horodatage = str(reference_unix)
+            signature_requete = signature.signer(
+                cle_privee,
+                "POST",
+                "/api/remontees",
+                horodatage,
+                nonce,
+                corps,
+            )
+            en_tetes = {
+                "X-Officine-Id": identite["id_public"],
+                "X-Horodatage": horodatage,
+                "X-Nonce": nonce,
+                "X-Signature": signature_requete,
+                "Content-Type": "application/json",
+            }
+
+            try:
+                reponse = client.post(url, headers=en_tetes, content=corps)
+            except httpx.RequestError:
+                _marquer_echec(conn, ligne, reference_iso, "reseau")
+                echecs += 1
+                continue
+
+            if reponse.status_code == 200:
+                signature_console = reponse.headers.get(
+                    "X-Signature-Console", ""
+                )
+                if signature.verifier(
+                    cle_publique_console,
+                    signature_console,
+                    "POST",
+                    "/api/remontees",
+                    horodatage,
+                    nonce,
+                    reponse.content,
+                ):
+                    _marquer_succes(conn, ligne, reference_iso)
+                    envoyees += 1
+                else:
+                    _marquer_echec(conn, ligne, reference_iso, "envoi_refuse")
+                    echecs += 1
+            elif reponse.status_code == 401:
+                detail = _detail_reponse(reponse)
+                if "suspendue" in detail.lower():
+                    _marquer_echec(
+                        conn, ligne, reference_iso, "licence_suspendue"
+                    )
+                    _suspendre_licence_locale(conn)
+                else:
+                    _marquer_echec(
+                        conn, ligne, reference_iso, "envoi_refuse"
+                    )
+                echecs += 1
+            else:
+                _marquer_echec(conn, ligne, reference_iso, "envoi_refuse")
+                echecs += 1
+
+    restantes = compter_en_attente(conn)
+    bloquees = compter_bloquees(conn)
+    raison = "" if envoyees or not echecs else "echec_envoi"
     return {
-        "envoyees": 0,
+        "envoyees": envoyees,
         "restantes": restantes,
         "bloquees": bloquees,
         "raison": raison,

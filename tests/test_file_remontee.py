@@ -123,7 +123,10 @@ def test_empiler_est_idempotent(conn):
     assert premier["id"] == second["id"]
     assert second["cle_idempotence"] == cle
     assert second["type"] == "sante"
-    assert json.loads(second["charge_json"]) == {"a": 1}
+    charge = json.loads(second["charge_json"])
+    assert charge["a"] == 1
+    assert charge["type"] == "sante"
+    assert charge["cle_idempotence"] == cle
 
 
 def test_type_et_cle_invalides_refuses(conn):
@@ -210,6 +213,8 @@ def test_instantane_sante_empile_une_ligne_technique(conn):
     )
     assert charge["file_attente"] == 0
     assert charge["code_erreur"] == ""
+    assert charge["type"] == "sante"
+    assert "cle_idempotence" in charge
     for interdit in ("prix", "client", "vente", "patient", "registre"):
         assert all(interdit not in cle.lower() for cle in charge)
 
@@ -245,6 +250,8 @@ def test_sauvegarde_empile_sans_chemin_absolu(conn, tmp_path):
     assert charge["taille_octets"] == 3000
     assert charge["empreinte"] == evenement["empreinte"]
     assert charge["code_erreur"] == ""
+    assert charge["type"] == "sauvegarde"
+    assert "cle_idempotence" in charge
 
 
 # --- La vente n'empile rien ------------------------------------------------

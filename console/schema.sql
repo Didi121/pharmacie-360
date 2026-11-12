@@ -1,8 +1,8 @@
--- Console Super admin — schéma v4 (SA-06, SA-07, SA-08, SA-09).
+-- Console Super admin — schéma v5 (SA-06 → SA-10).
 --
 -- Une base neuve, séparée de celle de la pharmacie. Aucune table « au cas où » :
--- opérateurs, officines, licences, journal et nonces. Pas de ventes, de clients,
--- de prix ni de registre des stupéfiants.
+-- opérateurs, officines, licences, journal, nonces et remontées acceptées.
+-- Pas de ventes, de clients, de prix ni de registre des stupéfiants.
 CREATE TABLE IF NOT EXISTS operateurs (
     id                INTEGER PRIMARY KEY AUTOINCREMENT,
     nom_utilisateur   TEXT NOT NULL UNIQUE,
@@ -69,3 +69,22 @@ BEFORE DELETE ON journal_console
 BEGIN
     SELECT RAISE(ABORT, 'journal_console est append-only');
 END;
+
+-- Remontées signées reçues d'une officine. La contrainte UNIQUE garantit qu'une
+-- même clé d'idempotence pour une même officine ne produit qu'une seule ligne
+-- console, même si l'officine renvoie la requête plusieurs fois.
+CREATE TABLE IF NOT EXISTS remontees (
+    id             INTEGER PRIMARY KEY AUTOINCREMENT,
+    officine_id    INTEGER NOT NULL REFERENCES officines(id),
+    cle_idempotence TEXT NOT NULL,
+    type           TEXT NOT NULL
+                   CHECK (type IN ('sante', 'sauvegarde', 'audit',
+                                   'licence', 'mise_a_jour', 'maintenance')),
+    charge_json    TEXT NOT NULL,
+    empreinte_corps TEXT NOT NULL,                -- SHA-256 du corps brut reçu
+    recu_le        TEXT NOT NULL DEFAULT (datetime('now')),
+    UNIQUE (officine_id, cle_idempotence)
+);
+
+CREATE INDEX IF NOT EXISTS remontees_officine
+    ON remontees (officine_id, type);
