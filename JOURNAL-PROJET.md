@@ -7,6 +7,24 @@
 
 ---
 
+## Séance du 2026-11-12 — Super admin, ticket SA-12 : écran console, parc et dernière remontée
+
+**Ce qui a été fait (SA-12, issue #63)** :
+- `console/routes/officines.py` : `GET /api/officines` (liste) et
+  `GET /api/officines/{id_public}` (détail avec copies d'audit), protégées par
+  jeton opérateur.
+- `console/parc.py` : `resume_officines()` — nom, ville, statut/formule/expiration
+  de licence, date de la dernière remontée `sante`, date et résultat de la
+  dernière sauvegarde, nombre de copies de journal. Aucune donnée métier.
+- Isolation garantie : une officine ne voit que ses propres copies de journal.
+- Tests : `console/tests/test_officines.py` (4 tests).
+
+**Vérification** : console **51 passed**, suite racine **446 passed**.
+
+**Suite** : SA-13 (#64) paquet de mise à jour signé.
+
+---
+
 ## Séance du 2026-11-12 — Super admin, ticket SA-11 : copie filtrée du journal d'audit
 
 **Ce qui a été fait (SA-11, issue #62)** :

@@ -9,6 +9,17 @@
 
 ## À venir (non publié)
 
+### 0.20.6 — Écran console : parc et dernière remontée (2026-11-12)
+- **🖥️ Écran Super admin** : routes `GET /api/officines` et
+  `GET /api/officines/{id_public}` protégées par jeton opérateur.
+- **📊 Vue technique** : nom, ville, statut de licence, date de la dernière
+  remontée `sante`, date et résultat de la dernière remontée `sauvegarde`,
+  nombre de copies d'audit. Aucun prix, aucun client, aucun patient, aucun
+  registre.
+- **🔒 Isolation** : chaque officine ne voit que ses propres copies de journal.
+- **🧪 Tests** : `console/tests/test_officines.py` (4 tests). Console
+  **51 passed**, racine **446 passed**.
+
 ### 0.20.5 — Copie filtrée du journal d'audit (2026-11-12)
 - **📋 Liste blanche** : constante `file_remontee.LISTE_BLANCHE_AUDIT` avec les
   23 actions exactes du plan §8.1. Les actions métier (`vente`,
