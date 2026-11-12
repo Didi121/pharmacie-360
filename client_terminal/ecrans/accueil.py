@@ -26,6 +26,9 @@ class EcranAccueil(EcranAvecChrome):
         ("5", "aller_journal", "Journal"),
         ("6", "aller_registre", "Registre"),
         ("7", "aller_assistant", "Assistant"),
+        ("8", "aller_commandes", "Commandes"),
+        ("9", "aller_ventes", "Ventes"),
+        ("0", "aller_comptes", "Comptes"),
         ("f2", "aller_caisse", "Caisse"),
         ("f3", "aller_stock", "Stock"),
         ("f4", "aller_produits", "Produits"),
@@ -46,7 +49,7 @@ class EcranAccueil(EcranAvecChrome):
             yield Static(
                 "Souris ou clavier : 1 Stock · 2/F2 Caisse · 3 Alertes · "
                 "4/F4 Produits · 5 Journal · 6 Registre · 7 Assistant · "
-                "Ctrl+P commandes · Esc sortie",
+                "8 Commandes · 9 Ventes · 0 Comptes · Ctrl+P palette · Esc sortie",
                 id="aide-raccourcis",
             )
             for entree in entrees_visibles(self.app.api):
@@ -94,6 +97,15 @@ class EcranAccueil(EcranAvecChrome):
 
     def action_aller_assistant(self) -> None:
         self._ouvrir("assistant")
+
+    def action_aller_commandes(self) -> None:
+        self._ouvrir("commandes")
+
+    def action_aller_ventes(self) -> None:
+        self._ouvrir("ventes")
+
+    def action_aller_comptes(self) -> None:
+        self._ouvrir("comptes")
 
     @work
     async def _deconnecter(self) -> None:

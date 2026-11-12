@@ -162,6 +162,162 @@ class ClientApi:
             "POST", "/api/ventes", json={"lignes": lignes}, headers=self._entetes()
         )
 
+    async def lister_ventes(self) -> list[dict]:
+        """L'historique des ventes (module « ventes », réservé aux pharmaciens)."""
+        return await self._requete("GET", "/api/ventes", headers=self._entetes())
+
+    async def obtenir_vente(self, vente_id: int) -> dict:
+        """Le détail d'une vente : lignes, facture, client et statut."""
+        return await self._requete(
+            "GET", f"/api/ventes/{vente_id}", headers=self._entetes()
+        )
+
+    async def annuler_vente(self, vente_id: int) -> dict:
+        """Annule une vente (retour) : avoir créé, stock restauré, piste conservée."""
+        return await self._requete(
+            "POST", f"/api/ventes/{vente_id}/annuler", headers=self._entetes()
+        )
+
+    # --- Fournisseurs ------------------------------------------------------
+
+    async def lister_fournisseurs(self) -> list[dict]:
+        """Les fiches fournisseurs (choix du grossiste d'une commande)."""
+        return await self._requete(
+            "GET", "/api/fournisseurs", headers=self._entetes()
+        )
+
+    # --- Commandes fournisseurs -------------------------------------------
+
+    async def lister_commandes(self) -> list[dict]:
+        """Les commandes, la plus récente en premier (module « commandes »)."""
+        return await self._requete("GET", "/api/commandes", headers=self._entetes())
+
+    async def obtenir_commande(self, commande_id: int) -> dict:
+        """Une commande et ses lignes."""
+        return await self._requete(
+            "GET", f"/api/commandes/{commande_id}", headers=self._entetes()
+        )
+
+    async def suggestions_commande(self) -> list[dict]:
+        """Les articles à réapprovisionner, avec la quantité suggérée."""
+        return await self._requete(
+            "GET", "/api/suggestions", headers=self._entetes()
+        )
+
+    async def creer_commande(
+        self,
+        fournisseur_id: int,
+        lignes: list[dict],
+        memoriser_fournisseur: bool = False,
+    ) -> dict:
+        """Crée un brouillon de commande chez un grossiste."""
+        return await self._requete(
+            "POST", "/api/commandes",
+            json={
+                "fournisseur_id": fournisseur_id,
+                "lignes": lignes,
+                "memoriser_fournisseur": memoriser_fournisseur,
+            },
+            headers=self._entetes(),
+        )
+
+    async def envoyer_commande(self, commande_id: int) -> dict:
+        """Passe un brouillon au statut « envoyée »."""
+        return await self._requete(
+            "POST", f"/api/commandes/{commande_id}/statut",
+            json={"statut": "envoyee"},
+            headers=self._entetes(),
+        )
+
+    async def receptionner_commande(
+        self, commande_id: int, lignes: list[dict]
+    ) -> dict:
+        """Réceptionne une commande envoyée : chaque ligne entre en stock avec son lot."""
+        return await self._requete(
+            "POST", f"/api/commandes/{commande_id}/receptionner",
+            json={"lignes": lignes},
+            headers=self._entetes(),
+        )
+
+    async def supprimer_commande(self, commande_id: int) -> None:
+        """Supprime une commande encore en brouillon."""
+        await self._requete(
+            "DELETE", f"/api/commandes/{commande_id}", headers=self._entetes()
+        )
+
+    # --- Comptes et accès --------------------------------------------------
+
+    async def lister_comptes(self) -> list[dict]:
+        """Les comptes (permission « gerer_acces »), sans mot de passe."""
+        return await self._requete(
+            "GET", "/api/auth/comptes", headers=self._entetes()
+        )
+
+    async def creer_compte(
+        self, nom_utilisateur: str, mot_de_passe: str, role: str
+    ) -> dict:
+        """Crée un compte utilisateur."""
+        return await self._requete(
+            "POST", "/api/auth/comptes",
+            json={
+                "nom_utilisateur": nom_utilisateur,
+                "mot_de_passe": mot_de_passe,
+                "role": role,
+            },
+            headers=self._entetes(),
+        )
+
+    async def basculer_activation(self, utilisateur_id: int, actif: bool) -> dict:
+        """Active ou désactive un compte (la désactivation révoque ses sessions)."""
+        return await self._requete(
+            "POST", f"/api/auth/comptes/{utilisateur_id}/activation",
+            json={"actif": actif},
+            headers=self._entetes(),
+        )
+
+    async def definir_modules(
+        self, utilisateur_id: int, modules: list[str]
+    ) -> dict:
+        """Remplace la liste des modules (menus) accordés à un compte."""
+        return await self._requete(
+            "POST", f"/api/auth/comptes/{utilisateur_id}/modules",
+            json={"modules": modules},
+            headers=self._entetes(),
+        )
+
+    async def definir_permissions(
+        self, utilisateur_id: int, permissions: list[str]
+    ) -> dict:
+        """Remplace la liste des opérations autorisées d'un compte."""
+        return await self._requete(
+            "POST", f"/api/auth/comptes/{utilisateur_id}/permissions",
+            json={"permissions": permissions},
+            headers=self._entetes(),
+        )
+
+    async def changer_mon_mot_de_passe(
+        self, mot_de_passe_actuel: str, nouveau_mot_de_passe: str
+    ) -> dict:
+        """Chaque compte change son propre mot de passe (l'actuel est exigé)."""
+        return await self._requete(
+            "POST", "/api/auth/mot_de_passe",
+            json={
+                "mot_de_passe_actuel": mot_de_passe_actuel,
+                "nouveau_mot_de_passe": nouveau_mot_de_passe,
+            },
+            headers=self._entetes(),
+        )
+
+    async def reinitialiser_mot_de_passe(
+        self, utilisateur_id: int, nouveau_mot_de_passe: str
+    ) -> dict:
+        """Réinitialise le mot de passe d'un compte (permission « gerer_acces »)."""
+        return await self._requete(
+            "POST", f"/api/auth/comptes/{utilisateur_id}/mot_de_passe",
+            json={"nouveau_mot_de_passe": nouveau_mot_de_passe},
+            headers=self._entetes(),
+        )
+
     # --- Journal d'audit ----------------------------------------------------
 
     async def journal(

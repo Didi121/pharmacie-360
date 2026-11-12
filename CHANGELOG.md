@@ -291,6 +291,25 @@
   code d'erreur fermé, copie conservée si l'écriture échoue, script complet et
   rotation) ; suite complète **411 passed**.
 
+### 0.19.4 — Terminal : commandes, ventes et comptes (2026-11-11)
+- **📦 Commandes fournisseurs dans le terminal** : liste des commandes, détail
+  des lignes, création d'un brouillon depuis les suggestions pour un grossiste
+  choisi, envoi, suppression d'un brouillon et réception avec **lot + date de
+  péremption par ligne** (le stock n'entre qu'à la réception).
+- **🧾 Ventes et factures dans le terminal** : historique des 100 dernières
+  ventes, détail (lignes, client, vendeur, TVA, facture interne), annulation
+  avec confirmation et avoir.
+- **👥 Comptes dans le terminal** : liste des comptes, création, activation /
+  désactivation, modules et opérations accordés, réinitialisation d'un mot de
+  passe ; un compte sans `gerer_acces` ne voit que **son** changement de mot
+  de passe.
+- **Raccourcis 8 / 9 / 0** et entrées de barre latérale filtrées par les modules
+  du compte ; nouvelle icône `facture` et boîte de confirmation pour les actions
+  destructrices.
+- **Tests** : 4 tests TUI supplémentaires (écrans, réception, caissier sans
+  gestion des accès, raccourcis) + 4 tests de troncature des colonnes ; suite
+  complète **421 passed**.
+
 ### 0.19.3 — Instantané de santé (2026-11-11)
 - **🩺 Santé technique** : `GET /api/officine/sante`, réservée à `gerer_acces`,
   renvoie la version de l'application (fichier `VERSION`), la version du schéma,

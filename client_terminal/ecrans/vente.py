@@ -12,6 +12,29 @@ from ..api_client import ErreurApi
 from ..widgets.badges import annoter_peremptions, legende_stock, texte_stock
 from ..widgets.chrome import EcranAvecChrome
 from ..widgets.icones import etiquette_app, suffixe_app
+from ..widgets.texte import tronquer
+
+# Largeurs adaptées à la place réelle : le nom ne doit jamais pousser le stock
+# et le prix hors écran. Le nom complet est rappelé sous le tableau.
+# (code, nom, stock, prix) ; code = 0 signifie « colonne masquée ».
+LAYOUTS_CAISSE: tuple[tuple[int, tuple[int, int, int, int]], ...] = (
+    (120, (10, 30, 20, 14)),   # terminal large
+    (100, (8, 16, 18, 12)),    # terminal courant
+    (88, (0, 16, 14, 11)),     # code masqué, nom court
+    (0, (0, 13, 12, 10)),      # très étroit : l'essentiel reste visible
+)
+
+
+def choisir_layout_caisse(largeur: int) -> tuple[int, int, int, int]:
+    """La grille (code, nom, stock, prix) adaptée à la largeur du terminal.
+
+    On prend le premier palier assez large ; le dernier (seuil 0) s'applique
+    toujours. Un code de largeur 0 signifie que la colonne est masquée.
+    """
+    for seuil, dimensions in LAYOUTS_CAISSE:
+        if largeur >= seuil:
+            return dimensions
+    return LAYOUTS_CAISSE[-1][1]
 
 # La grille officielle, dans l'ordre de saisie : (identifiant de champ, libellé).
 CHAMPS_GRILLE: tuple[tuple[str, str], ...] = (
@@ -96,6 +119,8 @@ class EcranVente(EcranAvecChrome):
         # medicament_id -> {"med": dict, "quantite": int}
         self.panier: dict[int, dict] = {}
         self.selection: str | None = None
+        # (code, nom, stock, prix) : calculé au montage selon la largeur.
+        self.dimensions: tuple[int, int, int, int] = LAYOUTS_CAISSE[-1][1]
 
     def composer(self) -> ComposeResult:
         with Vertical(id="conteneur"):
@@ -109,6 +134,7 @@ class EcranVente(EcranAvecChrome):
                 yield Input(value="1", placeholder="Qté", id="quantite", restrict="[0-9]*")
                 yield Button(etiquette_app(self.app, "ajouter", "Ajouter"), variant="success", id="ajouter")
             yield DataTable(id="tableau")
+            yield Static("", id="article")
             yield Static(legende_stock(self.app), id="legende-stock")
             yield Static("Panier vide.", id="panier")
             yield Static("Total : 0", id="total")
@@ -118,10 +144,33 @@ class EcranVente(EcranAvecChrome):
                 yield Button(etiquette_app(self.app, "retour", "Retour"), id="retour")
 
     def on_mount(self) -> None:
-        tableau = self.query_one("#tableau", DataTable)
-        tableau.add_columns("Code", "Nom", "Stock", "Prix")
-        tableau.cursor_type = "row"
+        self._appliquer_layout()
         self.charger("")
+
+    def on_resize(self) -> None:
+        """La fenêtre change de taille : on reprend le palier adapté."""
+        if not self.is_mounted:
+            return
+        if choisir_layout_caisse(self.app.size.width) != self.dimensions:
+            self._appliquer_layout()
+
+    def _appliquer_layout(self) -> None:
+        """Crée les colonnes du palier courant (le code peut être masqué)."""
+        self.dimensions = choisir_layout_caisse(self.app.size.width)
+        code, nom, stock, prix = self.dimensions
+        try:
+            tableau = self.query_one("#tableau", DataTable)
+        except NoMatches:
+            return
+        tableau.clear(columns=True)
+        if code > 0:
+            tableau.add_column("Code", width=code)
+        tableau.add_column("Nom", width=nom)
+        tableau.add_column("Stock", width=stock)
+        tableau.add_column("Prix", width=prix)
+        tableau.cursor_type = "row"
+        if self.medicaments:
+            self._remplir_tableau()
 
     def on_input_changed(self, event: Input.Changed) -> None:
         if event.input.id == "recherche":
@@ -130,6 +179,27 @@ class EcranVente(EcranAvecChrome):
     def on_data_table_row_selected(self, event: DataTable.RowSelected) -> None:
         valeur = event.row_key.value if event.row_key else None
         self.selection = str(valeur) if valeur is not None else None
+
+    def on_data_table_row_highlighted(
+        self, event: DataTable.RowHighlighted
+    ) -> None:
+        """Affiche le nom complet dès que le curseur passe sur une ligne."""
+        valeur = event.row_key.value if event.row_key else None
+        if valeur is not None:
+            self._afficher_article(str(valeur))
+
+    def _afficher_article(self, identifiant: str) -> None:
+        medicament = next(
+            (m for m in self.medicaments if str(m["id"]) == identifiant), None
+        )
+        if medicament is None:
+            return
+        self._maj(
+            "#article",
+            f"{medicament['code']} · {medicament['nom']} — "
+            f"stock {medicament['stock']} — "
+            f"{self.app.api.formater_prix(medicament['prix_vente_min'])}",
+        )
 
     def on_button_pressed(self, event: Button.Pressed) -> None:
         identifiant = event.button.id
@@ -287,14 +357,25 @@ class EcranVente(EcranAvecChrome):
         except NoMatches:
             return  # écran quitté pendant l'appel réseau
         tableau.clear()
+        code, nom, _stock, _prix = self.dimensions
         for medicament in self.medicaments:
-            tableau.add_row(
-                medicament["code"],
-                medicament["nom"],
-                texte_stock(medicament, getattr(self.app, "icones", None)),
-                self.app.api.formater_prix(medicament["prix_vente_min"]),
-                key=str(medicament["id"]),
+            cellules: list[object] = []
+            if code > 0:
+                cellules.append(tronquer(medicament["code"], code))
+            cellules.extend(
+                (
+                    tronquer(medicament["nom"], nom),
+                    texte_stock(medicament, getattr(self.app, "icones", None)),
+                    self.app.api.formater_prix(medicament["prix_vente_min"]),
+                )
             )
+            tableau.add_row(*cellules, key=str(medicament["id"]))
+
+    def _maj(self, identifiant: str, texte: str) -> None:
+        try:
+            self.query_one(identifiant, Static).update(texte)
+        except NoMatches:
+            pass
 
     def action_retour(self) -> None:
         self.app.pop_screen()

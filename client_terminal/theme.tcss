@@ -148,8 +148,39 @@ Horizontal Input {
     width: 28;
 }
 
+/* Commandes, ventes, comptes : les détails et les aides restent lisibles. */
+#article {
+    height: 1;
+    padding: 0 1;
+    color: $foreground;
+}
+
+#detail {
+    height: auto;
+    margin: 1 0;
+    padding: 0 1;
+    border-top: solid $border;
+    color: $foreground;
+}
+
+#aide-droits {
+    height: auto;
+    color: $text-muted;
+    margin: 0 0 1 0;
+}
+
+#section-mdp {
+    text-style: bold;
+    color: $primary;
+    margin: 1 0 0 0;
+}
+
+#c-role { width: 18; }
+#c-modules, #c-permissions { width: 2fr; }
+
 /* Accueil et connexion : une carte au milieu du noir, pas un formulaire étiré. */
-Screen.module-accueil, Screen.module-connexion, Screen.module-ordonnance {
+Screen.module-accueil, Screen.module-connexion, Screen.module-ordonnance,
+Screen.module-confirmation {
     align: center middle;
 }
 
@@ -176,7 +207,8 @@ Screen.module-accueil Button {
     margin: 0 0 1 0;
 }
 
-Screen.module-ordonnance #conteneur {
+Screen.module-ordonnance #conteneur,
+Screen.module-confirmation #conteneur {
     width: 74;
     height: auto;
     max-height: 100%;
@@ -193,13 +225,21 @@ Screen.module-produits #titre { color: #b388ff; }
 Screen.module-journal #titre { color: #7aa2ff; }
 Screen.module-registre #titre { color: #e6c36a; }
 Screen.module-assistant #titre { color: #d6b4ff; }
+Screen.module-commandes #titre { color: $warning; }
+Screen.module-reception #titre { color: $warning; }
+Screen.module-ventes #titre { color: $success; }
+Screen.module-comptes #titre { color: #7aa2ff; }
 
 Screen.module-stock DataTable,
 Screen.module-alertes DataTable,
 Screen.module-caisse DataTable,
 Screen.module-produits DataTable,
 Screen.module-journal DataTable,
-Screen.module-registre DataTable {
+Screen.module-registre DataTable,
+Screen.module-commandes DataTable,
+Screen.module-reception DataTable,
+Screen.module-ventes DataTable,
+Screen.module-comptes DataTable {
     height: 1fr;
     min-height: 6;
 }

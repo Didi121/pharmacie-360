@@ -53,6 +53,18 @@ ENTREES: tuple[EntreeModule, ...] = (
         permission="gerer_produits_controles", raccourci="6",
     ),
     EntreeModule("assistant", "7", "Assistant", "Assistant IA", "assistant", module="chat", raccourci="7"),
+    EntreeModule(
+        "commandes", "8", "Commandes", "Commandes fournisseurs", "commande",
+        module="commandes", raccourci="8",
+    ),
+    EntreeModule(
+        "ventes", "9", "Ventes", "Ventes et factures", "facture",
+        module="ventes", raccourci="9",
+    ),
+    EntreeModule(
+        "comptes", "0", "Comptes", "Comptes et accès", "utilisateur",
+        module="comptes", raccourci="0",
+    ),
 )
 
 
@@ -73,6 +85,10 @@ def identifiant_courant(ecran: object) -> str:
         "EcranJournal": "journal",
         "EcranRegistre": "registre",
         "EcranAssistant": "assistant",
+        "EcranCommandes": "commandes",
+        "EcranReceptionCommande": "commandes",
+        "EcranVentes": "ventes",
+        "EcranComptes": "comptes",
     }.get(nom, "")
 
 
@@ -136,4 +152,13 @@ def _construire(identifiant: str):
     if identifiant == "assistant":
         from .ecrans.assistant import EcranAssistant
         return EcranAssistant()
+    if identifiant == "commandes":
+        from .ecrans.commandes import EcranCommandes
+        return EcranCommandes()
+    if identifiant == "ventes":
+        from .ecrans.ventes import EcranVentes
+        return EcranVentes()
+    if identifiant == "comptes":
+        from .ecrans.comptes import EcranComptes
+        return EcranComptes()
     return None
