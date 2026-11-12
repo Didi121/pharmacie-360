@@ -518,7 +518,12 @@ premier ticket ouvert et non bloqué, une branche et une PR par ticket, sans mer
   d'erreur fermés), `GET /api/officine/sante` sous `gerer_acces` ; santé
   publique inchangée — *vérif : `tests/test_sante_instantane.py` (9 tests),
   serveur réel sur copie de la base, suite complète **404 passed***
-- [ ] **SA-04 (issue #55)** Trace locale des sauvegardes
+- [x] **E65 — SA-04 (issue #55) Trace locale des sauvegardes** : table
+  `evenements_sauvegarde` (schéma v5), nom relatif + succès/échec + taille +
+  empreinte SHA-256 + code fermé, journal `sauvegarde` ; le script trace après
+  la copie, conserve la copie si la trace échoue et garde la rotation des 30 —
+  *vérif : `tests/test_sauvegardes_trace.py` (7 tests, dont le script complet),
+  suite complète **411 passed***
 - [ ] **SA-05 (issue #56)** File de remontée hors ligne
 - [ ] **SA-06 (issue #57)** Socle de la console
 - [ ] **SA-07 (issue #58)** Données console : officines, licences, journal
@@ -536,4 +541,3 @@ premier ticket ouvert et non bloqué, une branche et une PR par ticket, sans mer
 - [ ] **SA-19 (issue #70)** Plusieurs officines, sans passe-droit
 - [ ] **SA-20 (issue #71)** Suspension et expiration effectives
 - [ ] **SA-21 (issue #72)** Opérateurs Super admin
-

@@ -1,0 +1,97 @@
+"""Trace locale des sauvegardes (SA-04, schéma v5).
+
+Chaque sauvegarde laisse une ligne dans ``evenements_sauvegarde`` : succès ou
+échec, nom de fichier relatif, taille et empreinte SHA-256. Le fichier copié
+reste la référence : cette trace ne le déplace, ne le chiffre et ne l'envoie
+jamais.
+
+Le code d'erreur est une liste fermée. On n'écrit jamais le texte d'une
+exception : elle peut citer un chemin ou une donnée métier. Le nom de fichier
+stocké est relatif (``pharmacie-….db``), jamais le chemin absolu qui peut
+contenir le nom de l'utilisateur.
+"""
+from __future__ import annotations
+
+import hashlib
+import sqlite3
+from pathlib import Path
+
+from .base_donnees import transaction
+from .securite import journaliser_sans_commit
+
+CODES_ERREUR: tuple[str, ...] = ("", "sauvegarde_echouee")
+
+
+class ErreurSauvegarde(Exception):
+    """Valeur invalide pour la trace d'une sauvegarde."""
+
+
+def empreinte_fichier(chemin: Path) -> str:
+    """Empreinte SHA-256 du fichier, lue par blocs (les bases peuvent être grosses)."""
+    sha = hashlib.sha256()
+    with chemin.open("rb") as fichier:
+        for morceau in iter(lambda: fichier.read(1024 * 1024), b""):
+            sha.update(morceau)
+    return sha.hexdigest()
+
+
+def enregistrer_evenement(
+    conn: sqlite3.Connection,
+    *,
+    fichier: str | Path,
+    succes: bool,
+    code_erreur: str = "",
+    utilisateur_id: int | None = None,
+) -> dict:
+    """Enregistre une sauvegarde réussie ou échouée, et renvoie la ligne créée.
+
+    Si ``succes`` est vrai mais que le fichier est absent ou illisible, la ligne
+    est enregistrée comme un échec ``sauvegarde_echouee`` : on ne prétend jamais
+    qu'une copie existe sans l'avoir vérifiée.
+    """
+    if code_erreur not in CODES_ERREUR:
+        raise ErreurSauvegarde(
+            "Code d'erreur inconnu. Valeurs acceptées : "
+            + ", ".join(repr(code) for code in CODES_ERREUR)
+            + "."
+        )
+    if succes and code_erreur:
+        raise ErreurSauvegarde("Une sauvegarde réussie ne porte pas de code d'erreur.")
+    if not succes and not code_erreur:
+        code_erreur = "sauvegarde_echouee"
+
+    chemin = Path(fichier)
+    nom = chemin.name
+    taille = 0
+    empreinte = ""
+    if succes:
+        try:
+            taille = max(0, int(chemin.stat().st_size))
+            empreinte = empreinte_fichier(chemin)
+        except OSError:
+            succes = False
+            code_erreur = "sauvegarde_echouee"
+            taille = 0
+            empreinte = ""
+
+    if succes:
+        details = (
+            f"Sauvegarde : {nom}, {taille} octets, empreinte {empreinte}"
+        )
+    else:
+        details = f"Sauvegarde échouée : {nom} ({code_erreur})"
+
+    with transaction(conn):
+        curseur = conn.execute(
+            "INSERT INTO evenements_sauvegarde "
+            "(fichier, succes, taille_octets, empreinte, code_erreur) "
+            "VALUES (?, ?, ?, ?, ?)",
+            (nom, 1 if succes else 0, taille, empreinte, code_erreur),
+        )
+        journaliser_sans_commit(conn, utilisateur_id, "sauvegarde", details)
+
+    ligne = conn.execute(
+        "SELECT * FROM evenements_sauvegarde WHERE id = ?", (curseur.lastrowid,)
+    ).fetchone()
+    assert ligne is not None  # la transaction vient de l'insérer
+    return dict(ligne)

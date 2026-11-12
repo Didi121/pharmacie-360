@@ -76,12 +76,12 @@ def test_migration_v3_vers_v4(tmp_path):
 
     conn = base_donnees.connexion(chemin)
     try:
-        assert migrations.appliquer(conn) == 4
+        assert migrations.appliquer(conn) == migrations.SCHEMA_VERSION
         assert conn.execute(
             "SELECT 1 FROM sqlite_master WHERE type='table' "
             "AND name='instantanes_sante'"
         ).fetchone()
-        assert migrations.appliquer(conn) == 4
+        assert migrations.appliquer(conn) == migrations.SCHEMA_VERSION
         assert conn.execute(
             "SELECT COUNT(*) FROM instantanes_sante"
         ).fetchone()[0] == 0

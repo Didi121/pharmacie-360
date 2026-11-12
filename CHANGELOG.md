@@ -9,6 +9,24 @@
 
 ## À venir (non publié)
 
+### 0.19.5 — Trace locale des sauvegardes (2026-11-12)
+- **🗄️ Chaque sauvegarde laisse une trace** : `scripts/sauvegarde.sh` appelle
+  une fonction Python après la copie SQLite. Une ligne dans
+  `evenements_sauvegarde` (nom relatif, succès ou échec, taille, **empreinte
+  SHA-256**) et une ligne de journal `sauvegarde`.
+- **La copie reste la référence** : si l'écriture de la trace échoue, le
+  fichier copié est conservé et le script sort en succès dès que la copie
+  existe. Un échec de copie est tracé avec le code `sauvegarde_echouee`, jamais
+  le texte d'une exception.
+- **Chemins** : seul le nom de fichier relatif est stocké (pas de chemin absolu
+  qui pourrait contenir le nom de l'utilisateur).
+- **Base** : table `evenements_sauvegarde`, schéma **v5** avec migration
+  idempotente depuis la v4.
+- **Rotation inchangée** : les 30 copies les plus récentes sont conservées.
+- **Tests** : 7 tests dédiés (migration v4 → v5, empreinte, taille, journal,
+  code d'erreur fermé, copie conservée si l'écriture échoue, script complet et
+  rotation) ; suite complète **411 passed**.
+
 ### 0.19.3 — Instantané de santé (2026-11-11)
 - **🩺 Santé technique** : `GET /api/officine/sante`, réservée à `gerer_acces`,
   renvoie la version de l'application (fichier `VERSION`), la version du schéma,

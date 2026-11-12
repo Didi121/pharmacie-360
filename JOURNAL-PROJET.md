@@ -7,6 +7,35 @@
 
 ---
 
+## Séance du 2026-11-12 — Super admin, ticket SA-04 : trace locale des sauvegardes
+
+**Ce qui a été fait (SA-04, issue #55)** :
+- Table `evenements_sauvegarde`, schéma **v5** avec migration idempotente
+  depuis la v4 : nom de fichier relatif, succès (0/1), taille, empreinte
+  SHA-256, code d'erreur fermé, date.
+- Module `serveur/core/sauvegardes.py` : `empreinte_fichier` (lecture par
+  blocs) et `enregistrer_evenement` (vérifie le fichier, écrit la ligne et le
+  journal `sauvegarde` dans la même transaction). Un fichier annoncé mais
+  absent est tracé comme `sauvegarde_echouee`.
+- `scripts/enregistrer_sauvegarde.py` : point d'entrée appelé par le script de
+  sauvegarde ; `--echec` trace une copie impossible.
+- `scripts/sauvegarde.sh` : trace après la copie, conserve la copie si la trace
+  échoue, trace `sauvegarde_echouee` si la copie échoue, rotation des 30 copies
+  inchangée. Variables `PHARMACIE_BASE`, `PHARMACIE_SAUVEGARDES` et
+  `PHARMACIE_PYTHON` surchargeables pour les tests.
+- Aucun chemin absolu en base ni au journal, aucun texte d'exception.
+
+**Vérification** : 7 tests dédiés dans `tests/test_sauvegardes_trace.py`
+(migration v4 → v5, empreinte et taille, journal, code d'erreur fermé, copie
+conservée si l'écriture échoue, script complet avec rotation, échec de copie
+tracé). `pytest -q` → **411 passed** sur une copie propre du commit (421 dans
+l'espace de travail, qui contient les travaux terminal en cours, non touchés).
+
+**Suite** : SA-05 (#56) file de remontée hors ligne, désormais débloqué
+(SA-03 et SA-04 faits).
+
+---
+
 ## Séance du 2026-11-11 — Super admin, ticket SA-03 : instantané de santé
 
 **Ce qui a été fait (SA-03, issue #54)** :

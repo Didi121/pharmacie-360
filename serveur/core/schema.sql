@@ -83,6 +83,21 @@ CREATE TABLE IF NOT EXISTS instantanes_sante (
     cree_le                    TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
+-- Trace locale des sauvegardes (SA-04, schéma v5). Le fichier copié reste la
+-- référence : on ne stocke que son nom relatif, sa taille, son empreinte
+-- SHA-256 et un code d'erreur fermé. Jamais de chemin absolu ni de texte
+-- d'exception. Écrite par scripts/sauvegarde.sh après la copie.
+CREATE TABLE IF NOT EXISTS evenements_sauvegarde (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    fichier       TEXT NOT NULL DEFAULT '',           -- nom relatif, ex. pharmacie-2026-11-11_02-00-00.db
+    succes        INTEGER NOT NULL CHECK (succes IN (0, 1)),
+    taille_octets INTEGER NOT NULL DEFAULT 0 CHECK (taille_octets >= 0),
+    empreinte     TEXT NOT NULL DEFAULT '',           -- SHA-256 hexadécimal, vide si échec
+    code_erreur   TEXT NOT NULL DEFAULT ''
+                  CHECK (code_erreur IN ('', 'sauvegarde_echouee')),
+    cree_le       TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
 CREATE TABLE IF NOT EXISTS fournisseurs (
     id        INTEGER PRIMARY KEY AUTOINCREMENT,
     nom       TEXT NOT NULL UNIQUE,
