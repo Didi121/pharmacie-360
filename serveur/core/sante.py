@@ -6,8 +6,9 @@ lignes en attente d'envoi et un code d'erreur choisi dans une liste fermée.
 Jamais de prix, de client, de vente, de patient ni de registre — et jamais le
 texte d'une exception (une erreur SQLite peut citer une donnée métier).
 
-Aucun appel réseau : la fonction mesure et écrit en local. L'envoi vers la
-console viendra avec SA-05 et SA-10.
+Aucun appel réseau : la fonction mesure, écrit l'instantané et l'empile dans la
+file locale **dans la même transaction** (SA-05). L'envoi vers la console
+viendra avec SA-10.
 """
 from __future__ import annotations
 
@@ -15,7 +16,7 @@ import shutil
 import sqlite3
 from pathlib import Path
 
-from . import config, migrations
+from . import config, file_remontee, migrations
 from .base_donnees import transaction
 
 RACINE = Path(__file__).resolve().parents[2]
@@ -53,16 +54,22 @@ def _chemin_base(conn: sqlite3.Connection) -> Path:
 def mesurer(
     conn: sqlite3.Connection,
     *,
-    file_attente: int = 0,
+    file_attente: int | None = None,
     code_erreur: str = "",
 ) -> dict:
-    """Mesure l'état technique, sans rien écrire et sans réseau."""
+    """Mesure l'état technique, sans rien écrire et sans réseau.
+
+    Sans valeur explicite, ``file_attente`` est la profondeur actuelle de la
+    file locale (hors lignes définitivement bloquées).
+    """
     if code_erreur not in CODES_ERREUR:
         raise ErreurSante(
             "Code d'erreur inconnu. Valeurs acceptées : "
             + ", ".join(repr(code) for code in CODES_ERREUR)
             + "."
         )
+    if file_attente is None:
+        file_attente = file_remontee.compter_en_attente(conn)
     if not isinstance(file_attente, int) or file_attente < 0:
         raise ErreurSante("Le nombre de lignes en attente doit être un entier positif.")
 
@@ -90,10 +97,14 @@ def mesurer(
 def enregistrer_instantane(
     conn: sqlite3.Connection,
     *,
-    file_attente: int = 0,
+    file_attente: int | None = None,
     code_erreur: str = "",
 ) -> dict:
-    """Mesure, enregistre puis renvoie l'instantané (au plus 48 lignes gardées)."""
+    """Mesure, enregistre, empile puis renvoie l'instantané (48 lignes gardées).
+
+    L'instantané et sa ligne de file sont écrits dans la même transaction : si
+    l'empilement échoue, l'instantané n'existe pas non plus.
+    """
     instantane = mesurer(conn, file_attente=file_attente, code_erreur=code_erreur)
     with transaction(conn):
         curseur = conn.execute(
@@ -115,6 +126,7 @@ def enregistrer_instantane(
             "(SELECT id FROM instantanes_sante ORDER BY id DESC LIMIT ?)",
             (PLAFOND,),
         )
+        file_remontee.empiler_sans_commit(conn, "sante", dict(instantane))
     ligne = conn.execute(
         "SELECT * FROM instantanes_sante WHERE id = ?", (curseur.lastrowid,)
     ).fetchone()

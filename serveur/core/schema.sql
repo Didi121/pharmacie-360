@@ -98,6 +98,32 @@ CREATE TABLE IF NOT EXISTS evenements_sauvegarde (
     cree_le       TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
+-- File de remontée hors ligne (SA-05, schéma v6). Les événements techniques
+-- (santé, sauvegarde, …) attendent ici l'envoi vers la console. La vente
+-- n'écrit jamais dans cette table. `cle_idempotence` est un UUID unique : un
+-- même événement réessayé ne crée pas de doublon. `envoye_le` reste vide tant
+-- que la console n'a pas accusé réception. Une charge > 64 Ko reste locale avec
+-- le code `charge_trop_grosse` et n'est jamais tronquée.
+CREATE TABLE IF NOT EXISTS file_remontee (
+    id                   INTEGER PRIMARY KEY AUTOINCREMENT,
+    cle_idempotence      TEXT NOT NULL UNIQUE,        -- UUID canonique
+    type                 TEXT NOT NULL
+                         CHECK (type IN ('sante', 'sauvegarde', 'audit',
+                                         'licence', 'mise_a_jour', 'maintenance')),
+    charge_json          TEXT NOT NULL DEFAULT '{}',  -- JSON compact, jamais de texte d'exception
+    cree_le              TEXT NOT NULL DEFAULT (datetime('now')),
+    envoye_le            TEXT NOT NULL DEFAULT '',    -- vide tant que la console n'a pas accusé
+    tentatives           INTEGER NOT NULL DEFAULT 0 CHECK (tentatives >= 0),
+    prochaine_tentative  TEXT NOT NULL DEFAULT '',
+    derniere_erreur_code TEXT NOT NULL DEFAULT ''
+                         CHECK (derniere_erreur_code IN
+                                ('', 'charge_trop_grosse', 'envoi_refuse',
+                                 'reseau', 'licence_suspendue'))
+);
+
+CREATE INDEX IF NOT EXISTS file_remontee_a_envoyer
+    ON file_remontee (envoye_le, prochaine_tentative);
+
 CREATE TABLE IF NOT EXISTS fournisseurs (
     id        INTEGER PRIMARY KEY AUTOINCREMENT,
     nom       TEXT NOT NULL UNIQUE,

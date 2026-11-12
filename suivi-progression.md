@@ -524,7 +524,13 @@ premier ticket ouvert et non bloqué, une branche et une PR par ticket, sans mer
   la copie, conserve la copie si la trace échoue et garde la rotation des 30 —
   *vérif : `tests/test_sauvegardes_trace.py` (7 tests, dont le script complet),
   suite complète **411 passed***
-- [ ] **SA-05 (issue #56)** File de remontée hors ligne
+- [x] **E66 — SA-05 (issue #56) File de remontée hors ligne** : table
+  `file_remontee` (schéma v6), clé UUID UNIQUE, type fermé, charge JSON,
+  `envoye_le` / tentatives / prochaine tentative / code fermé ; santé et
+  sauvegardes empilées dans la même transaction, vente inchangée ; URL console
+  vide = aucun socket, lignes conservées ; charge > 64 Ko marquée
+  `charge_trop_grosse` et jamais envoyée — *vérif :
+  `tests/test_file_remontee.py` (9 tests), suite complète **420 passed***
 - [ ] **SA-06 (issue #57)** Socle de la console
 - [ ] **SA-07 (issue #58)** Données console : officines, licences, journal
 - [ ] **SA-08 (issue #59)** Authentification mutuelle
