@@ -112,3 +112,23 @@ def decoder_cle_publique(valeur: str) -> Ed25519PublicKey:
 def cle_publique_base64(chemin: Path | None = None) -> str:
     """La clé publique de la console, prête à être envoyée à une officine."""
     return encoder_cle_publique(cle_publique(chemin))
+
+
+def charger_ou_creer_cle_publication(
+    chemin: Path | None = None,
+) -> Ed25519PrivateKey:
+    """Clé privée de publication des paquets (SA-13), créée si absente."""
+    chemin = Path(chemin) if chemin is not None else config.CHEMIN_CLE_PUBLICATION
+    if chemin.exists():
+        return _lire(chemin)
+    try:
+        return _creer(chemin)
+    except FileExistsError:
+        return _lire(chemin)
+
+
+def cle_publique_publication_base64(chemin: Path | None = None) -> str:
+    """Clé publique de publication, à communiquer aux officines."""
+    return encoder_cle_publique(
+        charger_ou_creer_cle_publication(chemin).public_key()
+    )

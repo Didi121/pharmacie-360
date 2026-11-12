@@ -1,4 +1,4 @@
--- Console Super admin — schéma v6 (SA-06 → SA-11).
+-- Console Super admin — schéma v7 (SA-06 → SA-13).
 --
 -- Une base neuve, séparée de celle de la pharmacie. Aucune table « au cas où » :
 -- opérateurs, officines, licences, journal, nonces, remontées et copies du
@@ -106,3 +106,20 @@ CREATE TABLE IF NOT EXISTS copies_journal (
 
 CREATE INDEX IF NOT EXISTS copies_journal_officine
     ON copies_journal (officine_id, recu_le);
+
+-- Paquets de mise à jour signés (SA-13). La clé de signature du manifeste est
+-- distincte de la clé de session des opérateurs. Un paquet retiré a
+-- `retire_le` renseigné : les officines ne peuvent plus le télécharger.
+CREATE TABLE IF NOT EXISTS paquets (
+    id                  INTEGER PRIMARY KEY AUTOINCREMENT,
+    version             TEXT NOT NULL UNIQUE,           -- contenu de VERSION au moment de la publication
+    version_schema_cible INTEGER NOT NULL,              -- user_version attendue après migrations
+    empreinte_archive   TEXT NOT NULL,                  -- SHA-256 hex de l'archive .tar.gz
+    signature_manifeste TEXT NOT NULL,                  -- signature Ed25519 base64 du manifeste JSON
+    notes               TEXT NOT NULL DEFAULT '',
+    date_publication    TEXT NOT NULL DEFAULT (datetime('now')),
+    retire_le           TEXT NOT NULL DEFAULT ''        -- vide = paquet disponible
+);
+
+CREATE INDEX IF NOT EXISTS paquets_version
+    ON paquets (version, retire_le);

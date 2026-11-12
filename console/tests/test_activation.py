@@ -326,7 +326,7 @@ def test_migration_v3_vers_v4_ajoute_la_ville(tmp_path):
 
     conn = base_donnees.connexion(chemin)
     try:
-        assert base_donnees.lire_version(conn) == 6
+        assert base_donnees.lire_version(conn) == 7
         colonnes = {
             ligne["name"]
             for ligne in conn.execute("PRAGMA table_info(officines)").fetchall()
@@ -344,6 +344,7 @@ def test_migration_v3_vers_v4_ajoute_la_ville(tmp_path):
         }
         assert "remontees" in tables
         assert "copies_journal" in tables
+        assert "paquets" in tables
     finally:
         conn.close()
 

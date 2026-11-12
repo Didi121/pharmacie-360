@@ -594,9 +594,18 @@ premier ticket ouvert et non bloqué, une branche et une PR par ticket, sans mer
   données techniques uniquement, isolation des copies d'audit — *vérif :
   `console/tests/test_officines.py` (4 tests), console **51 passed**, racine
   **446 passed***
-- [ ] **SA-13 (issue #64)** Paquet de mise à jour signé
-- [ ] **SA-12 (issue #63)** Écran console : parc et dernière remontée
-- [ ] **SA-13 (issue #64)** Paquet de mise à jour signé
+- [x] **E75 — SA-13 (issue #64) Paquet de mise à jour signé** :
+  `console/paquets.py` construit l'archive `.tar.gz` avec exclusions
+  (`.git`, `.venv`, `.env`, `serveur/data/`, `console/data/`, `*.db`,
+  `captures/`), manifeste JSON signé avec clé de publication Ed25519 dédiée,
+  empreinte SHA-256 ; console : schéma **v7**, table `paquets`
+  (`version` UNIQUE, `retire_le`) ; routes opérateur
+  `POST /api/paquets`, `GET /api/paquets`,
+  `POST /api/paquets/{version}/retirer` ; route officine signée
+  `GET /api/paquets/{version}/telecharger` avec vérification de la signature,
+  du nonce, de la licence active et de l'empreinte ; archive modifiée → 500,
+  paquet retiré → 410 — *vérif : `console/tests/test_paquets.py`
+  (10 tests), console **61 passed**, racine **446 passed***
 - [ ] **SA-14 (issue #65)** Installation à la fermeture, sauvegarde, retour arrière
 - [ ] **SA-15 (issue #66)** Compte-rendu de mise à jour
 - [ ] **SA-16 (issue #67)** Accès maintenance ouvert par le pharmacien

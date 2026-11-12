@@ -12,6 +12,12 @@ from dotenv import load_dotenv
 
 DOSSIER_CONSOLE = Path(__file__).resolve().parent
 
+# Racine du code source versionné (parent de console/). Utilisée pour construire
+# les archives de mise à jour. Surchargeable pour les tests.
+RACINE_CODE = Path(
+    os.getenv("CONSOLE_RACINE_CODE", str(DOSSIER_CONSOLE.parent))
+).expanduser()
+
 # Charge uniquement console/.env (les variables déjà présentes priment).
 load_dotenv(DOSSIER_CONSOLE / ".env")
 
@@ -26,6 +32,23 @@ CHEMIN_CLE_PRIVEE = Path(
     os.getenv(
         "CONSOLE_CLE_PRIVEE",
         str(DOSSIER_CONSOLE / "data" / "cles" / "console.key"),
+    )
+).expanduser()
+
+# Clé de publication des paquets de mise à jour (SA-13). Distincte de la clé
+# de session des opérateurs, fichier 0600, jamais dans git.
+CHEMIN_CLE_PUBLICATION = Path(
+    os.getenv(
+        "CONSOLE_CLE_PUBLICATION",
+        str(DOSSIER_CONSOLE / "data" / "cles" / "publication.key"),
+    )
+).expanduser()
+
+# Dossier de stockage des paquets publiés (archives .tar.gz + manifestes).
+DOSSIER_PAQUETS = Path(
+    os.getenv(
+        "CONSOLE_DOSSIER_PAQUETS",
+        str(DOSSIER_CONSOLE / "data" / "paquets"),
     )
 ).expanduser()
 
