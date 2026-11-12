@@ -16,6 +16,8 @@ l'empreinte SHA-256 de la clé et son aperçu.
 La version 4 ajoute la table ``instantanes_sante`` (SA-03, 48 lignes au plus).
 La version 5 ajoute la table ``evenements_sauvegarde`` (SA-04) : succès ou
 échec, nom relatif, taille, empreinte SHA-256, code d'erreur fermé.
+La version 6 ajoute la table ``file_remontee`` (SA-05) : clé d'idempotence
+UNIQUE, type fermé, charge JSON, état d'envoi et compteur de tentatives.
 """
 from __future__ import annotations
 
@@ -23,7 +25,7 @@ import sqlite3
 
 # Version courante du schéma. À incrémenter UNIQUEMENT en ajoutant une
 # migration numérotée ci-dessous — jamais en réécrivant l'historique.
-SCHEMA_VERSION = 5
+SCHEMA_VERSION = 6
 
 
 def lire_version(conn: sqlite3.Connection) -> int:
@@ -139,6 +141,41 @@ def _migration_5(conn: sqlite3.Connection) -> None:
     )
 
 
+def _migration_6(conn: sqlite3.Connection) -> None:
+    """File locale de remontée (SA-05) : table `file_remontee`.
+
+    Aucun envoi réseau n'est fait ici. Une charge trop grosse (> 64 Ko) est
+    conservée avec le code ``charge_trop_grosse`` et ne sera jamais envoyée :
+    on ne coupe pas une remontée en silence.
+    """
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS file_remontee (
+            id                   INTEGER PRIMARY KEY AUTOINCREMENT,
+            cle_idempotence      TEXT NOT NULL UNIQUE,
+            type                 TEXT NOT NULL
+                                 CHECK (type IN ('sante', 'sauvegarde', 'audit',
+                                                 'licence', 'mise_a_jour', 'maintenance')),
+            charge_json          TEXT NOT NULL DEFAULT '{}',
+            cree_le              TEXT NOT NULL DEFAULT (datetime('now')),
+            envoye_le            TEXT NOT NULL DEFAULT '',
+            tentatives           INTEGER NOT NULL DEFAULT 0 CHECK (tentatives >= 0),
+            prochaine_tentative  TEXT NOT NULL DEFAULT '',
+            derniere_erreur_code TEXT NOT NULL DEFAULT ''
+                                 CHECK (derniere_erreur_code IN
+                                        ('', 'charge_trop_grosse', 'envoi_refuse',
+                                         'reseau', 'licence_suspendue'))
+        )
+        """
+    )
+    conn.execute(
+        """
+        CREATE INDEX IF NOT EXISTS file_remontee_a_envoyer
+            ON file_remontee (envoye_le, prochaine_tentative)
+        """
+    )
+
+
 # Liste ordonnée : l'indice 0 = migration vers la version 1, etc.
 _MIGRATIONS = (
     _migration_1,
@@ -146,6 +183,7 @@ _MIGRATIONS = (
     _migration_3,
     _migration_4,
     _migration_5,
+    _migration_6,
 )
 
 

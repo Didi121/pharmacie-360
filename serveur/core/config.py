@@ -87,6 +87,11 @@ COEFFICIENT_PRIX_PUBLIC_DENOMINATEUR = 100
 # sans PHARMACIE_SECRET explicite (≥ 32 caractères).
 MODE = os.getenv("PHARMACIE_MODE", "dev").lower()
 
+# --- Console Super admin (SA-05) ---
+# URL de base de la console. Vide par défaut : aucun appel réseau n'est tenté,
+# la file locale garde les remontées. Ce n'est pas un secret.
+CONSOLE_URL = os.getenv("PHARMACIE_CONSOLE_URL", "").strip()
+
 # --- Sécurité de la connexion ---
 # Limite anti force-brute : nombre maximal d'échecs par compte/adresse, par fenêtre.
 MAX_ECHECS_CONNEXION = int(os.getenv("PHARMACIE_MAX_ECHECS", "5"))

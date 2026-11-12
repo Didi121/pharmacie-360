@@ -19,6 +19,10 @@
 qu'aucun secret n'apparaît dans les fichiers versionnés : `git status` ne doit
 jamais montrer `.env`.
 
+`PHARMACIE_CONSOLE_URL` n'est **pas** un secret : c'est l'adresse de la console
+Super admin. Vide par défaut, elle signifie « aucun envoi réseau » ; les
+remontées restent alors dans la file locale `file_remontee`.
+
 ---
 
 ## 2. Règles permanentes

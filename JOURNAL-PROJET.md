@@ -7,6 +7,35 @@
 
 ---
 
+## Séance du 2026-11-12 — Super admin, ticket SA-05 : file de remontée hors ligne
+
+**Ce qui a été fait (SA-05, issue #56)** :
+- Table `file_remontee`, schéma **v6** avec migration idempotente depuis la
+  v5 : `cle_idempotence` UUID UNIQUE, type fermé, `charge_json`, `cree_le`,
+  `envoye_le`, `tentatives`, `prochaine_tentative`, `derniere_erreur_code`.
+- Module `serveur/core/file_remontee.py` : `empiler` / `empiler_sans_commit`
+  (même clé = une seule ligne), `compter_en_attente`, `compter_bloquees` et
+  `envoyer_file`.
+- `sante.enregistrer_instantane` et `sauvegardes.enregistrer_evenement`
+  empilent leur charge technique dans la **même transaction** que l'événement.
+  La santé mesure la profondeur de file avant son propre empilement.
+- `PHARMACIE_CONSOLE_URL` vide par défaut (`.env.example`, `config.CONSOLE_URL`) :
+  `envoyer_file()` retourne `console_non_configuree`, ne supprime rien et
+  n'ouvre aucun socket. URL renseignée : `envoi_non_implemente` pour l'instant,
+  sans réseau (SA-10 branchera l'envoi réel).
+- Charge de plus de **64 Ko** : ligne conservée localement avec le code
+  `charge_trop_grosse`, exclue des lignes à envoyer.
+- Aucun changement dans `POST /api/ventes` : la vente n'empile rien.
+
+**Vérification** : 9 tests dédiés dans `tests/test_file_remontee.py`
+(migration v5 → v6, idempotence, types/clés invalides, charge trop grosse, URL
+vide sans socket, empilement santé, même transaction, sauvegarde sans chemin
+absolu, vente API sans empilement). `pytest -q` → **420 passed**.
+
+**Suite** : SA-06 (#57) socle de la console, débloqué par SA-05.
+
+---
+
 ## Séance du 2026-11-12 — Super admin, ticket SA-04 : trace locale des sauvegardes
 
 **Ce qui a été fait (SA-04, issue #55)** :

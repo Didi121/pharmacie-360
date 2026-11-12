@@ -76,6 +76,10 @@ Chaque exécution laisse aussi une **trace locale** dans la table
 empreinte SHA-256. Si l'écriture de cette trace échoue, la copie est conservée
 et le script sort en succès dès que la copie existe.
 
+La santé et les sauvegardes s'empilent dans la table `file_remontee` pour un
+envoi ultérieur. Tant que `PHARMACIE_CONSOLE_URL` est vide (défaut), aucun
+appel réseau n'est tenté : les lignes restent sur place.
+
 **Sauvegarde automatique** (phase 6) : une tâche cron l'exécute chaque jour à 2 h du matin :
 ```
 0 2 * * * /chemin/vers/pharmacie/scripts/sauvegarde.sh

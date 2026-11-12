@@ -135,6 +135,10 @@ Chaque sauvegarde laisse une ligne dans `evenements_sauvegarde` (succès ou
 échec, taille, empreinte SHA-256) et dans le journal d'audit. Si cette trace
 échoue, la copie est conservée.
 
+La santé et les sauvegardes s'empilent aussi dans la file locale
+`file_remontee`, rejouable plus tard. Tant que `PHARMACIE_CONSOLE_URL` est vide
+(défaut), aucun appel réseau n'est tenté et les lignes restent en place.
+
 Détails : `GUIDE-MAINTENANCE.md` (exploitation), `DEPANNAGE.md` (problèmes courants),
 `SECURITE.md` (incidents et règles).
 

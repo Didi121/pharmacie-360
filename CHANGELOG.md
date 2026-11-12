@@ -9,6 +9,32 @@
 
 ## À venir (non publié)
 
+### 0.19.6 — File de remontée hors ligne (2026-11-12)
+- **📥 File locale rejouable** : table `file_remontee` (schéma **v6**),
+  `cle_idempotence` UUID **UNIQUE**, type fermé (`sante`, `sauvegarde`,
+  `audit`, `licence`, `mise_a_jour`, `maintenance`), charge JSON, date
+  d'envoi, tentatives, prochaine tentative et code d'erreur fermé.
+- **Idempotence** : réempiler la même clé ne crée pas de deuxième ligne et
+  renvoie la ligne déjà présente.
+- **Santé et sauvegardes** : chaque instantané et chaque événement de
+  sauvegarde est empilé dans la **même transaction** que l'événement. La charge
+  ne contient que du technique (versions, tailles, empreinte, résultat) :
+  jamais de prix, de client, de vente ni de chemin absolu.
+- **Aucun réseau** : `envoyer_file()` retourne immédiatement quand
+  `PHARMACIE_CONSOLE_URL` est vide (défaut). Les lignes sont conservées et
+  aucun socket n'est ouvert. L'envoi HTTP réel viendra avec SA-10.
+- **Charge trop grosse** : au-delà de **64 Ko**, la ligne reste locale avec le
+  code `charge_trop_grosse` et n'est jamais envoyée — rien n'est coupé en
+  silence.
+- **La vente n'empile rien** : `POST /api/ventes` reste inchangé ; un test le
+  prouve.
+- **Configuration** : `PHARMACIE_CONSOLE_URL=` documentée vide dans
+  `.env.example` (ce n'est pas un secret).
+- **Tests** : 9 tests dédiés (migration v5 → v6, idempotence, types et clés
+  invalides, charge trop grosse, URL vide sans socket, empilement santé,
+  même transaction, sauvegarde sans chemin absolu, vente sans empilement) ;
+  suite complète **420 passed**.
+
 ### 0.19.5 — Trace locale des sauvegardes (2026-11-12)
 - **🗄️ Chaque sauvegarde laisse une trace** : `scripts/sauvegarde.sh` appelle
   une fonction Python après la copie SQLite. Une ligne dans
