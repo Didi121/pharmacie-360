@@ -90,7 +90,10 @@ async function api(chemin, options = {}) {
   } catch (_) {
     throw new Error("Serveur injoignable. Vérifier qu'il tourne.");
   }
-  if (reponse.status === 401) {
+  // Un 401 sur la connexion signifie simplement que les identifiants sont
+  // refusés. Le message « session expirée » ne concerne que les appels faits
+  // avec un jeton déjà établi.
+  if (reponse.status === 401 && chemin !== "/auth/connexion") {
     deconnecter();
     throw new Error("Session expirée : reconnectez-vous.");
   }
