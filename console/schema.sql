@@ -1,4 +1,4 @@
--- Console Super admin — schéma v7 (SA-06 → SA-13).
+-- Console Super admin — schéma v8 (SA-06 → SA-15).
 --
 -- Une base neuve, séparée de celle de la pharmacie. Aucune table « au cas où » :
 -- opérateurs, officines, licences, journal, nonces, remontées et copies du
@@ -123,3 +123,24 @@ CREATE TABLE IF NOT EXISTS paquets (
 
 CREATE INDEX IF NOT EXISTS paquets_version
     ON paquets (version, retire_le);
+
+-- Compte-rendus techniques d'installation reçus des officines (SA-15).
+-- La clé d'idempotence est celle de la file locale : un rejeu réseau ne crée
+-- jamais un second déploiement.
+CREATE TABLE IF NOT EXISTS deploiements (
+    id               INTEGER PRIMARY KEY AUTOINCREMENT,
+    officine_id      INTEGER NOT NULL REFERENCES officines(id),
+    cle_idempotence  TEXT NOT NULL,
+    version          TEXT NOT NULL,
+    statut           TEXT NOT NULL
+                     CHECK (statut IN (
+                         'propose', 'telecharge', 'reussi',
+                         'echec', 'retour_arriere'
+                     )),
+    code             TEXT NOT NULL DEFAULT '',
+    recu_le          TEXT NOT NULL DEFAULT (datetime('now')),
+    UNIQUE (officine_id, cle_idempotence)
+);
+
+CREATE INDEX IF NOT EXISTS deploiements_officine
+    ON deploiements (officine_id, recu_le DESC, id DESC);

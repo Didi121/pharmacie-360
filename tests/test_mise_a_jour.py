@@ -280,6 +280,14 @@ def test_succes_bascule_version_et_journalise(tmp_path, monkeypatch):
             "SELECT total_min FROM ventes WHERE reference_paiement = ?",
             ("vente-apres-sante",),
         ).fetchone()[0] == 1234
+        compte_rendu = conn.execute(
+            "SELECT * FROM file_remontee WHERE type = 'mise_a_jour'"
+        ).fetchone()
+        assert compte_rendu is not None
+        charge = json.loads(compte_rendu["charge_json"])
+        assert charge["version"] == "0.99.0"
+        assert charge["statut"] == "reussi"
+        assert charge["code"] == "ok"
         actions = [
             ligne["action"]
             for ligne in conn.execute("SELECT action FROM journal").fetchall()
@@ -321,6 +329,14 @@ def test_echec_migration_rollback_base_et_courant(tmp_path, monkeypatch):
             for ligne in conn.execute("SELECT action FROM journal").fetchall()
         ]
         assert "mise_a_jour_retour_arriere" in actions
+        compte_rendu = conn.execute(
+            "SELECT charge_json FROM file_remontee WHERE type = 'mise_a_jour'"
+        ).fetchone()
+        assert compte_rendu is not None
+        charge = json.loads(compte_rendu["charge_json"])
+        assert charge["statut"] == "retour_arriere"
+        assert charge["code"] == "migration_echouee"
+        assert "Migration bloquée" not in compte_rendu["charge_json"]
     finally:
         conn.close()
     assert (racine / "courant").resolve().name == "0.3.0"
@@ -354,6 +370,13 @@ def test_echec_sante_rollback_base_et_courant(tmp_path, monkeypatch):
             for ligne in conn.execute("SELECT action FROM journal").fetchall()
         ]
         assert "mise_a_jour_retour_arriere" in actions
+        compte_rendu = conn.execute(
+            "SELECT charge_json FROM file_remontee WHERE type = 'mise_a_jour'"
+        ).fetchone()
+        assert compte_rendu is not None
+        charge = json.loads(compte_rendu["charge_json"])
+        assert charge["statut"] == "retour_arriere"
+        assert charge["code"] == "sante_echouee"
     finally:
         conn.close()
     assert (racine / "courant").resolve().name == "0.3.0"

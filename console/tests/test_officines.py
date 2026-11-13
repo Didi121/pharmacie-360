@@ -113,3 +113,33 @@ def test_detail_officine_inclut_copies_journal_isolees(client, conn):
     assert len(corps_c["copies_journal"]) == 1
     assert corps_c["copies_journal"][0]["journal_id"] == 10
     assert "Connexion D" not in detail_c.text
+
+
+def test_parc_affiche_la_derniere_mise_a_jour(client, conn):
+    jeton = _operateur(client, conn)
+    officine_id = _officine(
+        conn, "66666666-6666-4666-8666-666666666666", "Pharmacie Mise à jour"
+    )
+    conn.execute(
+        "INSERT INTO deploiements "
+        "(officine_id, cle_idempotence, version, statut, code) "
+        "VALUES (?, ?, ?, ?, ?)",
+        (
+            officine_id,
+            "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+            "0.99.0",
+            "retour_arriere",
+            "sante_echouee",
+        ),
+    )
+    conn.commit()
+
+    reponse = client.get(
+        "/api/officines",
+        headers={"Authorization": f"Bearer {jeton}"},
+    )
+    assert reponse.status_code == 200, reponse.text
+    mise_a_jour = reponse.json()[0]["derniere_mise_a_jour"]
+    assert mise_a_jour["version"] == "0.99.0"
+    assert mise_a_jour["statut"] == "retour_arriere"
+    assert mise_a_jour["code"] == "sante_echouee"
