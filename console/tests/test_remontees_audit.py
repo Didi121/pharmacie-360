@@ -92,6 +92,25 @@ def _corps_audit(journal_id: int = 1) -> bytes:
     )
 
 
+def _corps_mise_a_jour(
+    *,
+    version: str,
+    statut: str,
+    code: str,
+    cle_idempotence: str,
+) -> bytes:
+    charge = {
+        "type": "mise_a_jour",
+        "cle_idempotence": cle_idempotence,
+        "version": version,
+        "statut": statut,
+        "code": code,
+    }
+    return json.dumps(charge, ensure_ascii=False, separators=(",", ":")).encode(
+        "utf-8"
+    )
+
+
 def test_audit_ajoute_une_copie(client, officine_signee):
     corps = _corps_audit(1)
     nonce = str(uuid.uuid4())
@@ -145,6 +164,80 @@ def test_audit_rejeu_idempotent(client, officine_signee):
     conn = base_donnees.connexion()
     try:
         assert conn.execute("SELECT COUNT(*) FROM copies_journal").fetchone()[0] == 1
+    finally:
+        conn.close()
+
+
+def test_mise_a_jour_reussi_et_rejeu_met_a_jour_deploiement(
+    client, officine_signee
+):
+    corps = _corps_mise_a_jour(
+        version="0.99.0",
+        statut="reussi",
+        code="ok",
+        cle_idempotence="aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    )
+    entetes_1 = _entetes(
+        officine_signee["cle_privee"],
+        id_public=officine_signee["id_public"],
+        corps=corps,
+        horodatage=int(time.time()),
+        nonce=str(uuid.uuid4()),
+    )
+    entetes_2 = _entetes(
+        officine_signee["cle_privee"],
+        id_public=officine_signee["id_public"],
+        corps=corps,
+        horodatage=int(time.time()),
+        nonce=str(uuid.uuid4()),
+    )
+
+    assert client.post("/api/remontees", content=corps, headers=entetes_1).status_code == 200
+    assert client.post("/api/remontees", content=corps, headers=entetes_2).status_code == 200
+
+    conn = base_donnees.connexion()
+    try:
+        remontee = conn.execute(
+            "SELECT COUNT(*) FROM remontees WHERE type = 'mise_a_jour'"
+        ).fetchone()[0]
+        deploiements = conn.execute("SELECT * FROM deploiements").fetchall()
+        assert remontee == 1
+        assert len(deploiements) == 1
+        assert deploiements[0]["version"] == "0.99.0"
+        assert deploiements[0]["statut"] == "reussi"
+        assert deploiements[0]["code"] == "ok"
+    finally:
+        conn.close()
+
+
+def test_mise_a_jour_retour_arriere_ne_stocke_pas_exception(
+    client, officine_signee
+):
+    corps = _corps_mise_a_jour(
+        version="0.99.0",
+        statut="retour_arriere",
+        code="sante_echouee",
+        cle_idempotence="bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+    )
+    reponse = client.post(
+        "/api/remontees",
+        content=corps,
+        headers=_entetes(
+            officine_signee["cle_privee"],
+            id_public=officine_signee["id_public"],
+            corps=corps,
+            horodatage=int(time.time()),
+            nonce=str(uuid.uuid4()),
+        ),
+    )
+    assert reponse.status_code == 200, reponse.text
+
+    conn = base_donnees.connexion()
+    try:
+        deploiement = conn.execute("SELECT * FROM deploiements").fetchone()
+        assert deploiement["statut"] == "retour_arriere"
+        assert deploiement["code"] == "sante_echouee"
+        assert "Traceback" not in deploiement["code"]
     finally:
         conn.close()
 

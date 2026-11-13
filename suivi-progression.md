@@ -615,7 +615,14 @@ premier ticket ouvert et non bloqué, une branche et une PR par ticket, sans mer
   l'activation ; `serveur/api/routes/maj.py` `POST /api/maj/installer`
   (permission `gerer_acces`) — *vérif : `tests/test_mise_a_jour.py`
   (14 tests), console **61 passed**, racine **460 passed***
-- [ ] **SA-15 (issue #66)** Compte-rendu de mise à jour
+- [x] **E77 — SA-15 (issue #66) Compte-rendu de mise à jour** :
+  type `mise_a_jour` envoyé par la file signée ; charge fermée
+  (`version`, `statut`, `code`) sans exception ; console : schéma **v8**,
+  table `deploiements` idempotente par officine et clé de remontée, statuts
+  `reussi` / `retour_arriere` ; `resume_officines()` et le détail exposent
+  `derniere_mise_a_jour` — *vérif : tests compte-rendu succès/rollback,
+  rejeu, envoi signé et écran de parc, console **64 passed**, racine
+  **461 passed***
 - [ ] **SA-16 (issue #67)** Accès maintenance ouvert par le pharmacien
 - [ ] **SA-17 (issue #68)** Maintenance côté console
 - [ ] **SA-18 (issue #69)** Consentement explicite du pharmacien

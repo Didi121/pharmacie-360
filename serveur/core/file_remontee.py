@@ -2,8 +2,8 @@
 
 La file est **locale et rejouable**. Tant que ``PHARMACIE_CONSOLE_URL`` est vide
 (le défaut), ``envoyer_file()`` retourne immédiatement et les lignes restent en
-place. Quand l'URL est renseignée et la licence active, les lignes ``sante`` et
-``sauvegarde`` sont envoyées signées avec Ed25519.
+place. Quand l'URL est renseignée et la licence active, les lignes techniques
+``sante``, ``sauvegarde`` et ``mise_a_jour`` sont envoyées signées avec Ed25519.
 
 Règles :
 
@@ -36,7 +36,12 @@ TYPES_REMONTEE: tuple[str, ...] = (
     "mise_a_jour",
     "maintenance",
 )
-TYPES_ENVOI: tuple[str, ...] = ("sante", "sauvegarde", "audit")
+TYPES_ENVOI: tuple[str, ...] = (
+    "sante",
+    "sauvegarde",
+    "audit",
+    "mise_a_jour",
+)
 TAILLE_MAX_CHARGE = 64 * 1024  # 64 Ko par ligne, en octets UTF-8.
 CODES_ERREUR: tuple[str, ...] = (
     "",
@@ -338,7 +343,7 @@ def envoyer_file(conn: sqlite3.Connection) -> dict:
       épinglée ;
     - la licence locale est ``active``.
 
-    Les lignes ``sante``, ``sauvegarde`` et ``audit`` non bloquées et dont l'heure
+    Les lignes ``sante``, ``sauvegarde``, ``audit`` et ``mise_a_jour`` non bloquées et dont l'heure
     de prochaine tentative est atteinte sont envoyées une par une. Un échec
     réseau ou une réponse non vérifiée laisse la ligne en place et programme le
     prochain essai. Un 401 "Licence suspendue" met aussi la licence locale en
@@ -391,19 +396,14 @@ def envoyer_file(conn: sqlite3.Connection) -> dict:
     reference_iso = reference_dt.strftime("%Y-%m-%d %H:%M:%S")
     reference_unix = int(reference_dt.timestamp())
 
+    placeholders = ",".join("?" for _ in TYPES_ENVOI)
     lignes = conn.execute(
         "SELECT * FROM file_remontee "
-        "WHERE envoye_le = '' AND type IN (?, ?, ?) "
+        f"WHERE envoye_le = '' AND type IN ({placeholders}) "
         "AND derniere_erreur_code != ? "
         "AND (prochaine_tentative = '' OR prochaine_tentative <= ?) "
         "ORDER BY id LIMIT 50",
-        (
-            TYPES_ENVOI[0],
-            TYPES_ENVOI[1],
-            TYPES_ENVOI[2],
-            CODE_CHARGE_TROP_GROSSE,
-            reference_iso,
-        ),
+        (*TYPES_ENVOI, CODE_CHARGE_TROP_GROSSE, reference_iso),
     ).fetchall()
 
     envoyees = 0

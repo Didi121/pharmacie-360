@@ -247,6 +247,49 @@ def test_rejeu_meme_cle_ne_cree_pas_deux_lignes_console(
         conn_console.close()
 
 
+def test_compte_rendu_mise_a_jour_est_envoye_a_la_console(
+    client, conn, console_app, console_client, monkeypatch
+):
+    monkeypatch.setattr(
+        file_remontee, "httpx", type("H", (), {"Client": console_client})
+    )
+
+    id_public = "77777777-7777-4777-8777-777777777777"
+    cle_publique_console = console_cles.cle_publique_base64()
+    cle_privee_officine = cles.charger_ou_creer_cle_privee()
+    cle_publique_officine = cles.encoder_cle_publique(
+        cle_privee_officine.public_key()
+    )
+
+    conn_console = console_base.connexion()
+    try:
+        _preparer_console(conn_console, cle_publique_officine, id_public)
+    finally:
+        conn_console.close()
+
+    _preparer_officine_locale(conn, id_public, cle_publique_console)
+    _licence_active(conn)
+    file_remontee.empiler(
+        conn,
+        "mise_a_jour",
+        {"version": "0.99.0", "statut": "reussi", "code": "ok"},
+        cle_idempotence="dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+    )
+
+    resultat = file_remontee.envoyer_file(conn)
+    assert resultat["envoyees"] == 1
+
+    conn_console = console_base.connexion()
+    try:
+        deploiement = conn_console.execute("SELECT * FROM deploiements").fetchone()
+        assert deploiement is not None
+        assert deploiement["version"] == "0.99.0"
+        assert deploiement["statut"] == "reussi"
+        assert deploiement["code"] == "ok"
+    finally:
+        conn_console.close()
+
+
 def test_console_injoignable_conserve_la_file_et_incremente_les_tentatives(
     client, conn, monkeypatch
 ):

@@ -24,6 +24,22 @@ FORMAT_CLE = re.compile(
 )
 FORMULES = ("essai", "annuelle")
 STATUTS = ("active", "suspendue", "expiree")
+STATUTS_DEPLOIEMENT = (
+    "propose",
+    "telecharge",
+    "reussi",
+    "echec",
+    "retour_arriere",
+)
+CODES_DEPLOIEMENT = (
+    "",
+    "ok",
+    "signature_invalide",
+    "archive_invalide",
+    "migration_echouee",
+    "sante_echouee",
+    "echec",
+)
 
 
 class ErreurParc(Exception):
@@ -117,6 +133,22 @@ def _derniere_remontee(
     return {"recu_le": ligne["recu_le"], "charge": charge}
 
 
+def _derniere_deploiement(
+    conn: sqlite3.Connection, officine_id: int
+) -> dict:
+    """Dernier compte-rendu de mise à jour, sans texte d'exception."""
+    ligne = conn.execute(
+        "SELECT version, statut, code, recu_le "
+        "FROM deploiements "
+        "WHERE officine_id = ? "
+        "ORDER BY recu_le DESC, id DESC LIMIT 1",
+        (int(officine_id),),
+    ).fetchone()
+    if ligne is None:
+        return {"version": "", "statut": "", "code": "", "recu_le": ""}
+    return dict(ligne)
+
+
 def resume_officines(conn: sqlite3.Connection) -> list[dict]:
     """Vue technique du parc pour l'écran Super admin.
 
@@ -128,6 +160,7 @@ def resume_officines(conn: sqlite3.Connection) -> list[dict]:
         licence_active = licence_pour_officine(conn, off["id"])
         sante = _derniere_remontee(conn, off["id"], "sante")
         sauvegarde = _derniere_remontee(conn, off["id"], "sauvegarde")
+        deploiement = _derniere_deploiement(conn, off["id"])
         nb_copies = conn.execute(
             "SELECT COUNT(*) FROM copies_journal WHERE officine_id = ?",
             (int(off["id"]),),
@@ -153,10 +186,91 @@ def resume_officines(conn: sqlite3.Connection) -> list[dict]:
                         sauvegarde["charge"].get("succes", 0)
                     ) if sauvegarde else False,
                 },
+                "derniere_mise_a_jour": deploiement,
                 "nb_copies_journal": nb_copies,
             }
         )
     return resultats
+
+
+def _valider_deploiement(
+    *,
+    cle_idempotence: str,
+    version: str,
+    statut: str,
+    code: str,
+) -> tuple[str, str, str, str]:
+    try:
+        cle = str(uuid.UUID(str(cle_idempotence)))
+    except (AttributeError, TypeError, ValueError) as exc:
+        raise ErreurParc(
+            "La clé d'idempotence du déploiement doit être un UUID."
+        ) from exc
+    version = str(version or "").strip()
+    if not version or len(version) > 64:
+        raise ErreurParc("La version du déploiement est invalide.")
+    statut = str(statut or "").strip()
+    if statut not in STATUTS_DEPLOIEMENT:
+        raise ErreurParc("Le statut du déploiement est invalide.")
+    code = str(code or "").strip()
+    if code not in CODES_DEPLOIEMENT:
+        raise ErreurParc("Le code du déploiement est invalide.")
+    return cle, version, statut, code
+
+
+def enregistrer_deploiement_sans_commit(
+    conn: sqlite3.Connection,
+    *,
+    officine_id: int,
+    cle_idempotence: str,
+    version: str,
+    statut: str,
+    code: str,
+) -> dict:
+    """Enregistre un compte-rendu, ou renvoie celui du rejeu."""
+    cle, version, statut, code = _valider_deploiement(
+        cle_idempotence=cle_idempotence,
+        version=version,
+        statut=statut,
+        code=code,
+    )
+    conn.execute(
+        """
+        INSERT INTO deploiements
+            (officine_id, cle_idempotence, version, statut, code)
+        VALUES (?, ?, ?, ?, ?)
+        ON CONFLICT(officine_id, cle_idempotence) DO NOTHING
+        """,
+        (int(officine_id), cle, version, statut, code),
+    )
+    ligne = conn.execute(
+        "SELECT * FROM deploiements "
+        "WHERE officine_id = ? AND cle_idempotence = ?",
+        (int(officine_id), cle),
+    ).fetchone()
+    assert ligne is not None
+    return dict(ligne)
+
+
+def enregistrer_deploiement(
+    conn: sqlite3.Connection,
+    *,
+    officine_id: int,
+    cle_idempotence: str,
+    version: str,
+    statut: str,
+    code: str,
+) -> dict:
+    """Enregistre un compte-rendu dans sa propre transaction."""
+    with transaction(conn):
+        return enregistrer_deploiement_sans_commit(
+            conn,
+            officine_id=officine_id,
+            cle_idempotence=cle_idempotence,
+            version=version,
+            statut=statut,
+            code=code,
+        )
 
 
 def enregistrer_cle_publique(

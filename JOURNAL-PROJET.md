@@ -7,6 +7,26 @@
 
 ---
 
+## Séance du 2026-11-13 — Super admin, ticket SA-15 : compte-rendu de mise à jour
+
+**Ce qui a été fait (SA-15, issue #66)** :
+- `serveur/core/file_remontee.py` : les lignes `mise_a_jour` sont désormais
+  envoyées avec la file technique existante.
+- `serveur/core/mise_a_jour.py` : succès et rollback empilent un compte-rendu
+  idempotent (`version`, `statut`, `code`) ; aucun texte d'exception n'est
+  transmis.
+- `console/schema.sql` + `console/base_donnees.py` : schéma console **v8** et
+  table `deploiements`.
+- `console/routes/remontees.py` + `console/parc.py` : réception validée,
+  rejeu idempotent et dernier déploiement dans le résumé du parc.
+- Tests : compte-rendu succès/rollback, envoi signé, rejeu et affichage.
+
+**Vérification** : console **64 passed**, suite racine **461 passed**.
+
+**Suite** : SA-16 (#67) accès maintenance ouvert par le pharmacien.
+
+---
+
 ## Séance du 2026-11-12 — Super admin, ticket SA-14 : installation à la fermeture, sauvegarde, retour arrière
 
 **Ce qui a été fait (SA-14, issue #65)** :

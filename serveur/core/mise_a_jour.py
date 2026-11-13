@@ -31,7 +31,8 @@ from pathlib import Path
 
 import httpx
 
-from . import cles, config, horloge, signature
+from . import base_donnees, cles, config, file_remontee, horloge, signature
+from .base_donnees import transaction
 
 HEURE_FERMETURE_DEFAUT = time(22, 30)
 DUREE_FENETRE_DEFAUT_MIN = 120
@@ -48,6 +49,16 @@ class SignatureInvalide(ErreurMiseAJour):
 
 class SantéEchouee(ErreurMiseAJour):
     """La vérification de santé après mise à jour a échoué."""
+
+
+CODES_COMPTE_RENDU = (
+    "ok",
+    "signature_invalide",
+    "archive_invalide",
+    "migration_echouee",
+    "sante_echouee",
+    "echec",
+)
 
 
 def _heure_fermeture() -> time:
@@ -456,16 +467,38 @@ def _journaliser(
     action: str,
     details: str,
     utilisateur_nom: str = "systeme",
+    *,
+    version: str | None = None,
+    statut: str | None = None,
+    code: str = "",
 ) -> None:
-    """Écrit une ligne d'audit dans la base locale."""
-    conn = sqlite3.connect(str(base_path), timeout=5)
+    """Écrit l'audit et, pour une mise à jour, empile son compte-rendu."""
+    conn = base_donnees.connexion(base_path)
     try:
-        conn.execute(
-            "INSERT INTO journal (utilisateur_id, utilisateur_nom, action, details) "
-            "VALUES (?, ?, ?, ?)",
-            (None, utilisateur_nom, action, details),
-        )
-        conn.commit()
+        with transaction(conn):
+            conn.execute(
+                "INSERT INTO journal "
+                "(utilisateur_id, utilisateur_nom, action, details) "
+                "VALUES (?, ?, ?, ?)",
+                (None, utilisateur_nom, action, details),
+            )
+            if version is not None and statut is not None:
+                if code not in CODES_COMPTE_RENDU:
+                    code = "echec"
+                cle_idempotence = uuid.uuid5(
+                    uuid.NAMESPACE_URL,
+                    f"pharmacie-360:mise-a-jour:{version}:{statut}",
+                )
+                file_remontee.empiler_sans_commit(
+                    conn,
+                    "mise_a_jour",
+                    {
+                        "version": version,
+                        "statut": statut,
+                        "code": code,
+                    },
+                    cle_idempotence=cle_idempotence,
+                )
     finally:
         conn.close()
 
@@ -550,17 +583,20 @@ def installer(
     backup = sauvegarder_base(racine, version, maintenant)
 
     release_dir = chemin_release(racine, version)
+    phase = "extraction"
     try:
         # 3. Extraction.
         extraire_paquet(archive, release_dir)
 
         # 4. Migrations avec le nouveau code.
+        phase = "migration"
         _appliquer_migrations(base_path, release_dir)
 
         # 5. Basculement.
         basculer_courant(racine, version)
 
         # 6. Santé.
+        phase = "sante"
         sante = _verifier_sante(racine)
         if sante.get("etat") != "ok":
             raise SantéEchouee("La santé du nouveau code indique un problème.")
@@ -574,10 +610,23 @@ def installer(
         _restaurer(base_path, backup)
         if version_precedente:
             basculer_courant(racine, version_precedente)
+        if isinstance(exc, SantéEchouee) or phase == "sante":
+            code = "sante_echouee"
+        elif phase == "migration":
+            code = "migration_echouee"
+        elif isinstance(exc, SignatureInvalide):
+            code = "signature_invalide"
+        elif isinstance(exc, (tarfile.TarError, OSError)):
+            code = "archive_invalide"
+        else:
+            code = "echec"
         _journaliser(
             base_path,
             "mise_a_jour_retour_arriere",
-            f"Version {version} : {exc}",
+            f"Version {version}, code {code}.",
+            version=version,
+            statut="retour_arriere",
+            code=code,
         )
         raise
 
@@ -586,6 +635,9 @@ def installer(
         base_path,
         "mise_a_jour_reussie",
         f"Version {version} installée (schéma cible {manifeste['version_schema_cible']}).",
+        version=version,
+        statut="reussi",
+        code="ok",
     )
     return {
         "version": version,

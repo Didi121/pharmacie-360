@@ -1,9 +1,9 @@
 """Réception des remontées signées (SA-10, SA-11).
 
-La console ne stocke que les remontées autorisées : ``sante``, ``sauvegarde`` et
-``audit`` (liste blanche du plan §8.1) d'une officine dont la licence est active
-et non expirée. Une même clé d'idempotence ne crée qu'une seule ligne ; le
-rejeu renvoie la même réponse 200.
+La console ne stocke que les remontées autorisées : ``sante``, ``sauvegarde``,
+``audit`` et ``mise_a_jour`` (liste blanche du plan §8.1) d'une officine dont
+la licence est active et non expirée. Une même clé d'idempotence ne crée qu'une
+seule ligne ; le rejeu renvoie la même réponse 200.
 
 En-têtes attendus :
 
@@ -34,7 +34,12 @@ routeur = APIRouter(prefix="/api", tags=["remontées"])
 
 MESSAGE_401 = signature.MESSAGE_401
 MESSAGE_LICENCE = "Licence suspendue."
-TYPES_ACCEPTES: tuple[str, ...] = ("sante", "sauvegarde", "audit")
+TYPES_ACCEPTES: tuple[str, ...] = (
+    "sante",
+    "sauvegarde",
+    "audit",
+    "mise_a_jour",
+)
 
 
 def _entete(request: Request, nom: str) -> str:
@@ -102,6 +107,31 @@ def _enregistrer_copie_journal(
     except sqlite3.IntegrityError:
         # Rejeu : la copie existe déjà.
         pass
+
+
+def _deploiement_depuis_charge(
+    charge: dict,
+) -> tuple[str, str, str]:
+    """Valide la charge publique et renvoie version, statut, code."""
+    version = str(charge.get("version", "")).strip()
+    statut = str(charge.get("statut", "")).strip()
+    code = str(charge.get("code", "")).strip()
+    if not version:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="La version de mise à jour est obligatoire.",
+        )
+    if statut not in parc.STATUTS_DEPLOIEMENT:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Le statut de mise à jour est invalide.",
+        )
+    if code not in parc.CODES_DEPLOIEMENT:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Le code de mise à jour est invalide.",
+        )
+    return version, statut, code
 
 
 @routeur.post("/remontees")
@@ -215,6 +245,24 @@ async def recevoir_remontee(
         if type_remontee == "audit":
             _enregistrer_copie_journal(
                 conn, officine_id=int(officine["id"]), charge=charge
+            )
+        elif type_remontee == "mise_a_jour":
+            version, statut, code = _deploiement_depuis_charge(charge)
+            _enregistrer_remontee(
+                conn,
+                officine_id=officine["id"],
+                cle_idempotence=cle_idempotence,
+                type_remontee=type_remontee,
+                corps=corps,
+                empreinte_corps=empreinte_corps,
+            )
+            parc.enregistrer_deploiement_sans_commit(
+                conn,
+                officine_id=int(officine["id"]),
+                cle_idempotence=cle_idempotence,
+                version=version,
+                statut=statut,
+                code=code,
             )
         else:
             _enregistrer_remontee(

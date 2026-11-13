@@ -9,6 +9,18 @@
 
 ## À venir (non publié)
 
+### 0.20.9 — Compte-rendu de mise à jour (2026-11-13)
+- **📤 File locale** : les événements `mise_a_jour` sont envoyés avec les
+  remontées signées, sans appel réseau si la console n'est pas configurée.
+  La charge ne contient que la version, le statut et un code fermé.
+- **🗃️ Console, schéma v8** : table `deploiements`, idempotente par officine et
+  clé de remontée, avec les statuts `reussi` et `retour_arriere` et sans texte
+  d'exception.
+- **📊 Parc** : `GET /api/officines` et le détail exposent
+  `derniere_mise_a_jour` (version, statut, code, date).
+- **🧪 Tests** : succès, rollback santé, rejeu idempotent et affichage du
+  dernier déploiement. Console **64 passed**, racine **461 passed**.
+
 ### 0.20.8 — Installation à la fermeture, sauvegarde, retour arrière (2026-11-12)
 - **🕙 Fenêtre de fermeture** : installation automatique autorisée de 22 h 30
   à 00 h 30 (Porto-Novo) si aucune session n'est active depuis 15 minutes.
