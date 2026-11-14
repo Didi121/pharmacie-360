@@ -385,7 +385,7 @@ def test_migration_v2_vers_v4_ajoute_colonne_nonces_et_ville(tmp_path):
 
     conn = base_donnees.connexion(chemin)
     try:
-        assert base_donnees.lire_version(conn) == 8
+        assert base_donnees.lire_version(conn) == 9
         colonnes = {
             ligne["name"]
             for ligne in conn.execute("PRAGMA table_info(officines)").fetchall()

@@ -25,7 +25,7 @@ import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 
-from .. import cles, nonces, parc, signature
+from .. import cles, maintenance_console, nonces, parc, signature
 from ..base_donnees import transaction
 from ..dependances import obtenir_connexion
 from .auth import operateur_courant
@@ -39,6 +39,7 @@ TYPES_ACCEPTES: tuple[str, ...] = (
     "sauvegarde",
     "audit",
     "mise_a_jour",
+    "maintenance",
 )
 
 
@@ -249,6 +250,18 @@ async def recevoir_remontee(
         if type_remontee == "audit":
             _enregistrer_copie_journal(
                 conn, officine_id=int(officine["id"]), charge=charge
+            )
+        elif type_remontee == "maintenance":
+            maintenance_console.traiter_remontee(
+                conn, officine_id=int(officine["id"]), charge=charge
+            )
+            _enregistrer_remontee(
+                conn,
+                officine_id=officine["id"],
+                cle_idempotence=cle_idempotence,
+                type_remontee=type_remontee,
+                corps=corps,
+                empreinte_corps=empreinte_corps,
             )
         elif type_remontee == "mise_a_jour":
             version, statut, code = _deploiement_depuis_charge(charge)

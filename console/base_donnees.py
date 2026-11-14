@@ -11,7 +11,7 @@ from pathlib import Path
 
 from . import config
 
-SCHEMA_VERSION = 8
+SCHEMA_VERSION = 9
 
 
 def _chemin_schema() -> Path:
@@ -55,6 +55,34 @@ def _migrer_v3(conn: sqlite3.Connection) -> None:
         )
 
 
+def _migrer_v9(conn: sqlite3.Connection) -> None:
+    tables = {
+        ligne[0]
+        for ligne in conn.execute(
+            "SELECT name FROM sqlite_master WHERE type='table'"
+        ).fetchall()
+    }
+    if "acces_maintenance" not in tables:
+        conn.executescript(
+            """
+            CREATE TABLE acces_maintenance (
+                id                 INTEGER PRIMARY KEY AUTOINCREMENT,
+                officine_id        INTEGER NOT NULL REFERENCES officines(id),
+                acces_officine_id  INTEGER NOT NULL,
+                motif              TEXT NOT NULL,
+                expire_le          TEXT NOT NULL,
+                empreinte_jeton    TEXT NOT NULL,
+                jeton_chiffre      TEXT NOT NULL DEFAULT '',
+                ouvert_le          TEXT NOT NULL DEFAULT (datetime('now')),
+                ferme_le           TEXT NOT NULL DEFAULT '',
+                UNIQUE (officine_id, acces_officine_id)
+            );
+            CREATE INDEX acces_maintenance_actif
+                ON acces_maintenance (officine_id, ferme_le);
+            """
+        )
+
+
 def _migrer_v4(conn: sqlite3.Connection) -> None:
     """Ajoute la ville aux officines d'une base v3 (idempotent)."""
     if "ville" not in _colonnes(conn, "officines"):
@@ -77,6 +105,8 @@ def initialiser_base(chemin: Path | None = None) -> None:
             _migrer_v3(conn)
         if version < 4:
             _migrer_v4(conn)
+        if version < 9:
+            _migrer_v9(conn)
         if version < SCHEMA_VERSION:
             _fixer_version(conn, SCHEMA_VERSION)
         conn.commit()

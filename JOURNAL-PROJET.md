@@ -7,6 +7,24 @@
 
 ---
 
+## Séance du 2026-11-14 — Super admin, ticket SA-17 : maintenance côté console
+
+**Ce qui a été fait (SA-17, issue #68)** :
+- `serveur/core/maintenance_console.py` : remontée signée `maintenance`, jeton
+  chiffré Fernet (`PHARMACIE_CONSOLE_WRAP`).
+- `console/maintenance_console.py` + schéma **v9** (`acces_maintenance`).
+- `console/routes/maintenance.py` : santé détaillée pour l'opérateur (callback
+  `CONSOLE_URL_OFFICINE`).
+- Branchement ouverture/fermeture dans `serveur/core/acces_maintenance.py` et
+  `console/routes/remontees.py`.
+- Tests : `tests/test_maintenance_console.py` (2).
+
+**Vérification** : racine **517 passed**, console **69 passed**.
+
+**Suite** : SA-18 (#69) consentement explicite.
+
+---
+
 ## Séance du 2026-11-14 — Correctifs évaluation A→R (PR #49)
 
 **Ce qui a été fait** : rebase sur `main` (perf v11, SA-16…) — jour Porto-Novo

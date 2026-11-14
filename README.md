@@ -194,8 +194,8 @@ Côté officine, renseigner `PHARMACIE_CONSOLE_URL` puis activer la licence dans
 - Phases **0 à 4 validées** ✅ · **Phase 5 en cours** (assistant : Ollama reporté par décision) ·
   **Phase 6 en cours** (Tailscale, systemd, comptes réels, téléphone).
 - **Super admin** : socle console, activation, remontées signées, audit filtré, paquets et
-  installation à la fermeture livrés ; accès maintenance local (SA-16) livré ;
-  **prochaine étape** maintenance console (SA-17), consentement
+  installation à la fermeture livrés ; accès maintenance local (SA-16) et
+  maintenance console (SA-17) livrés ; **prochaine étape** consentement
   (SA-18), multi-officines (SA-19), opérateurs console (SA-21) — détail dans
   `suivi-progression.md`.
 - Le plan d'origine comptait 45 tâches et 76 tests nommés ; la suite automatisée actuelle est

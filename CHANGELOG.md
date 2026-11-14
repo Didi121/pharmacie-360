@@ -9,6 +9,17 @@
 
 ## À venir (non publié)
 
+### 0.20.14 — Maintenance côté console (2026-11-14)
+- **📡 Remontée `maintenance`** : ouverture / fermeture d'accès, motif,
+  échéance, empreinte du jeton ; le jeton part chiffré (Fernet) via
+  `PHARMACIE_CONSOLE_WRAP` (même secret que `CONSOLE_SECRET` côté console).
+- **🖥️ Console** : schéma **v9**, table `acces_maintenance`, journal
+  `maintenance_ouverte` / `maintenance_fermee` ; l'opérateur lit la santé
+  détaillée via `GET /api/officines/{id_public}/maintenance/sante` (callback
+  `CONSOLE_URL_OFFICINE`).
+- **🧪 Tests** : `tests/test_maintenance_console.py` (2). Racine **517 passed**,
+  console **69 passed**.
+
 ### 0.20.13 — Correctifs évaluation A→R (2026-11-14)
 - **Analyse des ventes** : période, regroupement par jour et export CSV
   en jour Africa/Porto-Novo (comme le rapport de caisse).
