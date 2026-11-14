@@ -520,6 +520,7 @@ function htmlChampsEntree(medicament, saisies) {
 }
 
 const LIMITE_ENTREES = 50;
+const LIMITE_RECHERCHE_LIBRE = 30;
 let generationEntrees = 0;
 
 async function chargerEntrees() {
@@ -1658,7 +1659,7 @@ async function preparerFiltresVentes() {
   // Les listes de référence des filtres (produits, clients, opérateurs).
   // Si une liste n'est pas accessible, le filtre reste simplement vide.
   try {
-    const medicaments = await api("/medicaments");
+    const medicaments = await api("/medicaments/choix");
     remplirSelection("ana-v-produit", medicaments, "Tous les produits");
   } catch (_) { /* filtre produit indisponible */ }
   try {
@@ -2165,8 +2166,7 @@ function trouverDansPanier(medicament) {
 
 async function ajouterAuPanier(identifiant) {
   try {
-    const liste = await api("/medicaments?recherche=");
-    const medicament = liste.find((m) => String(m.id) === String(identifiant));
+    const medicament = await api("/medicaments/" + identifiant);
     if (!medicament) { afficherToast("Article introuvable.", true); return; }
     const ligne = trouverDansPanier(medicament);
     if (ligne) {
@@ -2483,7 +2483,10 @@ async function rechercherLibre() {
     return;
   }
   try {
-    const medicaments = await api("/medicaments?recherche=" + encodeURIComponent(q));
+    const medicaments = await api(
+      "/medicaments?limite=" + LIMITE_RECHERCHE_LIBRE +
+      "&recherche=" + encodeURIComponent(q)
+    );
     liste.innerHTML = medicaments.slice(0, 20).map((m) => (
       "<li><div class='infos'><div class='nom'>" + echapper(m.nom) + "</div>" +
       "<div class='detail'>" + echapper(m.code) + " · stock " + m.stock + "</div></div>" +
@@ -2604,7 +2607,13 @@ if ($("bouton-libre-ajouter")) $("bouton-libre-ajouter").addEventListener("click
     premier.dataset.libreCode,
   );
 });
-if ($("libre-recherche")) $("libre-recherche").addEventListener("input", rechercherLibre);
+let minuteurRechercheLibre = null;
+if ($("libre-recherche")) {
+  $("libre-recherche").addEventListener("input", () => {
+    clearTimeout(minuteurRechercheLibre);
+    minuteurRechercheLibre = setTimeout(rechercherLibre, 300);
+  });
+}
 if ($("bouton-libre-creer")) $("bouton-libre-creer").addEventListener("click", creerCommandeLibre);
 if ($("bouton-libre-annuler")) $("bouton-libre-annuler").addEventListener("click", annulerEditionCommande);
 $("fichier-import-commande").addEventListener("change", importerCommandeCsv);

@@ -11,6 +11,9 @@ def test_base_neuve_arrive_a_la_version_courante(tmp_path):
         assert conn.execute(
             "SELECT 1 FROM sqlite_master WHERE type='table' AND name='medicaments'"
         ).fetchone()
+        assert conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='medicaments_fts'"
+        ).fetchone()
     finally:
         conn.close()
 
