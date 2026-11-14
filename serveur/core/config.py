@@ -19,6 +19,15 @@ DOSSIER_SERVEUR = Path(__file__).resolve().parent.parent
 # Fichier de la base de données. Toujours côté serveur, jamais versionné (git).
 CHEMIN_BASE = Path(os.getenv("PHARMACIE_BASE", str(DOSSIER_SERVEUR / "data" / "pharmacie.db")))
 
+# Clé privée Ed25519 de l'officine (32 octets bruts, droits 0600). Sous
+# serveur/data/, ignoré par git ; créée au premier usage (SA-09).
+CHEMIN_CLE_OFFICINE = Path(
+    os.getenv(
+        "PHARMACIE_CLE_OFFICINE",
+        str(DOSSIER_SERVEUR / "data" / "cles" / "officine.key"),
+    )
+).expanduser()
+
 # --- Monnaie (voir plan-pharmacie.md §5) ---
 # Les montants sont stockés en « unités mineures » entières.
 # FCFA : 1 unité mineure = 1 FCFA (divisions = 1). Euro/dollar : 1 = 1 centime (divisions = 100).
@@ -86,6 +95,13 @@ COEFFICIENT_PRIX_PUBLIC_DENOMINATEUR = 100
 # « dev » (défaut) tolère le secret par défaut ; « prod » REFUSE de démarrer
 # sans PHARMACIE_SECRET explicite (≥ 32 caractères).
 MODE = os.getenv("PHARMACIE_MODE", "dev").lower()
+
+# --- Console Super admin (SA-05, activation SA-09) ---
+# URL de base de la console. Vide par défaut : ni activation ni remontée ne
+# tente d'appel réseau ; la file locale garde les remontées. Pour une console
+# distante, HTTPS est obligatoire (HTTP n'est accepté que sur loopback).
+# Ce n'est pas un secret.
+CONSOLE_URL = os.getenv("PHARMACIE_CONSOLE_URL", "").strip()
 
 # --- Sécurité de la connexion ---
 # Limite anti force-brute : nombre maximal d'échecs par compte/adresse, par fenêtre.

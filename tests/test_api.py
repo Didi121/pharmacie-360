@@ -73,6 +73,8 @@ def test_sante(client):
     reponse = client.get("/api/sante")
     assert reponse.status_code == 200
     corps = reponse.json()
+    # SA-01 : l'identité de l'officine ne doit rien ajouter à la santé publique.
+    assert set(corps) == {"etat", "monnaie", "fiscalite"}
     assert corps["etat"] == "ok"
     assert corps["monnaie"]["code"] == "XOF"
     assert corps["monnaie"]["symbole"] == "FCFA"
@@ -83,6 +85,7 @@ def test_sante(client):
     # /health : alias pour les outils de surveillance (même contenu).
     alias = client.get("/health")
     assert alias.status_code == 200
+    assert set(alias.json()) == {"etat", "monnaie"}
     assert alias.json()["etat"] == "ok"
 
 
@@ -111,7 +114,9 @@ def test_connexion_mauvais_mot_de_passe(client, jeton_pharmacien):
         json={"nom_utilisateur": "dr.api", "mot_de_passe": "mauvais"},
     )
     assert reponse.status_code == 401
-    assert reponse.json()["detail"] == "Nom d'utilisateur ou mot de passe incorrect."
+    assert reponse.json()["detail"] == (
+        "Connexion refusée : nom d'utilisateur ou mot de passe incorrect."
+    )
 
 
 # API-05 : un pharmacien peut créer un compte.

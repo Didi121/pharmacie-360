@@ -9,6 +9,337 @@
 
 ## À venir (non publié)
 
+### 0.20.10 — Suspension et expiration effectives (2026-11-14)
+- **🔒 Ventes bloquées, rien d'autre** : une licence `suspendue` ou `expiree`
+  (date Porto-Novo atteinte) refuse les **nouvelles ventes** avec un message
+  français (403), avant toute transaction : ni vente, ni stock, ni journal
+  écrits. La lecture du stock, la sauvegarde et la connexion restent possibles.
+  Sans `PHARMACIE_CONSOLE_URL`, ou avant la première activation
+  (`en_attente`), rien ne change.
+- **⏳ Grâce de 14 jours** : après une activation, si la console n'a pas
+  confirmé la licence depuis plus de 14 jours, les nouvelles ventes sont
+  refusées à leur tour.
+- **🔔 Bandeau 7 jours** : la connexion et la santé authentifiée annoncent
+  `expire_le`, les jours restants et un avertissement dans les sept derniers
+  jours ; une licence échue ou suspendue affiche son message.
+- **🖥️ Console** : boutons « Suspendre » / « Rétablir » avec motif obligatoire,
+  journalisés (`licence_suspendue`, `licence_retablie`). La réponse signée des
+  remontées porte désormais l'état de licence ; l'officine l'applique à chaque
+  échange et continue d'envoyer même suspendue, afin de recevoir son
+  rétablissement.
+- **🔑 Connexion** : le refus d'identifiants dit « Connexion refusée : nom
+  d'utilisateur ou mot de passe incorrect. », distinct du message de session
+  expirée.
+- **🧪 Tests** : `tests/test_licence_effective.py` (14),
+  `console/tests/test_licence_effective.py` (5), suspension/rétablissement
+  intégrés dans `tests/test_remontee_envoi.py`. Console **69 passed**, racine
+  **477 passed**.
+
+### 0.20.9 — Compte-rendu de mise à jour (2026-11-13)
+- **📤 File locale** : les événements `mise_a_jour` sont envoyés avec les
+  remontées signées, sans appel réseau si la console n'est pas configurée.
+  La charge ne contient que la version, le statut et un code fermé.
+- **🗃️ Console, schéma v8** : table `deploiements`, idempotente par officine et
+  clé de remontée, avec les statuts `reussi` et `retour_arriere` et sans texte
+  d'exception.
+- **📊 Parc** : `GET /api/officines` et le détail exposent
+  `derniere_mise_a_jour` (version, statut, code, date).
+- **🧪 Tests** : succès, rollback santé, rejeu idempotent et affichage du
+  dernier déploiement. Console **64 passed**, racine **461 passed**.
+
+### 0.20.8 — Installation à la fermeture, sauvegarde, retour arrière (2026-11-12)
+- **🕙 Fenêtre de fermeture** : installation automatique autorisée de 22 h 30
+  à 00 h 30 (Porto-Novo) si aucune session n'est active depuis 15 minutes.
+- **📦 Protocole complet** : `serveur/core/mise_a_jour.py` télécharge le paquet,
+  vérifie sa signature et son empreinte, sauvegarde la base locale hors
+  rotation (`pharmacie-avant-maj-<version>-<horodatage>.db`), extrait le code
+  dans `releases/<version>/`, applique les migrations avec le nouveau code,
+  bascule le lien `courant`, puis vérifie la santé via `GET /api/sante`.
+- **↩️ Retour arrière automatique** : en cas d'échec avant la santé, la base est
+  restaurée depuis la sauvegarde et le lien `courant` repasse sur la version
+  précédente.
+- **🔑 Clé de publication épinglée** : `officine.cle_publique_publication_console`
+  (schéma serveur **v9**) transmise à l'activation et utilisée pour vérifier
+  le manifeste de mise à jour.
+- **🔘 Bouton « Installer maintenant »** : `POST /api/maj/installer`, protégé par
+  la permission `gerer_acces`, déclenche la même séquence en mode forcé.
+- **🧪 Tests** : `tests/test_mise_a_jour.py` (14 tests). Console **61 passed**,
+  racine **460 passed**.
+
+### 0.20.7 — Paquet de mise à jour signé (2026-11-12)
+- **📦 Archive signée** : `console/paquets.py` construit un `.tar.gz` du code
+  en excluant `.git`, `.venv`, `.env`, `serveur/data/`, `console/data/`,
+  `*.db`, `captures/`. Un manifeste JSON contient version, schéma cible,
+  empreinte SHA-256 et notes ; il est signé avec la clé de publication
+  Ed25519 dédiée (`console/data/cles/publication.key`, distincte de la clé
+  de session des opérateurs).
+- **🗃️ Table `paquets`** (schéma console **v7**) : version unique, empreinte,
+  signature, notes, date de publication, date de retrait.
+- **🔑 API opérateur** : `POST /api/paquets` (publier), `GET /api/paquets`
+  (liste), `POST /api/paquets/{version}/retirer`. Chaque action est
+  journalisée dans `journal_console`.
+- **📥 API officine** : `GET /api/paquets/{version}/telecharger`, protégée par
+  la signature Ed25519 de l'officine, l'horodatage, le nonce anti-rejeu et
+  la licence active. Renvoie manifeste + archive encodée en base64.
+- **🛡️ Vérification** : empreinte et signature sont revérifiées à chaque
+  téléchargement ; archive modifiée → 500, paquet retiré → 410, signature
+  fausse ou licence inactive → 401.
+- **🧪 Tests** : `console/tests/test_paquets.py` (10 tests). Console
+  **61 passed**, racine **446 passed**.
+
+### 0.20.6 — Écran console : parc et dernière remontée (2026-11-12)
+- **🖥️ Écran Super admin** : routes `GET /api/officines` et
+  `GET /api/officines/{id_public}` protégées par jeton opérateur.
+- **📊 Vue technique** : nom, ville, statut de licence, date de la dernière
+  remontée `sante`, date et résultat de la dernière remontée `sauvegarde`,
+  nombre de copies d'audit. Aucun prix, aucun client, aucun patient, aucun
+  registre.
+- **🔒 Isolation** : chaque officine ne voit que ses propres copies de journal.
+- **🧪 Tests** : `console/tests/test_officines.py` (4 tests). Console
+  **51 passed**, racine **446 passed**.
+
+### 0.20.5 — Copie filtrée du journal d'audit (2026-11-12)
+- **📋 Liste blanche** : constante `file_remontee.LISTE_BLANCHE_AUDIT` avec les
+  23 actions exactes du plan §8.1. Les actions métier (`vente`,
+  `annulation_vente`, `ajout_client`, `modification_medicament`, …) ne créent
+  **aucune** ligne de file ; le registre des stupéfiants n'est jamais lu.
+- **🗃️ Table locale** : colonne `journal.remonte_le` (schéma **v8**) pour
+  savoir quelles lignes ont déjà été empilées. Le trigger append-only du
+  journal reste intact : on ne peut modifier aucune ligne d'audit.
+- **📤 Empilement** : `file_remontee.empiler_audit(conn)` copie dans la file
+  locale les lignes blanches non encore remontées, avec `journal_id`, auteur,
+  action, détails et horodatage.
+- **📥 Console** : table `copies_journal` (schéma console **v6**),
+  `UNIQUE(officine_id, journal_id)` ; `POST /api/remontees` accepte le type
+  `audit` et stocke la copie. Rejeu idempotent.
+- **🔁 Envoi** : `envoyer_file()` envoie aussi les lignes `audit` signées,
+  vérifie la réponse et marque `journal.remonte_le` après succès.
+- **🛡️ Lecture seule** : `GET /api/journal/{id_public}` renvoie les copies
+  d'une officine, protégée par jeton opérateur ; aucune route DELETE/PUT.
+- **🧪 Tests** : `tests/test_remontee_audit.py` (5 tests) et
+  `console/tests/test_remontees_audit.py` (3 tests). Console **47 passed**,
+  racine **446 passed**.
+
+### 0.20.4 — Remontée de la santé et des sauvegardes (2026-11-12)
+- **📡 Envoi signé** : `serveur/core/file_remontee.py` envoie les remontées
+  `sante` et `sauvegarde` vers `POST /api/remontees` de la console quand
+  `PHARMACIE_CONSOLE_URL` est renseignée et la licence locale est `active`.
+  Chaque requête est signée avec la clé privée Ed25519 de l'officine ; la
+  réponse de la console est vérifiée avec la clé publique épinglée dans
+  `officine.cle_publique_console`.
+- **🗃️ Réception console** : `POST /api/remontees` vérifie la signature,
+  l'horodatage (±5 min), le nonce anti-rejeu, la licence active de
+  l'officine, puis enregistre la remontée dans `remontees` (schéma console
+  **v5**). Une même clé d'idempotence pour une même officine ne crée qu'une
+  seule ligne : le rejeu renvoie le même `200 {"recu":true}`.
+- **🔁 Réessais** : en cas d'échec réseau ou de réponse non vérifiée, la ligne
+  reste locale, `tentatives` augmente et le prochain essai est programmé :
+  30 s, 2 min, 10 min, 1 h, puis toutes les 6 h.
+- **🚫 Hors ligne** : URL vide, console non préparée ou licence inactive →
+  aucun appel réseau, la file reste intacte.
+- **🔒 Filtrage** : seuls les types `sante` et `sauvegarde` partent pour ce
+  ticket ; le JSON ne contient aucun nom de médicament, prix, client ou
+  montant de vente.
+- **🧪 Tests** : `tests/test_remontee_envoi.py` (7 tests, aller-retour signé,
+  rejeu, panne réseau + réessai, licence inactive, absence de chemin absolu,
+  vente inchangée) ; `console/tests/test_signature.py` mis à jour pour la
+  nouvelle réponse. Console **44 passed**, racine **441 passed**.
+
+### 0.20.3 — Activation de la licence (2026-11-12)
+- **🔑 Activation** : `POST /api/activation` côté console — clé de licence,
+  clé publique Ed25519, `id_public`, nom et ville ; la console compare
+  l'empreinte à `licences`, épingle la clé publique et renvoie statut,
+  formule, expiration et clé publique de la console.
+- **♻️ Idempotence** : même clé + même clé publique → même réponse, aucune
+  deuxième officine ; même clé + autre clé publique → **409** « Clé
+  refusée. » ; clé inconnue ou mal formée → **401** « Clé refusée. »
+  (message unique).
+- **🚦 Limite** : 5 échecs par adresse en 15 minutes
+  (`CONSOLE_MAX_ECHECS_ACTIVATION`, `CONSOLE_FENETRE_ECHECS_ACTIVATION`) ;
+  un succès remet le compteur à zéro, la 6e tentative est bloquée en **429**.
+- **🗃️ Console** : schéma **v4** — colonne `officines.ville`, migration
+  idempotente depuis la v3.
+- **🔐 Officine** : `serveur/core/cles.py` crée la clé privée Ed25519 dans
+  `serveur/data/cles/officine.key` (32 octets, `0600`, dossier `0700`,
+  ignorée par git) ; `serveur/core/activation.py` redemande la clé de
+  licence (jamais stockée en clair), appelle la console et épingle sa clé
+  publique dans `officine.cle_publique_console` (schéma **v7**). Une clé de
+  console déjà épinglée ne peut pas être remplacée à la réactivation.
+- **🌐 Route** : `POST /api/officine/activation` (permission `gerer_acces`) ;
+  URL vide → 409 « Console non configurée. » sans aucun appel réseau ;
+  console injoignable → 503 ; clé refusée → 401 ; conflit → 409 ; limite
+  console → 429. Le client web propose une seconde saisie temporaire et vide
+  le champ après la tentative.
+- **🔒 Transport** : la clé de licence ne part que vers une console en HTTPS ;
+  HTTP est permis uniquement sur loopback pour les installations locales et
+  les tests.
+- **📦 Dépendance** : `cryptography>=43` ajoutée à `requirements.txt` racine
+  (elle était déjà dans `console/requirements.txt` depuis SA-08).
+- **🧪 Tests** : 12 tests console et 14 tests racine, dont une console
+  uvicorn temporaire pour l'activation heureuse, le rejeu et la vente
+  avant/après, clé console déjà épinglée et formulaire web ; console
+  **44 passed**, racine **434 passed**.
+
+### 0.20.2 — Console : authentification mutuelle (2026-11-12)
+- **🔏 Messages signés** : `console/signature.py` implémente la chaîne
+  canonique du plan §7.2 — méthode, chemin, horodatage Unix, nonce UUID et
+  empreinte SHA-256 du corps brut, cinq lignes UTF-8 sans fin de ligne
+  ajoutée. Signatures **Ed25519** en base64 standard.
+- **🗝️ Clés** : `console/cles.py` crée la clé privée de la console au premier
+  usage dans `console/data/cles/console.key` (32 octets bruts, droits
+  `0600`, dossier `0700`, chemin ignoré par git) ; la clé publique est
+  encodée en base64 pour être épinglée sur une officine, sans remplacement
+  silencieux.
+- **🚫 Anti-rejeu** : table `nonces` (clé primaire `officine_id` + `nonce`,
+  oubli après 24 h) ; un nonce n'est consommé qu'après une signature valide.
+- **📥 Remontées** : `POST /api/remontees` refuse d'un **401 uniforme** si
+  l'horloge s'écarte de plus de 5 minutes, si le nonce est rejoué, si la clé
+  publique ne correspond pas ou si le corps est modifié. La réponse `200`
+  `{"recu":true}` porte `X-Signature-Console`.
+- **🗃️ Base** : schéma console **v3** — `officines.cle_publique` et table
+  `nonces`, migration idempotente depuis la v2.
+- **📦 Dépendance** : `cryptography>=43` dans `console/requirements.txt`
+  **uniquement** ; la racine reste sans cette dépendance jusqu'à SA-09.
+- **🧪 Tests** : 15 tests dédiés avec vecteur figé (chaîne canonique et
+  signature attendues), dont corps modifié, nonce rejoué, horodatage ±10 min,
+  mauvaise clé, clé privée `0600` et migration v2 → v3 ; console
+  **32 passed**, racine **420 passed**.
+
+### 0.20.1 — Console : officines, licences et journal (2026-11-12)
+- **🏥 Parc d'officines** : table `officines` (`id_public` UUID UNIQUE choisi
+  par l'officine, nom, date) ; fonctions de création et de liste. Aucune
+  colonne de vente, de client, de prix ni de registre.
+- **🔑 Licences** : table `licences` (empreinte SHA-256 UNIQUE, aperçu des 4
+  derniers caractères, formule `essai` / `annuelle`, statut, expiration) ;
+  `emettre_licence` génère une clé `P360-XXXX-XXXX-XXXX` avec `secrets`,
+  l'affiche une fois et n'insère que son empreinte.
+- **📜 Journal append-only** : table `journal_console` avec triggers qui
+  refusent tout UPDATE et tout DELETE ; le nom de l'opérateur est copié dans
+  la ligne, aucune clé en clair n'y entre.
+- **🛠️ Script** : `python -m console.scripts.creer_licence --officine-id 1
+  --operateur admin --formule essai --expire-le 2027-11-12`.
+- **Base** : schéma console **v2**, migration idempotente depuis la v1.
+- **Tests** : 8 tests dédiés (liste vide, création, empreinte et aperçu,
+  unicité de deux clés, append-only, schéma sans tables métier, aucun nom
+  d'officine privilégiée, script complet) ; console **17 passed**, racine
+  **420 passed**.
+
+### 0.20.0 — Console Super admin : socle (2026-11-12)
+- **🖥️ Un deuxième programme séparé** : dossier `console/`, application
+  FastAPI sur le port **8100** (exemple lié à `127.0.0.1`), sa propre base
+  SQLite `console/data/console.db` et son propre secret `CONSOLE_SECRET`.
+  Elle n'importe jamais `serveur` et n'ouvre jamais `serveur/data/pharmacie.db`.
+- **🩺 Santé console** : `GET /api/sante` renvoie exactement
+  `{"etat": "ok", "service": "console"}` — pas de profil monnaie ni fiscalité
+  de la caisse.
+- **👤 Opérateurs** : table `operateurs`, mots de passe **bcrypt**, aucun rôle
+  de la caisse. `POST /api/auth/connexion` renvoie un jeton JWT ou un **401
+  uniforme** ; `GET /api/auth/moi` vérifie le jeton.
+- **🔐 Secret** : `CONSOLE_SECRET` d'au moins 32 caractères, obligatoire en
+  mode `prod` ; `console/.env.example` ne contient que des valeurs factices.
+- **🛠️ Amorçage** : `python -m console.scripts.creer_operateur <nom>
+  <mot_de_passe>`, sur le modèle de `scripts/creer_compte.py`.
+- **🧪 CI séparée** : nouveau job `tests-console` (`cd console && pytest -q`) ;
+  la suite racine reste inchangée à **420 passed**.
+- **Tests console** : 9 tests (santé exacte, isolation de `serveur/data`,
+  import sans `serveur`, création bcrypt, login + jeton, 401 uniforme, secret
+  trop court en prod, script d'amorçage, refus du script en prod).
+- **Hors périmètre** : officines, licences, réseau vers la caisse, écran joli,
+  bibliothèque `cryptography`.
+
+### 0.19.6 — File de remontée hors ligne (2026-11-12)
+- **📥 File locale rejouable** : table `file_remontee` (schéma **v6**),
+  `cle_idempotence` UUID **UNIQUE**, type fermé (`sante`, `sauvegarde`,
+  `audit`, `licence`, `mise_a_jour`, `maintenance`), charge JSON, date
+  d'envoi, tentatives, prochaine tentative et code d'erreur fermé.
+- **Idempotence** : réempiler la même clé ne crée pas de deuxième ligne et
+  renvoie la ligne déjà présente.
+- **Santé et sauvegardes** : chaque instantané et chaque événement de
+  sauvegarde est empilé dans la **même transaction** que l'événement. La charge
+  ne contient que du technique (versions, tailles, empreinte, résultat) :
+  jamais de prix, de client, de vente ni de chemin absolu.
+- **Aucun réseau** : `envoyer_file()` retourne immédiatement quand
+  `PHARMACIE_CONSOLE_URL` est vide (défaut). Les lignes sont conservées et
+  aucun socket n'est ouvert. L'envoi HTTP réel viendra avec SA-10.
+- **Charge trop grosse** : au-delà de **64 Ko**, la ligne reste locale avec le
+  code `charge_trop_grosse` et n'est jamais envoyée — rien n'est coupé en
+  silence.
+- **La vente n'empile rien** : `POST /api/ventes` reste inchangé ; un test le
+  prouve.
+- **Configuration** : `PHARMACIE_CONSOLE_URL=` documentée vide dans
+  `.env.example` (ce n'est pas un secret).
+- **Tests** : 9 tests dédiés (migration v5 → v6, idempotence, types et clés
+  invalides, charge trop grosse, URL vide sans socket, empilement santé,
+  même transaction, sauvegarde sans chemin absolu, vente sans empilement) ;
+  suite complète **420 passed**.
+
+### 0.19.5 — Trace locale des sauvegardes (2026-11-12)
+- **🗄️ Chaque sauvegarde laisse une trace** : `scripts/sauvegarde.sh` appelle
+  une fonction Python après la copie SQLite. Une ligne dans
+  `evenements_sauvegarde` (nom relatif, succès ou échec, taille, **empreinte
+  SHA-256**) et une ligne de journal `sauvegarde`.
+- **La copie reste la référence** : si l'écriture de la trace échoue, le
+  fichier copié est conservé et le script sort en succès dès que la copie
+  existe. Un échec de copie est tracé avec le code `sauvegarde_echouee`, jamais
+  le texte d'une exception.
+- **Chemins** : seul le nom de fichier relatif est stocké (pas de chemin absolu
+  qui pourrait contenir le nom de l'utilisateur).
+- **Base** : table `evenements_sauvegarde`, schéma **v5** avec migration
+  idempotente depuis la v4.
+- **Rotation inchangée** : les 30 copies les plus récentes sont conservées.
+- **Tests** : 7 tests dédiés (migration v4 → v5, empreinte, taille, journal,
+  code d'erreur fermé, copie conservée si l'écriture échoue, script complet et
+  rotation) ; suite complète **411 passed**.
+
+### 0.19.3 — Instantané de santé (2026-11-11)
+- **🩺 Santé technique** : `GET /api/officine/sante`, réservée à `gerer_acces`,
+  renvoie la version de l'application (fichier `VERSION`), la version du schéma,
+  la taille du fichier de base et l'espace disque libre — des entiers ≥ 0.
+- **Aucune donnée métier** : ni prix, ni client, ni vente, ni patient, ni
+  registre ; les codes d'erreur sont une liste fermée, jamais le texte d'une
+  exception.
+- **Base** : table `instantanes_sante` (au plus 48 lignes), schéma **v4** avec
+  migration idempotente depuis la v3.
+- **Fichier `VERSION`** : contenu `0.3.0`, lu par `serveur/main.py` pour le champ
+  FastAPI `version` — le numéro affiché ne change pas.
+- **Routes publiques inchangées** : `GET /api/sante` et `GET /health` gardent
+  exactement leurs clés.
+- **Tests** : 9 tests dédiés (VERSION, migration v3 → v4, forme du JSON,
+  plafond de 48 lignes, codes d'erreur fermés, aucun socket, 401/403, clés
+  publiques) ; suite complète **404 passed**.
+
+### 0.19.2 — Licence locale, sans bloquer la caisse (2026-11-11)
+- **🔑 Licence de l'officine** : le pharmacien saisit une clé
+  `P360-XXXX-XXXX-XXXX`. Seules son **empreinte SHA-256** et ses **4 derniers
+  caractères** sont conservés ; la clé en clair ne va ni en base, ni au journal,
+  ni dans un log.
+- **Statut `en_attente`** : aucun appel réseau n'est fait (la console n'existe
+  pas encore), aucune vente n'est bloquée. L'écran affiche « clé …ABCD ·
+  en attente ».
+- **API** : `GET` et `POST /api/officine/licence` sous `gerer_acces` (401 sans
+  jeton, 403 sans permission, 409 sans identité d'officine, 422 si le format est
+  invalide). Journal `licence_enregistree` avec l'aperçu seulement.
+- **Base** : table `licence_locale` (une ligne), schéma **v3** avec migration
+  idempotente depuis la v2.
+- **Tests** : 11 tests dédiés (migration, format, empreinte, aperçu, journal,
+  409/422, 401/403, clé absente du fichier SQLite, aucun socket, vente
+  toujours possible) ; suite complète **395 passed**.
+
+### 0.19.1 — Super admin : identité locale de l'officine (2026-11-11)
+- **🏥 Mon officine** : le pharmacien enregistre le nom, la ville et le pays de
+  son officine dans l'écran **Comptes**. Ces informations restent sur le serveur
+  local (aucun appel réseau) et sont réservées à la permission `gerer_acces`.
+- **Identifiant public stable** : un UUID est créé au premier enregistrement et
+  ne change plus, même après correction du nom. C'est lui que la future console
+  Super admin reconnaîtra.
+- **Base** : nouvelle table `officine` (une seule ligne, `id = 1`), schéma
+  **v2** avec migration idempotente depuis la v1.
+- **API** : `GET` et `PUT /api/officine` (401 sans jeton, 403 sans
+  `gerer_acces`). L'action `identite_officine` est écrite au journal d'audit,
+  sans aucun secret. `GET /api/sante` garde exactement ses clés.
+- **Tests** : 7 tests dédiés (migration, unicité, UUID stable, journal,
+  401/403, aller-retour API) ; suite complète **384 passed**.
+
 ### 0.19.0 — Terminal : icônes, thème sombre, navigation (2026-11-11)
 - **Icônes** : un seul catalogue (`client_terminal/widgets/icones.py`) pour tous
   les écrans et boutons. Glyphes Nerd Font (chasse 1) ou repli Unicode étroit.

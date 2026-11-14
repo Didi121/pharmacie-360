@@ -36,6 +36,100 @@ CREATE TABLE IF NOT EXISTS sessions (
 );
 CREATE INDEX IF NOT EXISTS idx_sessions_utilisateur ON sessions (utilisateur_id);
 
+-- Identité locale de l'officine (SA-01, schéma v2) : une seule ligne (id = 1).
+-- id_public est un UUID généré sur place au premier enregistrement ; il ne
+-- change JAMAIS. Aucun secret ici (la licence arrive au ticket SA-02).
+-- cle_publique_console (SA-09, schéma v7) est épinglée à l'activation : les
+-- réponses de la console seront vérifiées avec cette clé.
+-- cle_publique_publication_console (SA-14, schéma v9) sert à vérifier les
+-- manifestes de mise à jour.
+CREATE TABLE IF NOT EXISTS officine (
+    id                              INTEGER PRIMARY KEY CHECK (id = 1),
+    id_public                       TEXT NOT NULL UNIQUE,
+    nom                             TEXT NOT NULL DEFAULT '',
+    ville                           TEXT NOT NULL DEFAULT '',
+    pays                            TEXT NOT NULL DEFAULT 'Bénin',
+    cle_publique_console            TEXT NOT NULL DEFAULT '',
+    cle_publique_publication_console TEXT NOT NULL DEFAULT '',
+    cree_le                         TEXT NOT NULL DEFAULT (datetime('now')),
+    modifie_le                      TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+-- Licence locale (SA-02, schéma v3) : une seule ligne. La clé en clair n'est
+-- JAMAIS stockée : seulement son empreinte SHA-256 et ses 4 derniers
+-- caractères pour l'affichage. Aucun prix, aucun appel réseau ici.
+CREATE TABLE IF NOT EXISTS licence_locale (
+    id          INTEGER PRIMARY KEY CHECK (id = 1),
+    empreinte   TEXT NOT NULL,
+    apercu      TEXT NOT NULL,
+    formule     TEXT NOT NULL DEFAULT 'essai' CHECK (formule IN ('essai', 'annuelle')),
+    expire_le   TEXT NOT NULL DEFAULT '',
+    statut      TEXT NOT NULL DEFAULT 'en_attente'
+                CHECK (statut IN ('absente', 'en_attente', 'active', 'expiree', 'suspendue')),
+    verifiee_le TEXT NOT NULL DEFAULT '',
+    cree_le     TEXT NOT NULL DEFAULT (datetime('now')),
+    modifie_le  TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+-- Instantanés techniques de santé (SA-03, schéma v4) : au plus 48 lignes
+-- (environ 12 h à un instantané toutes les 15 minutes). Aucune donnée métier,
+-- aucun texte d'exception : seulement des mesures et un code choisi dans une
+-- liste fermée. Le plafond est appliqué par serveur/core/sante.py.
+CREATE TABLE IF NOT EXISTS instantanes_sante (
+    id                         INTEGER PRIMARY KEY AUTOINCREMENT,
+    version_application        TEXT NOT NULL,
+    version_schema             INTEGER NOT NULL CHECK (version_schema >= 0),
+    etat                       TEXT NOT NULL DEFAULT 'ok'
+                               CHECK (etat IN ('ok', 'attention', 'erreur')),
+    taille_base_octets         INTEGER NOT NULL CHECK (taille_base_octets >= 0),
+    espace_disque_libre_octets INTEGER NOT NULL CHECK (espace_disque_libre_octets >= 0),
+    file_attente               INTEGER NOT NULL DEFAULT 0 CHECK (file_attente >= 0),
+    code_erreur                TEXT NOT NULL DEFAULT ''
+                               CHECK (code_erreur IN ('', 'sauvegarde_echouee', 'envoi_refuse')),
+    cree_le                    TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+-- Trace locale des sauvegardes (SA-04, schéma v5). Le fichier copié reste la
+-- référence : on ne stocke que son nom relatif, sa taille, son empreinte
+-- SHA-256 et un code d'erreur fermé. Jamais de chemin absolu ni de texte
+-- d'exception. Écrite par scripts/sauvegarde.sh après la copie.
+CREATE TABLE IF NOT EXISTS evenements_sauvegarde (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    fichier       TEXT NOT NULL DEFAULT '',           -- nom relatif, ex. pharmacie-2026-11-11_02-00-00.db
+    succes        INTEGER NOT NULL CHECK (succes IN (0, 1)),
+    taille_octets INTEGER NOT NULL DEFAULT 0 CHECK (taille_octets >= 0),
+    empreinte     TEXT NOT NULL DEFAULT '',           -- SHA-256 hexadécimal, vide si échec
+    code_erreur   TEXT NOT NULL DEFAULT ''
+                  CHECK (code_erreur IN ('', 'sauvegarde_echouee')),
+    cree_le       TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+-- File de remontée hors ligne (SA-05, schéma v6). Les événements techniques
+-- (santé, sauvegarde, …) attendent ici l'envoi vers la console. La vente
+-- n'écrit jamais dans cette table. `cle_idempotence` est un UUID unique : un
+-- même événement réessayé ne crée pas de doublon. `envoye_le` reste vide tant
+-- que la console n'a pas accusé réception. Une charge > 64 Ko reste locale avec
+-- le code `charge_trop_grosse` et n'est jamais tronquée.
+CREATE TABLE IF NOT EXISTS file_remontee (
+    id                   INTEGER PRIMARY KEY AUTOINCREMENT,
+    cle_idempotence      TEXT NOT NULL UNIQUE,        -- UUID canonique
+    type                 TEXT NOT NULL
+                         CHECK (type IN ('sante', 'sauvegarde', 'audit',
+                                         'licence', 'mise_a_jour', 'maintenance')),
+    charge_json          TEXT NOT NULL DEFAULT '{}',  -- JSON compact, jamais de texte d'exception
+    cree_le              TEXT NOT NULL DEFAULT (datetime('now')),
+    envoye_le            TEXT NOT NULL DEFAULT '',    -- vide tant que la console n'a pas accusé
+    tentatives           INTEGER NOT NULL DEFAULT 0 CHECK (tentatives >= 0),
+    prochaine_tentative  TEXT NOT NULL DEFAULT '',
+    derniere_erreur_code TEXT NOT NULL DEFAULT ''
+                         CHECK (derniere_erreur_code IN
+                                ('', 'charge_trop_grosse', 'envoi_refuse',
+                                 'reseau', 'licence_suspendue'))
+);
+
+CREATE INDEX IF NOT EXISTS file_remontee_a_envoyer
+    ON file_remontee (envoye_le, prochaine_tentative);
+
 CREATE TABLE IF NOT EXISTS fournisseurs (
     id        INTEGER PRIMARY KEY AUTOINCREMENT,
     nom       TEXT NOT NULL UNIQUE,
@@ -222,6 +316,7 @@ CREATE TABLE IF NOT EXISTS journal (                 -- piste d'audit
     details          TEXT NOT NULL DEFAULT '',
     avant            INTEGER,                          -- ancienne quantité de stock (NULL si non pertinent)
     apres            INTEGER,                          -- nouvelle quantité de stock (NULL si non pertinent)
+    remonte_le       TEXT NOT NULL DEFAULT '',         -- horodatage UTC quand la ligne a été remontée à la console
     cree_le          TEXT NOT NULL DEFAULT (datetime('now'))
 );
 -- Aucune clé étrangère sur utilisateur_id : supprimer un compte ne change

@@ -18,7 +18,6 @@
 | 4 | Client web (mobile) | ✅ validée |
 | 5 | Assistant IA | 🔄 en cours |
 | 6 | Mise en service | 🔄 en cours |
-| SA | Super admin multi-officines | ⬜ plan publié (`docs/super-admin/PASSATION.md`), code non commencé |
 
 États possibles : ⬜ non commencée · 🔄 en cours · ✅ validée
 
@@ -495,52 +494,152 @@ migration/défaut/refus de 0/facturation, vente sans prix), suite complète vert
   `captures/tui-moderne-{accueil,stock,caisse}-{avant,apres}.svg`,
   suite complète **377 passed***
 
-## Évolution Super admin — multi-officines (plan du 2026-11-11)
+## Évolution Super admin multi-officines (2026-11-11)
 
-> Plan seulement : aucun code tant que l'issue du ticket n'est pas prise.
-> Point d'entrée : `docs/super-admin/PASSATION.md`.
-> Détail : `docs/super-admin/PLAN-SUPER-ADMIN.md` et `docs/super-admin/TICKETS.md`.
-> Référence de non-régression : **377** tests verts, journal append-only,
-> quatre rôles, caisse utilisable avec `PHARMACIE_CONSOLE_URL` vide.
-> On ne coche une case qu'une fois les critères du ticket vrais et `pytest` vert.
-> Épique : [#73](https://github.com/Didi121/pharmacie-360/issues/73). Prochain ticket : [#52 SA-01](https://github.com/Didi121/pharmacie-360/issues/52). Ne pas relancer `docs/super-admin/creer-issues.py`.
+Plan et passation : PR #51 (`docs/super-admin/`), épique #73. Ordre imposé :
+premier ticket ouvert et non bloqué, une branche et une PR par ticket, sans merge.
 
-### Phase A — Officine autonome (sert dès l'ouverture, sans console)
-
-- [ ] **SA-01** Identité locale de l'officine — *issue [#52](https://github.com/Didi121/pharmacie-360/issues/52)*
-- [ ] **SA-02** Licence locale (clé, expiration, caisse non bloquée) — *issue [#53](https://github.com/Didi121/pharmacie-360/issues/53)*
-- [ ] **SA-03** Instantané de santé authentifié — *issue [#54](https://github.com/Didi121/pharmacie-360/issues/54)*
-- [ ] **SA-04** Trace locale des sauvegardes — *issue [#55](https://github.com/Didi121/pharmacie-360/issues/55)*
-- [ ] **SA-05** File de remontée hors ligne — *issue [#56](https://github.com/Didi121/pharmacie-360/issues/56)*
-
-### Phase B — Console et remontée
-
-- [ ] **SA-06** Socle de la console — *issue [#57](https://github.com/Didi121/pharmacie-360/issues/57)*
-- [ ] **SA-07** Données console (officines, licences, journal) — *issue [#58](https://github.com/Didi121/pharmacie-360/issues/58)*
-- [ ] **SA-08** Authentification mutuelle — *issue [#59](https://github.com/Didi121/pharmacie-360/issues/59)*
-- [ ] **SA-09** Activation de la licence — *issue [#60](https://github.com/Didi121/pharmacie-360/issues/60)*
-- [ ] **SA-10** Remontée santé et sauvegardes — *issue [#61](https://github.com/Didi121/pharmacie-360/issues/61)*
-- [ ] **SA-11** Copie filtrée du journal d'audit — *issue [#62](https://github.com/Didi121/pharmacie-360/issues/62)*
-- [ ] **SA-12** Écran du parc — *issue [#63](https://github.com/Didi121/pharmacie-360/issues/63)*
-
-### Phase C — Mises à jour
-
-- [ ] **SA-13** Paquet signé — *issue [#64](https://github.com/Didi121/pharmacie-360/issues/64)*
-- [ ] **SA-14** Installation à la fermeture, sauvegarde, retour arrière — *issue [#65](https://github.com/Didi121/pharmacie-360/issues/65)*
-- [ ] **SA-15** Compte-rendu de mise à jour — *issue [#66](https://github.com/Didi121/pharmacie-360/issues/66)*
-
-### Phase D — Maintenance temporaire
-
-- [ ] **SA-16** Accès ouvert par le pharmacien — *issue [#67](https://github.com/Didi121/pharmacie-360/issues/67)*
-- [ ] **SA-17** Usage côté console, expiration, double journal — *issue [#68](https://github.com/Didi121/pharmacie-360/issues/68)*
-
-### Phase E — Consentement
-
-- [ ] **SA-18** Cases explicites ventes / clients / prix — *issue [#69](https://github.com/Didi121/pharmacie-360/issues/69)*
-
-### Phase F — Commercialisation multi-clients
-
-- [ ] **SA-19** Plusieurs officines, sans passe-droit — *issue [#70](https://github.com/Didi121/pharmacie-360/issues/70)*
-- [ ] **SA-20** Suspension et expiration effectives — *issue [#71](https://github.com/Didi121/pharmacie-360/issues/71)*
-- [ ] **SA-21** Opérateurs Super admin — *issue [#72](https://github.com/Didi121/pharmacie-360/issues/72)*
-
+- [x] **E61 — SA-01 (issue #52) Identité locale de l'officine** : table
+  `officine` (une ligne, `id = 1`), `id_public` UUID stable, nom / ville / pays
+  (défaut Bénin), schéma **v2** avec migration idempotente ; `GET` / `PUT
+  /api/officine` sous `gerer_acces`, journal `identite_officine` ; écran « Mon
+  officine » dans Comptes — *vérif : `tests/test_officine_identite.py` (7 tests),
+  suite complète **384 passed***
+- [x] **E62 — SA-02 (issue #53) Licence locale, sans bloquer la caisse** :
+  table `licence_locale` (schéma v3), clé `P360-XXXX-XXXX-XXXX` validée,
+  empreinte SHA-256 + aperçu seuls, statut `en_attente`, aucun appel réseau,
+  journal `licence_enregistree`, écran de saisie dans Comptes ; une vente
+  réussit pendant l'attente — *vérif : `tests/test_licence_locale.py`
+  (11 tests), navigateur réel sur copie de la base, suite complète
+  **395 passed***
+- [x] **E63 — SA-03 (issue #54) Instantané de santé** : fichier `VERSION`
+  (`0.3.0`) lu par FastAPI, table `instantanes_sante` (schéma v4, 48 lignes au
+  plus), module `serveur/core/sante.py` (mesures locales, aucun socket, codes
+  d'erreur fermés), `GET /api/officine/sante` sous `gerer_acces` ; santé
+  publique inchangée — *vérif : `tests/test_sante_instantane.py` (9 tests),
+  serveur réel sur copie de la base, suite complète **404 passed***
+- [x] **E65 — SA-04 (issue #55) Trace locale des sauvegardes** : table
+  `evenements_sauvegarde` (schéma v5), nom relatif + succès/échec + taille +
+  empreinte SHA-256 + code fermé, journal `sauvegarde` ; le script trace après
+  la copie, conserve la copie si la trace échoue et garde la rotation des 30 —
+  *vérif : `tests/test_sauvegardes_trace.py` (7 tests, dont le script complet),
+  suite complète **411 passed***
+- [x] **E66 — SA-05 (issue #56) File de remontée hors ligne** : table
+  `file_remontee` (schéma v6), clé UUID UNIQUE, type fermé, charge JSON,
+  `envoye_le` / tentatives / prochaine tentative / code fermé ; santé et
+  sauvegardes empilées dans la même transaction, vente inchangée ; URL console
+  vide = aucun socket, lignes conservées ; charge > 64 Ko marquée
+  `charge_trop_grosse` et jamais envoyée — *vérif :
+  `tests/test_file_remontee.py` (9 tests), suite complète **420 passed***
+- [x] **E67 — SA-06 (issue #57) Socle de la console** : dossier `console/`
+  (FastAPI, port 8100, base `console/data/console.db`, secret
+  `CONSOLE_SECRET`), santé exacte `{"etat":"ok","service":"console"}`,
+  table `operateurs` + bcrypt, login JWT et 401 uniforme, script
+  `console.scripts.creer_operateur`, aucun import de `serveur`, CI séparée —
+  *vérif : `console/tests/` (9 tests), suite racine **420 passed***
+- [x] **E68 — SA-07 (issue #58) Données console : officines, licences,
+  journal** : tables `officines` (`id_public` UUID UNIQUE), `licences`
+  (empreinte SHA-256 UNIQUE, aperçu, formule, statut, expiration) et
+  `journal_console` (triggers append-only, opérateur copié) — schéma console
+  v2 ; émission d'une clé `P360-…` affichée une fois, script
+  `console.scripts.creer_licence` — *vérif :
+  `console/tests/test_donnees.py` (8 tests), console **17 passed**, racine
+  **420 passed***
+- [x] **E70 — SA-08 (issue #59) Authentification mutuelle** : chaîne
+  canonique 5 lignes, signatures Ed25519 base64, clé privée console
+  `console/data/cles/console.key` (0600, dossier 0700, ignorée par git),
+  table `nonces` (oubli 24 h) et colonne `officines.cle_publique` — schéma
+  console v3 ; `POST /api/remontees` refuse d'un 401 uniforme (horloge
+  > 5 min, nonce rejoué, mauvaise clé, corps modifié) et signe la réponse
+  `X-Signature-Console` ; `cryptography` uniquement côté console — *vérif :
+  `console/tests/test_signature.py` (15 tests, vecteur figé), console
+  **32 passed**, racine **420 passed***
+- [x] **E71 — SA-09 (issue #60) Activation de la licence** :
+  `POST /api/activation` côté console (clé de licence + clé publique Ed25519
+  + `id_public`/nom/ville), **401 « Clé refusée. »** uniforme, **409** si la
+  licence est déjà liée à une autre clé, rejeu idempotent sans deuxième
+  officine, limite **5 échecs / 15 min** ; schéma console **v4**
+  (`officines.ville`) — côté officine, clé privée
+  `serveur/data/cles/officine.key` (`0600`, dossier `0700`, ignorée par
+  git), `POST /api/officine/activation` avec seconde saisie, URL vide =
+  « Console non configurée. », épinglage de `officine.cle_publique_console`
+  non remplaçable (schéma **v7**), formulaire web avec champ vidé après
+  l'appel, HTTPS obligatoire pour console distante (HTTP loopback seulement)
+  et `cryptography>=43` ajoutée à la racine — *vérif :
+  `console/tests/test_activation.py` (12 tests) et
+  `tests/test_activation_locale.py` (14 tests, console uvicorn temporaire),
+  console **44 passed**, racine **434 passed***
+- [x] **E72 — SA-10 (issue #61) Remontée de la santé et des sauvegardes** :
+  `serveur/core/signature.py`, envoi signé Ed25519 depuis
+  `serveur/core/file_remontee.py` vers `POST /api/remontees` (types
+  `sante`/`sauvegarde` uniquement) quand l'URL console est renseignée et la
+  licence locale active ; réessais 30 s / 2 min / 10 min / 1 h / 6 h,
+  réponse vérifiée, 401 « Licence suspendue » → licence locale suspendue ;
+  console : schéma **v5**, table `remontees` avec
+  `UNIQUE(officine_id, cle_idempotence)`, licence active vérifiée avant
+  stockage, rejeu idempotent — *vérif : `tests/test_remontee_envoi.py`
+  (7 tests), console **44 passed**, racine **441 passed***
+- [x] **E73 — SA-11 (issue #62) Copie filtrée du journal d'audit** : liste
+  blanche exacte du plan §8.1 dans `serveur/core/file_remontee.py`, colonne
+  `journal.remonte_le` (schéma **v8**) et trigger append-only conservé,
+  `empiler_audit()` et envoi des lignes `audit`, console : schéma **v6**,
+  table `copies_journal` `UNIQUE(officine_id, journal_id)`,
+  `GET /api/journal/{id_public}` en lecture seule — *vérif :
+  `tests/test_remontee_audit.py` (5 tests) +
+  `console/tests/test_remontees_audit.py` (3 tests), console **47 passed**,
+  racine **446 passed***
+- [x] **E74 — SA-12 (issue #63) Écran console : parc et dernière remontée** :
+  `console/routes/officines.py` (`GET /api/officines` et
+  `GET /api/officines/{id_public}`), `console/parc.py` `resume_officines()`,
+  données techniques uniquement, isolation des copies d'audit — *vérif :
+  `console/tests/test_officines.py` (4 tests), console **51 passed**, racine
+  **446 passed***
+- [x] **E75 — SA-13 (issue #64) Paquet de mise à jour signé** :
+  `console/paquets.py` construit l'archive `.tar.gz` avec exclusions
+  (`.git`, `.venv`, `.env`, `serveur/data/`, `console/data/`, `*.db`,
+  `captures/`), manifeste JSON signé avec clé de publication Ed25519 dédiée,
+  empreinte SHA-256 ; console : schéma **v7**, table `paquets`
+  (`version` UNIQUE, `retire_le`) ; routes opérateur
+  `POST /api/paquets`, `GET /api/paquets`,
+  `POST /api/paquets/{version}/retirer` ; route officine signée
+  `GET /api/paquets/{version}/telecharger` avec vérification de la signature,
+  du nonce, de la licence active et de l'empreinte ; archive modifiée → 500,
+  paquet retiré → 410 — *vérif : `console/tests/test_paquets.py`
+  (10 tests), console **61 passed**, racine **446 passed***
+- [x] **E76 — SA-14 (issue #65) Installation à la fermeture, sauvegarde, retour arrière** :
+  `serveur/core/mise_a_jour.py` : fenêtre 22 h 30–00 h 30 Porto-Novo, blocage
+  si session active, téléchargement signé, vérification empreinte/signature,
+  sauvegarde hors rotation, extraction dans `releases/<version>/`, migrations,
+  basculement `courant`, vérification santé, rollback automatique ; schéma
+  serveur **v9** avec `officine.cle_publique_publication_console` épinglée à
+  l'activation ; `serveur/api/routes/maj.py` `POST /api/maj/installer`
+  (permission `gerer_acces`) — *vérif : `tests/test_mise_a_jour.py`
+  (14 tests), console **61 passed**, racine **460 passed***
+- [x] **E77 — SA-15 (issue #66) Compte-rendu de mise à jour** :
+  type `mise_a_jour` envoyé par la file signée ; charge fermée
+  (`version`, `statut`, `code`) sans exception ; console : schéma **v8**,
+  table `deploiements` idempotente par officine et clé de remontée, statuts
+  `reussi` / `retour_arriere` ; `resume_officines()` et le détail exposent
+  `derniere_mise_a_jour` — *vérif : tests compte-rendu succès/rollback,
+  rejeu, envoi signé et écran de parc, console **64 passed**, racine
+  **461 passed***
+- [ ] **SA-16 (issue #67)** Accès maintenance ouvert par le pharmacien
+- [ ] **SA-17 (issue #68)** Maintenance côté console
+- [ ] **SA-18 (issue #69)** Consentement explicite du pharmacien
+- [ ] **SA-19 (issue #70)** Plusieurs officines, sans passe-droit
+- [x] **E78 — SA-20 (issue #71) Suspension et expiration effectives** :
+  `serveur/core/licence.py` applique la règle de vente (statut `active`,
+  expiration Porto-Novo, grâce de 14 jours après la dernière confirmation) et
+  produit le bandeau des 7 derniers jours ; un refus **403** en français
+  intervient avant toute transaction, sans écrire vente, stock ni journal ;
+  lecture, sauvegarde et connexion restent ouvertes. Console : boutons
+  « Suspendre » / « Rétablir » avec motif obligatoire et journal
+  `licence_suspendue` / `licence_retablie` ; la réponse signée porte le bloc
+  `licence`, que l'officine applique à chaque échange — une licence suspendue
+  ou expirée continue donc d'envoyer pour recevoir son rétablissement. Message
+  de connexion refusée distingué d'une session expirée — *vérif :
+  `tests/test_licence_effective.py` (14 tests),
+  `console/tests/test_licence_effective.py` (5 tests) et 2 tests
+  d'intégration dans `tests/test_remontee_envoi.py`, console **69 passed**,
+  racine **477 passed***
+- [ ] **SA-21 (issue #72)** Opérateurs Super admin

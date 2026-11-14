@@ -71,6 +71,14 @@ bash scripts/sauvegarde.sh
 ```
 Crée une copie horodatée dans `serveur/data/sauvegardes/`.
 (Le script utilise l'API de sauvegarde de SQLite : on peut le lancer **sans arrêter le serveur**.)
+Chaque exécution laisse aussi une **trace locale** dans la table
+`evenements_sauvegarde` et dans le journal d'audit : succès ou échec, taille et
+empreinte SHA-256. Si l'écriture de cette trace échoue, la copie est conservée
+et le script sort en succès dès que la copie existe.
+
+La santé et les sauvegardes s'empilent dans la table `file_remontee` pour un
+envoi ultérieur. Tant que `PHARMACIE_CONSOLE_URL` est vide (défaut), aucun
+appel réseau n'est tenté : les lignes restent sur place.
 
 **Sauvegarde automatique** (phase 6) : une tâche cron l'exécute chaque jour à 2 h du matin :
 ```
@@ -232,3 +240,61 @@ savoir *qui* a fait quoi). Mots de passe d'au moins 8 caractères, uniques.
 **Sans configuration**, l'assistant répond clairement « non configuré » et tout le
 reste fonctionne. Changer de modèle plus tard (Ollama → cloud) ne demande de
 modifier qu'**un seul fichier** : `serveur/services/assistant.py`.
+
+---
+
+## 11. Console Super admin (à partir de SA-06)
+
+La console est un **programme séparé** : elle a sa propre base
+(`console/data/console.db`), son propre secret (`CONSOLE_SECRET`) et le port
+**8100**. Elle ne lit jamais `serveur/data/pharmacie.db`.
+
+```bash
+pip install -r console/requirements.txt
+cp console/.env.example console/.env    # puis changer CONSOLE_SECRET
+python -m console.scripts.creer_operateur sambo 'un-mot-de-passe-solide'
+uvicorn console.main:app --host 127.0.0.1 --port 8100
+```
+
+- Vérifier la santé : `curl http://127.0.0.1:8100/api/sante` →
+  `{"etat":"ok","service":"console"}`.
+- Tests de la console : `cd console && pytest -q` (séparés de la suite racine).
+- `CONSOLE_SECRET` doit faire **32 caractères minimum** ; en mode `prod`, il est
+  obligatoire. C'est un secret **distinct** de `PHARMACIE_SECRET`.
+
+### Activer une licence (SA-09)
+
+1. Dans la console, créer l'officine et émettre sa licence
+   (`console.scripts.creer_licence`). La clé `P360-…` s'affiche une seule fois.
+2. Sur l'officine, renseigner l'identité puis enregistrer la licence
+   (`PUT /api/officine` puis `POST /api/officine/licence`).
+3. Renseigner `PHARMACIE_CONSOLE_URL` dans `.env` (adresse de la console, sans
+   secret) et redémarrer le serveur.
+4. Dans **Comptes → Mon officine**, saisir à nouveau la clé dans le formulaire
+   d'activation puis cliquer sur **Activer la licence**. Le champ est vidé après
+   la tentative et la clé n'est pas stockée en clair. Pour un appel manuel :
+
+   ```bash
+   curl -X POST http://127.0.0.1:8000/api/officine/activation \
+     -H "Authorization: Bearer <jeton pharmacien>" \
+     -H "Content-Type: application/json" \
+     -d '{"cle":"P360-XXXX-XXXX-XXXX"}'
+   ```
+
+5. Vérifier `GET /api/officine/licence` : statut `active`, formule, date
+   d'expiration et `verifiee_le` renseignés ; `GET /api/officine` montre la
+   clé publique de la console dans `cle_publique_console`.
+
+La clé privée de l'officine est créée automatiquement dans
+`serveur/data/cles/officine.key` (32 octets, droits `0600`, dossier `0700`).
+Elle est **ignorée par git** et doit être sauvegardée avec la base. Si ce
+fichier est perdu, la console refuse une nouvelle clé (409) : contacter le
+Super admin, ne jamais écraser la clé en silence.
+
+Si `PHARMACIE_CONSOLE_URL` est vide, l'activation répond « Console non
+configurée. » sans aucun appel réseau : la caisse continue de fonctionner et
+les ventes restent possibles.
+
+Pour une console distante, `PHARMACIE_CONSOLE_URL` doit commencer par
+`https://`. `http://` est accepté uniquement pour `localhost` ou une adresse
+loopback (`127.0.0.1`, `::1`), lorsque la console tourne sur la même machine.

@@ -195,7 +195,9 @@ def authentifier(
     if ligne is None or not ligne["actif"] or not verifier_mot_de_passe(
         mot_de_passe, ligne["mot_de_passe_hash"]
     ):
-        raise ErreurAuthentification("Nom d'utilisateur ou mot de passe incorrect.")
+        raise ErreurAuthentification(
+            "Connexion refusée : nom d'utilisateur ou mot de passe incorrect."
+        )
     return {
         "id": ligne["id"],
         "nom_utilisateur": ligne["nom_utilisateur"],

@@ -90,7 +90,10 @@ async function api(chemin, options = {}) {
   } catch (_) {
     throw new Error("Serveur injoignable. Vérifier qu'il tourne.");
   }
-  if (reponse.status === 401) {
+  // Un 401 sur la connexion signifie simplement que les identifiants sont
+  // refusés. Le message « session expirée » ne concerne que les appels faits
+  // avec un jeton déjà établi.
+  if (reponse.status === 401 && chemin !== "/auth/connexion") {
     deconnecter();
     throw new Error("Session expirée : reconnectez-vous.");
   }
@@ -231,11 +234,20 @@ async function seConnecter(evenement) {
     $("vue-app").classList.remove("cache");
     $("champ-mot-de-passe").value = "";
     afficherOperateur();
+    afficherBandeauLicence(donnees.licence);
     appliquerNavigation();
     afficherToast("Connecté : " + donnees.nom_utilisateur + " (" + donnees.role + ")");
   } catch (erreur) {
     $("erreur-connexion").textContent = erreur.message;
   }
+}
+
+function afficherBandeauLicence(licence) {
+  const bandeau = $("bandeau-licence");
+  if (!bandeau) return;
+  const texte = licence && licence.avertissement ? licence.avertissement : "";
+  bandeau.textContent = texte;
+  bandeau.classList.toggle("cache", !texte);
 }
 
 function afficherOperateur() {
@@ -247,9 +259,12 @@ function afficherOperateur() {
 function deconnecter() {
   const jeton = etat.jeton;
   etat.jeton = null;
+  officineChargee = false;
+  licenceChargee = false;
   sessionStorage.removeItem("pharmacie_jeton");
   $("vue-app").classList.add("cache");
   $("vue-connexion").classList.remove("cache");
+  afficherBandeauLicence(null);
   afficherOperateur();
   // La déconnexion révoque la session CÔTÉ SERVEUR : le jeton, même copié,
   // est refusé à la prochaine requête. L'appel est envoyé sans attendre (si
@@ -1770,9 +1785,129 @@ async function exporterVentes() {
   telechargerCsv("/export/ventes" + parametresFiltresVentes(), "ventes.csv");
 }
 
+// --- Identité de l'officine (SA-01) -------------------------------------------
+// Chargée une fois par session : le rafraîchissement des comptes (10 s) ne doit
+// pas réécrire le formulaire pendant que l'opérateur le remplit.
+let officineChargee = false;
+let licenceChargee = false;
+
+function libelleStatutLicence(statut) {
+  return ({
+    en_attente: "en attente",
+    active: "active",
+    expiree: "expirée",
+    suspendue: "suspendue",
+  })[statut] || statut;
+}
+
+async function chargerLicence(force = false) {
+  if (!etat.permissions.includes("gerer_acces")) return;
+  if (licenceChargee && !force) return;
+  try {
+    const l = await api("/officine/licence");
+    afficherBandeauLicence(l);
+    if (!l.apercu || l.statut === "absente") {
+      $("l-etat").textContent = "Aucune clé enregistrée.";
+    } else {
+      $("l-etat").textContent = "clé …" + l.apercu + " · " +
+        libelleStatutLicence(l.statut) +
+        (l.expire_le ? " · expire le " + l.expire_le : "") +
+        (l.verifiee_le ? " · vérifiée le " + l.verifiee_le : "");
+    }
+    licenceChargee = true;
+  } catch (erreur) {
+    afficherToast(erreur.message, true);
+  }
+}
+
+async function enregistrerLicence(evenement) {
+  evenement.preventDefault();
+  try {
+    const l = await api("/officine/licence", {
+      method: "POST",
+      body: JSON.stringify({ cle: $("l-cle").value.trim() }),
+    });
+    $("l-cle").value = "";
+    afficherToast("Clé de licence enregistrée ✓");
+    $("l-etat").textContent = "clé …" + l.apercu + " · " +
+      libelleStatutLicence(l.statut);
+    licenceChargee = true;
+  } catch (erreur) {
+    afficherToast(erreur.message, true);
+  }
+}
+
+async function activerLicence(evenement) {
+  evenement.preventDefault();
+  const champ = $("l-cle-activation");
+  const bouton = $("l-bouton-activer");
+  const etatActivation = $("l-activation-etat");
+  bouton.disabled = true;
+  etatActivation.textContent = "Activation en cours…";
+  try {
+    const l = await api("/officine/activation", {
+      method: "POST",
+      body: JSON.stringify({ cle: champ.value.trim() }),
+    });
+    etatActivation.textContent = "Licence activée · " +
+      libelleStatutLicence(l.statut) + " · expire le " + l.expire_le +
+      " · clé publique de la console épinglée.";
+    $("o-identifiant").textContent = "Identifiant public : " + l.id_public +
+      " — stable, clé de la console épinglée ✓";
+    afficherToast("Licence activée ✓");
+    await chargerLicence(true);
+  } catch (erreur) {
+    etatActivation.textContent = erreur.message;
+    afficherToast(erreur.message, true);
+  } finally {
+    // La seconde saisie ne reste ni dans le champ ni dans le navigateur.
+    champ.value = "";
+    bouton.disabled = false;
+  }
+}
+
+async function chargerOfficine(force = false) {
+  if (!etat.permissions.includes("gerer_acces")) return;
+  if (officineChargee && !force) return;
+  try {
+    const o = await api("/officine");
+    $("o-nom").value = o.nom || "";
+    $("o-ville").value = o.ville || "";
+    $("o-pays").value = o.pays || "Bénin";
+    $("o-identifiant").textContent = o.id_public
+      ? "Identifiant public : " + o.id_public + " — stable, il ne change jamais."
+      : "L'identifiant public sera créé au premier enregistrement.";
+    officineChargee = true;
+  } catch (erreur) {
+    afficherToast(erreur.message, true);
+  }
+}
+
+async function enregistrerOfficine(evenement) {
+  evenement.preventDefault();
+  try {
+    const o = await api("/officine", {
+      method: "PUT",
+      body: JSON.stringify({
+        nom: $("o-nom").value.trim(),
+        ville: $("o-ville").value.trim(),
+        pays: $("o-pays").value.trim() || "Bénin",
+      }),
+    });
+    afficherToast("Identité de l'officine enregistrée ✓");
+    $("o-identifiant").textContent =
+      "Identifiant public : " + o.id_public + " — stable, il ne change jamais.";
+    officineChargee = true;
+  } catch (erreur) {
+    afficherToast(erreur.message, true);
+  }
+}
+
 // --- Comptes (gestion + mon mot de passe) -------------------------------------
 async function chargerComptes() {
   if (!etat.permissions.includes("gerer_acces")) return;
+  chargerOfficine();
+  chargerLicence();
   try {
     const comptes = await api("/auth/comptes");
     $("liste-comptes").innerHTML = comptes.map((c) => (
@@ -2475,6 +2610,9 @@ if ($("bouton-libre-annuler")) $("bouton-libre-annuler").addEventListener("click
 $("fichier-import-commande").addEventListener("change", importerCommandeCsv);
 $("formulaire-compte").addEventListener("submit", creerCompte);
 $("formulaire-mon-mdp").addEventListener("submit", changerMonMotDePasse);
+$("formulaire-officine").addEventListener("submit", enregistrerOfficine);
+$("formulaire-licence").addEventListener("submit", enregistrerLicence);
+$("formulaire-activation-licence").addEventListener("submit", activerLicence);
 $("bouton-encaisser").addEventListener("click", encaisser);
 $("bouton-valider-ordonnance").addEventListener("click", validerGrille);
 $("bouton-annuler-ordonnance").addEventListener("click", fermerGrille);

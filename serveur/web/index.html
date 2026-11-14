@@ -49,6 +49,7 @@
       <button data-vue="journal">🕵️ Audit</button>
       <button data-vue="registre">📒 Registre stupéfiants</button>
     </div>
+    <div id="bandeau-licence" class="bandeau-licence cache" role="status" aria-live="polite"></div>
     <main>
 
       <div id="vue-tableau" class="vue-interne">
@@ -205,6 +206,28 @@
       <div id="vue-comptes" class="vue-interne cache">
         <h2>👥 Comptes</h2>
         <div id="gestion-comptes">
+          <h3>🏥 Mon officine</h3>
+          <p class="sous-titre">Nom et ville enregistrés sur ce serveur. L'identifiant public est créé au premier enregistrement et ne change plus.</p>
+          <form id="formulaire-officine">
+            <input id="o-nom" placeholder="Nom de l'officine" maxlength="128" required>
+            <input id="o-ville" placeholder="Ville" maxlength="128" required>
+            <input id="o-pays" placeholder="Pays" maxlength="64" value="Bénin">
+            <button type="submit" class="principal">💾 Enregistrer l'identité</button>
+          </form>
+          <p id="o-identifiant" class="sous-titre"></p>
+          <h3>🔑 Licence de l'officine</h3>
+          <p class="sous-titre">La clé enregistrée est gardée sous forme d'empreinte, jamais en clair. Pour l'activer, saisissez-la une seconde fois ci-dessous. Sans console configurée, aucun appel réseau n'est fait et les ventes continuent.</p>
+          <form id="formulaire-licence">
+            <input id="l-cle" placeholder="P360-XXXX-XXXX-XXXX" maxlength="19" required>
+            <button type="submit" class="principal">💾 Enregistrer la clé</button>
+          </form>
+          <p id="l-etat" class="sous-titre"></p>
+          <form id="formulaire-activation-licence">
+            <label for="l-cle-activation">Saisir à nouveau la clé pour activer auprès de la console</label>
+            <input id="l-cle-activation" type="password" placeholder="P360-XXXX-XXXX-XXXX" maxlength="19" autocomplete="off" required>
+            <button id="l-bouton-activer" type="submit" class="principal">🔐 Activer la licence</button>
+          </form>
+          <p id="l-activation-etat" class="sous-titre" aria-live="polite"></p>
           <h3>Nouveau compte</h3>
           <form id="formulaire-compte">
             <input id="c-nom" placeholder="Nom d'utilisateur" required>

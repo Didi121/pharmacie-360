@@ -17,6 +17,8 @@ class ReponseConnexion(BaseModel):
     role: str
     modules: list[str] = []
     permissions: list[str] = []
+    # Bandeau de licence (SA-20) : None tant qu'aucune clé n'est enregistrée.
+    licence: dict | None = None
 
 
 class DemandeCompte(BaseModel):
@@ -48,6 +50,23 @@ class DemandeMotDePasse(BaseModel):
 class DemandeReinitialisation(BaseModel):
     """Réinitialisation d'un mot de passe par un pharmacien."""
     nouveau_mot_de_passe: str = Field(min_length=8, max_length=128)
+
+
+class DemandeOfficine(BaseModel):
+    """Identité locale de l'officine (SA-01). Aucun secret ici."""
+    nom: str = Field(min_length=1, max_length=128)
+    ville: str = Field(min_length=1, max_length=128)
+    pays: str = Field(default="Bénin", max_length=64)
+
+
+class DemandeLicence(BaseModel):
+    """Clé de licence saisie en clair (HTTPS local) — jamais stockée telle quelle."""
+    cle: str = Field(min_length=1, max_length=128)
+
+
+class DemandeActivationLicence(BaseModel):
+    """Seconde saisie de la clé pour activer auprès de la console (SA-09)."""
+    cle: str = Field(min_length=1, max_length=128)
 
 
 class DemandeMedicament(BaseModel):

@@ -7,6 +7,539 @@
 
 ---
 
+## Séance du 2026-11-14 — Super admin, ticket SA-20 : suspension et expiration effectives
+
+**Ce qui a été fait (SA-20, issue #71)** :
+- `serveur/core/licence.py` : règle de vente unique (`etat_vente`,
+  `vente_autorisee`, `verifier_vente`) — statut `active`, expiration jugée
+  avec l'horloge Porto-Novo, grâce de 14 jours après la dernière confirmation
+  console, bandeau 7 jours et messages français.
+- `serveur/core/ventes.py` + `serveur/api/routes/ventes.py` : contrôle **avant**
+  la transaction ; refus **403** sans écrire vente, stock ni journal.
+- `serveur/core/file_remontee.py` : envoi maintenu pour une licence
+  `suspendue` ou `expiree`, application du bloc `licence` de la réponse signée
+  (statut, formule, expiration, `verifiee_le`) et journalisation des
+  changements.
+- `console/parc.py` + `console/routes/officines.py` : `suspendre_licence` et
+  `retablir_licence` avec motif obligatoire, journal
+  `licence_suspendue` / `licence_retablie`, routes
+  `POST /api/officines/{id_public}/licence/suspendre` et `.../retablir`.
+- `console/routes/remontees.py` : accepte les remontées d'une licence
+  suspendue ou expirée et renvoie son état dans la réponse signée.
+- `serveur/api/routes/officine.py`, `serveur/api/routes/auth.py`,
+  `serveur/api/schemas.py` : état de licence dans la santé authentifiée et la
+  réponse de connexion.
+- `serveur/web/` : bandeau `#bandeau-licence` (HTML, style, affichage JS).
+- `serveur/core/securite.py` : message « Connexion refusée : nom d'utilisateur
+  ou mot de passe incorrect. », distinct de la session expirée.
+- Tests : `tests/test_licence_effective.py` (14),
+  `console/tests/test_licence_effective.py` (5) et 2 tests d'intégration dans
+  `tests/test_remontee_envoi.py`.
+
+**Décisions prises** :
+- Une licence suspendue ou expirée **continue d'envoyer** ses remontées
+  techniques : c'est le seul canal qui peut annoncer son rétablissement. Le
+  bloc `licence` de la réponse signée fait foi.
+- Le refus de vente est prononcé avant l'ouverture de la transaction : un
+  refus ne laisse aucune trace métier.
+- `en_attente` et URL console vide ne bloquent jamais, y compris après
+  activation : le développement local et les tests restent indépendants.
+
+**Problèmes rencontrés et solutions** :
+- Le premier test d'intégration posait la licence locale avant l'identité de
+  l'officine ; l'ordre a été corrigé (identité, licence, puis console).
+- Les comptes et produits de test étaient réutilisés entre deux ventes ;
+  chaque tentative utilise désormais un suffixe unique.
+
+**Vérification** : console **69 passed**, suite racine **477 passed**.
+
+**Suite** : SA-16 (#67), sauf nouvelle priorité. SA-19 (#70) reste ouvert.
+
+---
+
+## Séance du 2026-11-13 — Super admin, ticket SA-15 : compte-rendu de mise à jour
+
+**Ce qui a été fait (SA-15, issue #66)** :
+- `serveur/core/file_remontee.py` : les lignes `mise_a_jour` sont désormais
+  envoyées avec la file technique existante.
+- `serveur/core/mise_a_jour.py` : succès et rollback empilent un compte-rendu
+  idempotent (`version`, `statut`, `code`) ; aucun texte d'exception n'est
+  transmis.
+- `console/schema.sql` + `console/base_donnees.py` : schéma console **v8** et
+  table `deploiements`.
+- `console/routes/remontees.py` + `console/parc.py` : réception validée,
+  rejeu idempotent et dernier déploiement dans le résumé du parc.
+- Tests : compte-rendu succès/rollback, envoi signé, rejeu et affichage.
+
+**Vérification** : console **64 passed**, suite racine **461 passed**.
+
+**Suite** : SA-16 (#67) accès maintenance ouvert par le pharmacien.
+
+---
+
+## Séance du 2026-11-12 — Super admin, ticket SA-14 : installation à la fermeture, sauvegarde, retour arrière
+
+**Ce qui a été fait (SA-14, issue #65)** :
+- `serveur/core/mise_a_jour.py` : protocole complet de mise à jour
+  (téléchargement signé, vérification empreinte/signature, sauvegarde hors
+  rotation, extraction, migrations, basculement `courant`, vérification de
+  santé, retour arrière automatique).
+- `serveur/core/activation.py` + `console/activation.py` : transmission et
+  épinglage de `cle_publique_publication_console` à l'activation.
+- `serveur/core/schema.sql` + `serveur/core/migrations.py` : schéma serveur
+  **v9**, colonne `officine.cle_publique_publication_console`.
+- `serveur/api/routes/maj.py` : `POST /api/maj/installer` (bouton
+  « Installer maintenant »), protégé par `gerer_acces`.
+- `serveur/main.py` : enregistrement du routeur maj.
+- Tests : `tests/test_mise_a_jour.py` (14 tests) + mise à jour des tests
+  d'activation pour la clé de publication.
+
+**Vérification** : console **61 passed**, suite racine **460 passed**.
+
+**Suite** : SA-15 (#66) compte-rendu de mise à jour.
+
+---
+
+## Séance du 2026-11-12 — Super admin, ticket SA-13 : paquet de mise à jour signé
+
+**Ce qui a été fait (SA-13, issue #64)** :
+- `console/config.py` : `CONSOLE_CLE_PUBLICATION` et `CONSOLE_DOSSIER_PAQUETS`
+  (clé dédiée et dossier de stockage) ; `CONSOLE_RACINE_CODE` surchargeable.
+- `console/cles.py` : création/chargement de la clé de publication Ed25519 et
+  export de sa clé publique.
+- `console/paquets.py` : construction de l'archive `.tar.gz` avec exclusions,
+  manifeste JSON signé, empreinte SHA-256, helpers `lister_paquets`,
+  `obtenir_paquet`, `retirer_paquet`, vérification de la signature et de
+  l'empreinte.
+- `console/schema.sql` + `console/base_donnees.py` : schéma console **v7**,
+  table `paquets` avec `version` UNIQUE et `retire_le`.
+- `console/routes/paquets.py` : `POST /api/paquets`, `GET /api/paquets`,
+  `POST /api/paquets/{version}/retirer` (opérateur) ;
+  `GET /api/paquets/{version}/telecharger` (officine signée, licence active).
+- `console/main.py` : enregistrement du routeur paquets.
+- Tests : `console/tests/test_paquets.py` (10 tests) + mise à jour des tests
+  de migration console pour v7.
+
+**Vérification** : console **61 passed**, suite racine **446 passed**.
+
+**Suite** : SA-14 (#65) installation à la fermeture.
+
+---
+
+## Séance du 2026-11-12 — Super admin, ticket SA-12 : écran console, parc et dernière remontée
+
+**Ce qui a été fait (SA-12, issue #63)** :
+- `console/routes/officines.py` : `GET /api/officines` (liste) et
+  `GET /api/officines/{id_public}` (détail avec copies d'audit), protégées par
+  jeton opérateur.
+- `console/parc.py` : `resume_officines()` — nom, ville, statut/formule/expiration
+  de licence, date de la dernière remontée `sante`, date et résultat de la
+  dernière sauvegarde, nombre de copies de journal. Aucune donnée métier.
+- Isolation garantie : une officine ne voit que ses propres copies de journal.
+- Tests : `console/tests/test_officines.py` (4 tests).
+
+**Vérification** : console **51 passed**, suite racine **446 passed**.
+
+**Suite** : SA-13 (#64) paquet de mise à jour signé.
+
+---
+
+## Séance du 2026-11-12 — Super admin, ticket SA-11 : copie filtrée du journal d'audit
+
+**Ce qui a été fait (SA-11, issue #62)** :
+- Liste blanche exacte du plan §8.1 dans `serveur/core/file_remontee.py` ;
+  aucune action métier (`vente`, `ajout_client`, `modification_medicament`,
+  …), aucune ligne du registre des stupéfiants ne part.
+- Colonne `journal.remonte_le` (schéma **v8**) et migration idempotente ;
+  trigger append-only du journal conservé.
+- `file_remontee.empiler_audit(conn)` : empile les lignes blanches non
+  remontées dans `file_remontee` avec `journal_id`, auteur, action, détails et
+  `cree_le`.
+- `file_remontee.envoyer_file()` envoie aussi les lignes `audit`, marque
+  `journal.remonte_le` après un accusé 200 vérifié.
+- Console : schéma **v6**, table `copies_journal` avec
+  `UNIQUE(officine_id, journal_id)` ; `POST /api/remontees` accepte et stocke
+  le type `audit` ; rejeu idempotent.
+- API console en lecture seule : `GET /api/journal/{id_public}`, protégée par
+  jeton opérateur ; pas de modification ni suppression.
+- Tests : `tests/test_remontee_audit.py` (5 tests) et
+  `console/tests/test_remontees_audit.py` (3 tests).
+
+**Vérification** : console **47 passed**, suite racine **446 passed**.
+
+**Suite** : SA-12 (#63) écran console : parc et dernière remontée.
+
+---
+
+## Séance du 2026-11-12 — Super admin, ticket SA-10 : remontée santé / sauvegardes
+
+**Ce qui a été fait (SA-10, issue #61)** :
+- `serveur/core/signature.py` : chaîne canonique et signatures Ed25519 pour les
+  requêtes de la caisse vers la console (même format que `console/signature.py`).
+- `serveur/core/file_remontee.py` :
+  - la charge JSON empilée inclut désormais `type` et `cle_idempotence` ;
+  - `envoyer_file()` envoie les lignes `sante` et `sauvegarde` signées à
+    `POST /api/remontees` quand l'URL est renseignée, la clé publique de la
+    console est épinglée et la licence locale est `active` ;
+  - vérification de la signature de réponse, échecs réseau → réessais
+    programmés (30 s, 2 min, 10 min, 1 h, 6 h), 401 « Licence suspendue » →
+    licence locale passée en `suspendue` ;
+  - URL vide / console non prête / licence inactive → retour immédiat sans
+    appel réseau.
+- `console/routes/remontees.py` : vérifie la signature, l'horodatage, le nonce,
+  la licence active, puis enregistre la remontée dans `remontees`. Rejeu
+  idempotent : `200 {"recu":true}`.
+- `console/schema.sql` + `console/base_donnees.py` : schéma console **v5**,
+  table `remontees` avec `UNIQUE(officine_id, cle_idempotence)`.
+- `console/parc.py` : helper `licence_pour_officine`.
+- Tests : `tests/test_remontee_envoi.py` (7 tests) + mises à jour de
+  `tests/test_file_remontee.py`, `console/tests/test_signature.py` et
+  `console/tests/test_activation.py` (version 5 et table `remontees`).
+
+**Vérification** : console **44 passed**, suite racine **441 passed**.
+
+**Suite** : SA-11 (#62) copie filtrée du journal d'audit.
+
+---
+
+## Séance du 2026-11-12 — Super admin, ticket SA-09 : activation de la licence
+
+**Ce qui a été fait (SA-09, issue #60)** :
+- `console/activation.py` : activation d'une officine par sa clé de licence,
+  message unique **« Clé refusée. »**, idempotence (même clé + même clé
+  publique → même réponse, aucune deuxième officine), conflit **409** si la
+  licence est déjà liée à une autre clé publique.
+- `console/limites.py` et `POST /api/activation` : 5 échecs par adresse en
+  15 minutes, succès = compteur remis à zéro ; schéma console **v4**
+  (`officines.ville`, migration idempotente depuis la v3).
+- `serveur/core/cles.py` : clé privée Ed25519 de l'officine dans
+  `serveur/data/cles/officine.key` (32 octets bruts, `0600`, dossier `0700`,
+  chemin ignoré par git), clé publique base64.
+- `serveur/core/activation.py` : seconde saisie de la clé de licence (jamais
+  stockée en clair), appel HTTP à `POST /api/activation`, validation de la
+  réponse, passage de la licence en `active` avec formule, expiration et
+  `verifiee_le`, épinglage de la clé publique de la console dans
+  `officine.cle_publique_console`. Une clé déjà épinglée ne peut pas être
+  remplacée par une réponse différente.
+- `POST /api/officine/activation` (permission `gerer_acces`) : URL vide →
+  « Console non configurée. » sans réseau, console injoignable → 503, clé
+  refusée → 401, conflit → 409, limite → 429.
+- Client web : formulaire de seconde saisie dans Comptes → Mon officine ;
+  champ masqué et vidé après chaque tentative. La clé n'est pas mémorisée.
+- Transport : HTTPS exigé pour une console distante ; HTTP n'est toléré que
+  sur loopback.
+- Schéma officine **v7** : colonne `officine.cle_publique_console`,
+  migration idempotente depuis la v6.
+- `requirements.txt` racine : **`cryptography>=43`** ajoutée explicitement
+  (elle était déjà côté console depuis SA-08).
+
+**Décisions prises** :
+- La clé de licence n'est **jamais** écrite dans les deux bases, dans le
+  journal local ni dans `journal_console` ; l'activation la redemande.
+- Le 401 « clé inconnue » et le 409 « licence déjà liée à une autre clé »
+  portent le **même message** « Clé refusée. » : le client ne peut pas
+  distinguer une clé inexistante d'une clé volée.
+- Une clé publique déjà épinglée n'est jamais remplacée : la même clé est
+  idempotente, une autre est refusée. Un fichier `officine.key` perdu oblige
+  à contacter le Super admin, jamais à écraser la clé en silence.
+- La clé publique de console épinglée est revérifiée dans la transaction
+  locale avant écriture, afin qu'une réactivation concurrente ou une console
+  dont la clé aurait été régénérée ne change pas le pin.
+- La réponse d'activation n'est pas encore signée (le plan §7.1 protège
+  cette étape par TLS + clé de licence) ; les messages suivants le seront
+  avec la clé épinglée (SA-10).
+- La vente reste possible en `en_attente` et juste après l'activation :
+  aucun contrôle de licence n'est branché sur la caisse à ce ticket.
+
+**Vérification** : 12 tests console dans `console/tests/test_activation.py`
+(activation heureuse, idempotence, 401/409, limite 5/15 min, absence de clé
+en clair, expiration de la fenêtre, nom/ville jusqu'à 128 caractères,
+migration v3 → v4) et 14 tests racine dans
+`tests/test_activation_locale.py` (clé `0600`, migration v6 → v7, URL vide
+sans réseau, HTTPS distant obligatoire, console injoignable, clé locale
+différente, activation réelle via une console uvicorn temporaire, rejeu,
+conflit, pin non remplaçable, ventes avant/après et formulaire web).
+Console **44 passed**, suite racine **434 passed**.
+
+**Suite** : SA-10 (#61) remontée de la santé et des sauvegardes, en signant
+les requêtes avec la clé épinglée à ce ticket.
+
+---
+
+## Séance du 2026-11-12 — Super admin, ticket SA-08 : authentification mutuelle
+
+**Ce qui a été fait (SA-08, issue #59)** :
+- `console/signature.py` : chaîne canonique de cinq lignes (méthode, chemin,
+  horodatage, nonce, SHA-256 hex du corps brut), signature **Ed25519** en
+  base64 standard, vérification et fenêtre d'horloge de ±5 minutes.
+- `console/cles.py` : clé privée de la console en fichier de 32 octets bruts
+  `console/data/cles/console.key` (droits `0600`, dossier `0700`, créé au
+  premier usage), encodage/décodage base64 de la clé publique.
+- Schéma console **v3** : colonne `officines.cle_publique` (base64, vide
+  avant activation) et table `nonces` (clé primaire `officine_id` + `nonce`,
+  `vu_le`, purge après 24 h). Migration idempotente depuis la v2.
+- `POST /api/remontees` : vérifie l'horodatage, la clé publique épinglée, la
+  signature et le nonce, puis signe la réponse `{"recu":true}` dans
+  `X-Signature-Console`. **401 uniforme** pour tous les refus.
+- `console/requirements.txt` : `cryptography>=43` côté console seulement.
+
+**Décisions prises** :
+- La chaîne canonique n'ajoute **pas** de fin de ligne après l'empreinte ; le
+  vecteur figé de `console/tests/test_signature.py` fait foi pour SA-09.
+- Les en-têtes `X-Horodatage` et `X-Nonce` entrent dans la chaîne **tels
+  qu'envoyés** ; le nonce est stocké sous forme UUID canonique pour l'unicité.
+- La réponse est signée avec les mêmes méthode, chemin, horodatage et nonce
+  que la requête, et l'empreinte du corps de la réponse : l'officine peut
+  vérifier avec les valeurs qu'elle vient d'envoyer.
+- Le nonce n'est inséré qu'après validation de la signature : une tentative
+  falsifiée ne peut pas consommer le nonce d'une requête légitime.
+- Une clé publique déjà épinglée ne peut pas être remplacée silencieusement :
+  la même clé est idempotente, une autre est refusée. SA-09 appliquera cette
+  règle à l'activation.
+- `base_donnees.connexion` ouvre SQLite avec `check_same_thread=False` : les
+  dépendances et routes synchrones de FastAPI peuvent s'exécuter dans deux
+  threads du pool, sans usage concurrent de la connexion.
+- Aucune clé privée réelle n'est versionnée : le vecteur utilise une graine
+  factice de 32 octets, et `console/data/cles/` est ignoré par git.
+
+**Vérification** : 15 tests dédiés dans `console/tests/test_signature.py`
+(vecteur canonique et signature figés, requête 200 et réponse vérifiable,
+corps modifié, nonce rejoué, horodatage ±10 min, mauvaise clé, officine sans
+clé, clé `0600`, purge 24 h, migration v2 → v3, racine sans `cryptography`).
+Console **32 passed**, suite racine **420 passed**.
+
+**Suite** : SA-09 (#60) activation de la licence, avec `cryptography` côté
+officine et la même chaîne canonique.
+
+---
+
+## Séance du 2026-11-12 — Super admin, ticket SA-06 : socle de la console
+
+**Ce qui a été fait (SA-06, issue #57)** :
+- Dossier `console/` : deuxième application FastAPI, port **8100**, base
+  SQLite propre `console/data/console.db`, secret propre `CONSOLE_SECRET`.
+  Aucun import de `serveur`, aucun chemin vers `serveur/data`.
+- `GET /api/sante` renvoie exactement `{"etat": "ok", "service": "console"}`.
+- Table `operateurs` (schéma console v1) : nom unique, mot de passe **bcrypt**,
+  actif, date. Aucun rôle de la caisse.
+- `console/securite.py` : hachage bcrypt, authentification, jetons JWT signés
+  par `CONSOLE_SECRET` (12 h par défaut), refus uniforme des identifiants.
+- `POST /api/auth/connexion` et `GET /api/auth/moi` ; 401 uniforme pour compte
+  inconnu, mot de passe faux ou compte désactivé.
+- `console/scripts/creer_operateur.py` : amorçage d'un opérateur ; refuse un
+  `CONSOLE_SECRET` absent ou trop court en mode `prod`.
+- `console/requirements.txt` (FastAPI, uvicorn, bcrypt, PyJWT, python-dotenv,
+  httpx, pytest ; **pas** `cryptography`), `console/.env.example` avec des
+  valeurs factices, `console/README.md`.
+- CI : job séparé `tests-console` (`cd console && pytest -q`) ; la suite
+  racine n'est pas modifiée.
+
+**Vérification** : 9 tests console dans `console/tests/` (santé exacte,
+isolation de `serveur/data`, import sans `serveur`, création bcrypt, login +
+jeton, 401 uniforme, secret trop court en prod, script d'amorçage, refus du
+script en prod). Suite racine : **420 passed**, inchangée.
+
+**Suite** : SA-07 (#58) données console : officines, licences, journal.
+
+---
+
+## Séance du 2026-11-12 — Super admin, ticket SA-07 : officines, licences et journal
+
+**Ce qui a été fait (SA-07, issue #58)** :
+- Tables `officines`, `licences` et `journal_console` (schéma console **v2**,
+  migration idempotente depuis la v1). Aucune table ni colonne de vente, de
+  client, de prix ou de registre des stupéfiants.
+- `console/parc.py` : création et liste des officines (`id_public` UUID
+  UNIQUE), émission d'une licence (`P360-XXXX-XXXX-XXXX` générée avec
+  `secrets`, empreinte SHA-256 UNIQUE, aperçu des 4 derniers caractères),
+  fonctions de journalisation.
+- `journal_console` est **append-only** : deux triggers refusent UPDATE et
+  DELETE ; le nom de l'opérateur est copié dans chaque ligne.
+- `console/scripts/creer_licence.py` : émet une licence pour une officine
+  existante, affiche la clé **une seule fois**, vérifie que l'opérateur existe
+  et est actif. La clé n'apparaît ni en base ni dans le journal.
+- README : exemple d'opérateur neutre (`admin`) et procédure d'émission.
+
+**Décisions prises** :
+- L'empreinte SHA-256 porte sur la clé affichée en majuscules avec tirets,
+  exactement comme `serveur/core/licence.py` : SA-09 pourra comparer les deux.
+- Le script exige une officine déjà enregistrée ; l'enregistrement par
+  activation viendra avec SA-09, sans passe-droit pour une pharmacie
+  particulière.
+- Le journal ne stocke que le geste et l'identifiant de la licence, jamais la
+  clé en clair.
+
+**Vérification** : 8 tests dédiés dans `console/tests/test_donnees.py`
+(liste vide, création, empreinte/aperçu, unicité, append-only, schéma sans
+tables métier, aucun nom privilégié, script complet). Console **17 passed**,
+suite racine **420 passed**.
+
+**Suite** : SA-08 (#59) authentification mutuelle.
+
+---
+
+## Séance du 2026-11-12 — Super admin, ticket SA-05 : file de remontée hors ligne
+
+**Ce qui a été fait (SA-05, issue #56)** :
+- Table `file_remontee`, schéma **v6** avec migration idempotente depuis la
+  v5 : `cle_idempotence` UUID UNIQUE, type fermé, `charge_json`, `cree_le`,
+  `envoye_le`, `tentatives`, `prochaine_tentative`, `derniere_erreur_code`.
+- Module `serveur/core/file_remontee.py` : `empiler` / `empiler_sans_commit`
+  (même clé = une seule ligne), `compter_en_attente`, `compter_bloquees` et
+  `envoyer_file`.
+- `sante.enregistrer_instantane` et `sauvegardes.enregistrer_evenement`
+  empilent leur charge technique dans la **même transaction** que l'événement.
+  La santé mesure la profondeur de file avant son propre empilement.
+- `PHARMACIE_CONSOLE_URL` vide par défaut (`.env.example`, `config.CONSOLE_URL`) :
+  `envoyer_file()` retourne `console_non_configuree`, ne supprime rien et
+  n'ouvre aucun socket. URL renseignée : `envoi_non_implemente` pour l'instant,
+  sans réseau (SA-10 branchera l'envoi réel).
+- Charge de plus de **64 Ko** : ligne conservée localement avec le code
+  `charge_trop_grosse`, exclue des lignes à envoyer.
+- Aucun changement dans `POST /api/ventes` : la vente n'empile rien.
+
+**Vérification** : 9 tests dédiés dans `tests/test_file_remontee.py`
+(migration v5 → v6, idempotence, types/clés invalides, charge trop grosse, URL
+vide sans socket, empilement santé, même transaction, sauvegarde sans chemin
+absolu, vente API sans empilement). `pytest -q` → **420 passed**.
+
+**Suite** : SA-06 (#57) socle de la console, débloqué par SA-05.
+
+---
+
+## Séance du 2026-11-12 — Super admin, ticket SA-04 : trace locale des sauvegardes
+
+**Ce qui a été fait (SA-04, issue #55)** :
+- Table `evenements_sauvegarde`, schéma **v5** avec migration idempotente
+  depuis la v4 : nom de fichier relatif, succès (0/1), taille, empreinte
+  SHA-256, code d'erreur fermé, date.
+- Module `serveur/core/sauvegardes.py` : `empreinte_fichier` (lecture par
+  blocs) et `enregistrer_evenement` (vérifie le fichier, écrit la ligne et le
+  journal `sauvegarde` dans la même transaction). Un fichier annoncé mais
+  absent est tracé comme `sauvegarde_echouee`.
+- `scripts/enregistrer_sauvegarde.py` : point d'entrée appelé par le script de
+  sauvegarde ; `--echec` trace une copie impossible.
+- `scripts/sauvegarde.sh` : trace après la copie, conserve la copie si la trace
+  échoue, trace `sauvegarde_echouee` si la copie échoue, rotation des 30 copies
+  inchangée. Variables `PHARMACIE_BASE`, `PHARMACIE_SAUVEGARDES` et
+  `PHARMACIE_PYTHON` surchargeables pour les tests.
+- Aucun chemin absolu en base ni au journal, aucun texte d'exception.
+
+**Vérification** : 7 tests dédiés dans `tests/test_sauvegardes_trace.py`
+(migration v4 → v5, empreinte et taille, journal, code d'erreur fermé, copie
+conservée si l'écriture échoue, script complet avec rotation, échec de copie
+tracé). `pytest -q` → **411 passed** sur une copie propre du commit (421 dans
+l'espace de travail, qui contient les travaux terminal en cours, non touchés).
+
+**Suite** : SA-05 (#56) file de remontée hors ligne, désormais débloqué
+(SA-03 et SA-04 faits).
+
+---
+
+## Séance du 2026-11-11 — Super admin, ticket SA-03 : instantané de santé
+
+**Ce qui a été fait (SA-03, issue #54)** :
+- Fichier `VERSION` à la racine (contenu `0.3.0`), lu par `serveur/main.py`
+  pour le champ FastAPI `version` : le numéro affiché ne change pas.
+- Table `instantanes_sante`, schéma **v4** avec migration idempotente depuis la
+  v3. Plafond de **48 lignes** appliqué à chaque écriture.
+- Module `serveur/core/sante.py` : `version_application`, `mesurer`,
+  `enregistrer_instantane`. Mesures purement locales (taille du fichier de
+  base, espace disque libre, version du schéma), aucun socket, aucun appel
+  réseau.
+- `GET /api/officine/sante` sous la permission `gerer_acces` (401 sans jeton,
+  403 sans permission). Un appel mesure **et** enregistre un instantané.
+- Liste fermée des codes d'erreur (`sauvegarde_echouee`, `envoi_refuse`) :
+  aucun texte d'exception n'entre en base. Aucune clé `prix`, `client`,
+  `vente`, `patient` ou `registre` dans la réponse.
+- `GET /api/sante` et `GET /health` conservent exactement leurs clés.
+
+**Décisions suivies (défauts du plan)** : le numéro de version reste `0.3.0`
+(question 12) ; la route détaillée est séparée de la santé publique ; le
+nombre de lignes en attente vaut 0 tant que la file n'existe pas (SA-05).
+
+**Vérification** : 9 tests dédiés dans `tests/test_sante_instantane.py`
+(VERSION, migration v3 → v4, forme du JSON, plafond de 48 lignes, codes
+d'erreur fermés, aucun socket, 401/403, clés publiques inchangées). Vérification
+sur un serveur réel avec une copie de la base : migration v3 → v4 et réponse
+technique. `pytest -q` → **404 passed** sur une copie propre du commit
+(408 dans l'espace de travail, qui contient 4 tests de script non commités).
+
+**Suite** : SA-04 (#55) trace locale des sauvegardes. SA-05 (#56) attendra
+SA-03 **et** SA-04.
+
+---
+
+## Séance du 2026-11-11 — Super admin, ticket SA-02 : licence locale
+
+**Ce qui a été fait (SA-02, issue #53)** :
+- Table `licence_locale` (une ligne, `id = 1`), schéma **v3** avec migration
+  idempotente depuis la v2. Aucun prix, aucun appel réseau.
+- Module `serveur/core/licence.py` : validation du format
+  `P360-XXXX-XXXX-XXXX` (alphabet sans I, O, 0, 1), normalisation en
+  majuscules, empreinte SHA-256, aperçu = 4 derniers caractères. Une nouvelle
+  clé remplace l'ancienne et remet le statut à `en_attente`.
+- API : `GET` et `POST /api/officine/licence`, permission `gerer_acces`.
+  409 si l'identité de l'officine manque, 422 si le format est invalide.
+  Journal `licence_enregistree` avec l'aperçu seul.
+- Écran web : section « 🔑 Licence de l'officine » dans Comptes, saisie de la
+  clé et affichage « clé …ABCD · en attente ». La clé n'est jamais réaffichée.
+- La caisse n'est pas touchée : une vente testée réussit avec le statut
+  `en_attente`.
+
+**Décisions suivies (défauts du plan)** : formule `essai` par défaut, statut
+`en_attente`, `expire_le` et `verifiee_le` vides tant que la console n'a pas
+répondu. Aucun socket ouvert, `PHARMACIE_CONSOLE_URL` non utilisée.
+
+**Vérification** : 11 tests dédiés dans `tests/test_licence_locale.py`
+(migration v2 → v3, format refusé / accepté, empreinte, aperçu, une seule
+ligne, journal sans clé, 401/403/409/422, clé absente du fichier SQLite,
+aucun socket, vente toujours possible). Navigateur réel sur copie de la base :
+migration v2 → v3, « Aucune clé enregistrée » puis « clé …JKLM · en attente »,
+empreinte correcte en base, clé en clair absente du fichier, vente 201.
+`pytest -q` → **395 passed**.
+
+**Suite** : SA-03 (#54) instantané de santé et SA-04 (#55) trace des
+sauvegardes sont débloqués ; SA-05 (#56) attend les deux. Une branche et une
+PR par ticket, sans merge.
+
+---
+
+## Séance du 2026-11-11 — Super admin, ticket SA-01 : identité de l'officine
+
+**Demande** : les 21 tickets du chantier « Super admin multi-officines » sont
+ouverts (#52 à #72, épique #73). Il faut prendre le premier ticket non bloqué
+et le régler selon la procédure de passation.
+
+**Ce qui a été fait (SA-01, issue #52)** :
+- Table `officine` : une seule ligne (`id = 1`), `id_public` UUID, `nom`,
+  `ville`, `pays` (défaut `Bénin`), dates de création / modification.
+  `SCHEMA_VERSION` passe de 1 à 2 ; la migration est idempotente et
+  `schema.sql` porte le même `CREATE TABLE IF NOT EXISTS`.
+- Module `serveur/core/officine.py` : `lire_officine` et
+  `enregistrer_officine` (création ou mise à jour de la même ligne). L'UUID
+  est généré une fois et ne change jamais ; nom et ville sont obligatoires.
+- API : `GET` et `PUT /api/officine`, permission `gerer_acces` (401 sans
+  jeton, 403 sans la permission). Journal `identite_officine` avec le nom et la
+  ville, jamais de secret. `GET /api/sante` garde exactement ses clés.
+- Écran web : section « 🏥 Mon officine » dans Comptes, visible seulement avec
+  `gerer_acces`, avec affichage de l'identifiant public.
+- Documentation : CHANGELOG 0.19.1, `suivi-progression.md` (E61).
+
+**Décisions suivies (défauts du plan)** : le pays vaut `Bénin` par défaut ;
+la ville est obligatoire comme le nom ; avant le premier enregistrement, la
+lecture renvoie une fiche vide avec `id_public: null` plutôt qu'une erreur.
+
+**Vérification** : 7 tests dédiés dans `tests/test_officine_identite.py`
+(migration v1 → v2, unicité de la ligne, UUID stable, journal append-only,
+401/403, aller-retour API) ; `pytest -q` → **384 passed**.
+
+**Suite** : SA-02 (#53) licence locale, SA-03 (#54) instantané de santé,
+SA-04 (#55) trace des sauvegardes, puis SA-05 (#56). Une branche et une PR par
+ticket, sans merge.
+
+---
+
 ## Séance du 2026-11-11 — Plan Super admin (documents seulement)
 
 **Demande** : préparer une couche Super admin pour que Sambo utilise l'application
@@ -20,30 +553,8 @@ arrière ; maintenance seulement sur accès temporaire ouvert par le pharmacien 
 licences par clé dès maintenant, facturation plus tard ; la pharmacie de Sambo
 est un client comme les autres.
 
-**Ce qui a été écrit** :
-
-- `docs/super-admin/PASSATION.md` — point d'entrée d'un agent sans contexte ;
-- `docs/super-admin/PLAN-SUPER-ADMIN.md` — cible, schéma, protocole, risques,
-  questions ouvertes avec un défaut chacune ;
-- `docs/super-admin/TICKETS.md` — 21 tickets, phases A à F ;
-- renvois dans `agent.md`, `README.md`, `AGENTS.md`, `suivi-progression.md`,
-  `GLOSSAIRE.md`.
-
-**Issues GitHub** : créées par Sambo. Épique
-[#73](https://github.com/Didi121/pharmacie-360/issues/73). Tickets #52 (SA-01)
-à #72 (SA-21). Labels `super-admin`, `taille-S` / `taille-M` / `taille-L`,
-`phase-A` … `phase-F` (pas de jalon). Ne pas relancer
-`docs/super-admin/creer-issues.py`.
-
-**Suite** : coder [#52 SA-01](https://github.com/Didi121/pharmacie-360/issues/52)
-(identité locale). Ne pas merger cette PR de plan sans Sambo. Les défauts
-des questions ouvertes (grâce 14 jours, fermeture 22 h 30, pas d'envoi du
-fichier de sauvegarde, registre jamais copié, bibliothèque `cryptography` aux
-tickets SA-08 et SA-09, console dans le dossier `console/`, SQLite) s'appliquent
-tant que Sambo n'a pas répondu autrement.
-
-**Vérification** : aucun fichier de `serveur/`, `client_terminal/` ou `tests/`
-modifié. `pytest` doit rester à 377 tests verts.
+**Ce qui a été écrit** : `docs/super-admin/PASSATION.md`, `PLAN-SUPER-ADMIN.md`,
+`TICKETS.md`, renvois dans la doc projet. Issues #52–#72, épique #73.
 
 ---
 
