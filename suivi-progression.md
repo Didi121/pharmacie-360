@@ -638,7 +638,8 @@ premier ticket ouvert et non bloqué, une branche et une PR par ticket, sans mer
   — *vérif : `tests/test_maintenance_console.py` (2), console **69 passed**,
   racine **517 passed***
 - [x] **SA-18 (issue #69)** Consentement explicite du pharmacien
-- [ ] **SA-19 (issue #70)** Plusieurs officines, sans passe-droit
+- [x] **SA-19 (issue #70)** Plusieurs officines, sans passe-droit —
+  *vérif : `tests/test_multi_officines.py` (6)*
 - [x] **E78 — SA-20 (issue #71) Suspension et expiration effectives** :
   `serveur/core/licence.py` applique la règle de vente (statut `active`,
   expiration Porto-Novo, grâce de 14 jours après la dernière confirmation) et
@@ -654,7 +655,12 @@ premier ticket ouvert et non bloqué, une branche et une PR par ticket, sans mer
   `console/tests/test_licence_effective.py` (5 tests) et 2 tests
   d'intégration dans `tests/test_remontee_envoi.py`, console **69 passed**,
   racine **477 passed***
-- [ ] **SA-21 (issue #72)** Opérateurs Super admin
+- [x] **SA-21 (issue #72)** Opérateurs Super admin — `POST /api/auth/operateurs`,
+  `POST /api/auth/operateurs/{id}/desactivation`, journal `creation_operateur` /
+  `desactivation_operateur`, protection du dernier actif ; tests
+  `console/tests/test_operateurs.py` (SA-21) + `tests/test_operateurs_console_sa21.py`
+  (ROLES inchangés, jeton console refusé sur `GET /api/officine`). Racine **531**,
+  console **73**.
 
 ## Terminal — parité des modules (2026-11-11)
 
