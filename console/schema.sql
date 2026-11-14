@@ -1,4 +1,4 @@
--- Console Super admin — schéma v9 (SA-17 maintenance).
+-- Console Super admin — schéma v10 (SA-18 consentements).
 --
 -- Une base neuve, séparée de celle de la pharmacie. Aucune table « au cas où » :
 -- opérateurs, officines, licences, journal, nonces, remontées et copies du
@@ -80,7 +80,8 @@ CREATE TABLE IF NOT EXISTS remontees (
     cle_idempotence TEXT NOT NULL,
     type           TEXT NOT NULL
                    CHECK (type IN ('sante', 'sauvegarde', 'audit',
-                                   'licence', 'mise_a_jour', 'maintenance')),
+                                   'licence', 'mise_a_jour', 'maintenance',
+                                   'consentement')),
     charge_json    TEXT NOT NULL,
     empreinte_corps TEXT NOT NULL,                -- SHA-256 du corps brut reçu
     recu_le        TEXT NOT NULL DEFAULT (datetime('now')),
@@ -123,6 +124,23 @@ CREATE TABLE IF NOT EXISTS acces_maintenance (
 
 CREATE INDEX IF NOT EXISTS acces_maintenance_actif
     ON acces_maintenance (officine_id, ferme_le);
+
+-- Consentements accordés par le pharmacien (miroir SA-18).
+CREATE TABLE IF NOT EXISTS consentements (
+    id                       INTEGER PRIMARY KEY AUTOINCREMENT,
+    officine_id              INTEGER NOT NULL REFERENCES officines(id),
+    consentement_officine_id INTEGER NOT NULL,
+    categorie                TEXT NOT NULL
+                             CHECK (categorie IN ('ventes', 'clients', 'prix')),
+    auteur_nom               TEXT NOT NULL,
+    debut_le                 TEXT NOT NULL,
+    fin_le                   TEXT NOT NULL,
+    revoque_le               TEXT NOT NULL DEFAULT '',
+    UNIQUE (officine_id, consentement_officine_id)
+);
+
+CREATE INDEX IF NOT EXISTS consentements_officine
+    ON consentements (officine_id, categorie, revoque_le);
 
 -- Paquets de mise à jour signés (SA-13). La clé de signature du manifeste est
 -- distincte de la clé de session des opérateurs. Un paquet retiré a

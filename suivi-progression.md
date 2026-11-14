@@ -637,7 +637,7 @@ premier ticket ouvert et non bloqué, une branche et une PR par ticket, sans mer
   `CONSOLE_URL_OFFICINE`), journaux `maintenance_ouverte` / `maintenance_fermee`
   — *vérif : `tests/test_maintenance_console.py` (2), console **69 passed**,
   racine **517 passed***
-- [ ] **SA-18 (issue #69)** Consentement explicite du pharmacien
+- [x] **SA-18 (issue #69)** Consentement explicite du pharmacien
 - [ ] **SA-19 (issue #70)** Plusieurs officines, sans passe-droit
 - [x] **E78 — SA-20 (issue #71) Suspension et expiration effectives** :
   `serveur/core/licence.py` applique la règle de vente (statut `active`,

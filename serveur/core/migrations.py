@@ -28,6 +28,8 @@ La version 10 ajoute la table ``acces_maintenance`` (SA-16) : empreinte du
 jeton uniquement, motif, ouverture, expiration et fermeture.
 La version 11 ajoute index sur ``medicaments``, l'index FTS5 ``medicaments_fts``
 et ses triggers (recherche catalogues volumineux).
+La version 12 ajoute la table ``consentements`` (SA-18) : catégorie, auteur
+figé, début, fin et révocation.
 """
 from __future__ import annotations
 
@@ -35,7 +37,7 @@ import sqlite3
 
 # Version courante du schéma. À incrémenter UNIQUEMENT en ajoutant une
 # migration numérotée ci-dessous — jamais en réécrivant l'historique.
-SCHEMA_VERSION = 11
+SCHEMA_VERSION = 12
 
 
 def lire_version(conn: sqlite3.Connection) -> int:
@@ -320,6 +322,23 @@ def _migration_9(conn: sqlite3.Connection) -> None:
         )
 
 
+def _migration_12(conn: sqlite3.Connection) -> None:
+    """Consentements explicites du pharmacien (SA-18)."""
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS consentements (
+            id          INTEGER PRIMARY KEY AUTOINCREMENT,
+            categorie   TEXT NOT NULL CHECK (categorie IN ('ventes', 'clients', 'prix')),
+            auteur_id   INTEGER NOT NULL,
+            auteur_nom  TEXT NOT NULL,
+            debut_le    TEXT NOT NULL,
+            fin_le      TEXT NOT NULL,
+            revoque_le  TEXT NOT NULL DEFAULT ''
+        )
+        """
+    )
+
+
 # Liste ordonnée : l'indice 0 = migration vers la version 1, etc.
 _MIGRATIONS = (
     _migration_1,
@@ -333,6 +352,7 @@ _MIGRATIONS = (
     _migration_9,
     _migration_10,
     _migration_11,
+    _migration_12,
 )
 
 

@@ -25,7 +25,7 @@ import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 
-from .. import cles, maintenance_console, nonces, parc, signature
+from .. import cles, consentements, maintenance_console, nonces, parc, signature
 from ..base_donnees import transaction
 from ..dependances import obtenir_connexion
 from .auth import operateur_courant
@@ -34,12 +34,14 @@ routeur = APIRouter(prefix="/api", tags=["remontées"])
 
 MESSAGE_401 = signature.MESSAGE_401
 MESSAGE_LICENCE = "Licence suspendue."
+MESSAGE_CONSENTEMENT = "Consentement requis ou expiré."
 TYPES_ACCEPTES: tuple[str, ...] = (
     "sante",
     "sauvegarde",
     "audit",
     "mise_a_jour",
     "maintenance",
+    "consentement",
 )
 
 
@@ -92,6 +94,20 @@ def _enregistrer_copie_journal(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail="Le journal_id doit être un entier.",
         )
+    action = str(charge.get("action", ""))
+    details = str(charge.get("details", ""))
+    if action not in consentements.LISTE_BLANCHE_AUDIT:
+        categorie = consentements.categorie_requise(action, details)
+        if categorie is None:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Action non autorisée sans consentement.",
+            )
+        if not consentements.consentement_actif(conn, officine_id, categorie):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=MESSAGE_CONSENTEMENT,
+            )
     try:
         conn.execute(
             "INSERT INTO copies_journal "
@@ -250,6 +266,18 @@ async def recevoir_remontee(
         if type_remontee == "audit":
             _enregistrer_copie_journal(
                 conn, officine_id=int(officine["id"]), charge=charge
+            )
+        elif type_remontee == "consentement":
+            consentements.traiter_remontee(
+                conn, officine_id=int(officine["id"]), charge=charge
+            )
+            _enregistrer_remontee(
+                conn,
+                officine_id=officine["id"],
+                cle_idempotence=cle_idempotence,
+                type_remontee=type_remontee,
+                corps=corps,
+                empreinte_corps=empreinte_corps,
             )
         elif type_remontee == "maintenance":
             maintenance_console.traiter_remontee(

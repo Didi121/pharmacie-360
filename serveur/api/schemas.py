@@ -232,3 +232,14 @@ class DemandeOuvertureMaintenance(BaseModel):
 class DemandeFermetureMaintenance(BaseModel):
     """Fermeture manuelle : identifiant optionnel (sinon le plus récent ouvert)."""
     id: int | None = Field(default=None, gt=0)
+
+
+class DemandeConsentement(BaseModel):
+    """Accord explicite pour copier une catégorie d'audit (SA-18)."""
+    categorie: str = Field(min_length=1, max_length=32)
+    duree_jours: int = Field(ge=1, le=30)
+
+
+class DemandeRevocationConsentement(BaseModel):
+    """Révocation immédiate d'une catégorie active."""
+    categorie: str = Field(min_length=1, max_length=32)

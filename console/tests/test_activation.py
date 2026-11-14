@@ -326,7 +326,7 @@ def test_migration_v3_vers_v4_ajoute_la_ville(tmp_path):
 
     conn = base_donnees.connexion(chemin)
     try:
-        assert base_donnees.lire_version(conn) == 9
+        assert base_donnees.lire_version(conn) == 10
         colonnes = {
             ligne["name"]
             for ligne in conn.execute("PRAGMA table_info(officines)").fetchall()
