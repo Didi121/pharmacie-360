@@ -1231,9 +1231,14 @@ async function chargerCommandes() {
     $("bouton-creer-commandes").classList.toggle("cache", suggestionsCache.length === 0);
     resumerCommandesSuggestions();
 
+    const relances = commandes.filter((c) => c.en_retard);
+    $("resume-relances").textContent = relances.length
+      ? relances.length + " commande(s) envoyée(s) depuis plus de 7 jours, sans réception."
+      : "";
     $("liste-commandes").innerHTML = commandes.map((c) => (
       "<li class='" + (c.statut === "recue" ? "vente-annulee" : "") + "'>" +
-      "<div class='infos'><div class='nom'>n° " + c.id + " · " + echapper(c.fournisseur_nom) + "</div>" +
+      "<div class='infos'><div class='nom'>n° " + c.id + " · " + echapper(c.fournisseur_nom) +
+      (c.en_retard ? " · à relancer" : "") + "</div>" +
       "<div class='detail'>" + c.cree_le.slice(0, 16).replace("T", " ") + " · " + c.nb_lignes +
       " ligne(s) · " + c.nb_articles + " article(s) · " + c.statut + "</div></div>" +
       "<button data-detail-commande='" + c.id + "'>👁</button>" +

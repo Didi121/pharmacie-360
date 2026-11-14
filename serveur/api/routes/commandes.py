@@ -31,6 +31,15 @@ def lister(
     return commandes.lister_commandes(conn)
 
 
+@routeur.get("/commandes/relances")
+def lister_relances(
+    _autorise: dict = Depends(dependances.exiger_module("commandes")),
+    conn: sqlite3.Connection = Depends(dependances.obtenir_connexion),
+):
+    """Commandes envoyées et non reçues depuis plus de 7 jours."""
+    return commandes.relances(conn)
+
+
 @routeur.get("/commandes/{commande_id}")
 def detail(
     commande_id: int,

@@ -1,4 +1,4 @@
-"""Commandes fournisseurs : préparation, envoi, réception, suggestions.
+"""Commandes fournisseurs : préparation, envoi, réception, suggestions, relances.
 
 La suggestion de fin de journée propose la quantité à commander pour couvrir
 le besoin estimé : besoin = max(seuil d'alerte × 2, ventes des 7 derniers jours).
@@ -8,6 +8,8 @@ avant sur la fiche produit.
 from __future__ import annotations
 
 import sqlite3
+from collections.abc import Callable
+from datetime import datetime, timedelta, timezone
 
 from . import fiscalite
 from .base_donnees import transaction
@@ -15,6 +17,48 @@ from .securite import journaliser_sans_commit
 from .stock import _stock_lots, _stock_total, _valider_date, prix_public, trouver_ou_creer_lot
 
 STATUTS: tuple[str, ...] = ("brouillon", "envoyee", "recue")
+DELAI_RELANCE_JOURS = 7
+
+_horloge: Callable[[], datetime] = lambda: datetime.now(timezone.utc)
+
+
+def fixer_horloge(fournisseur: Callable[[], datetime] | None) -> None:
+    """Injecte l'horloge des relances (tests) ; None rétablit l'heure UTC."""
+    global _horloge
+    if fournisseur is None:
+        _horloge = lambda: datetime.now(timezone.utc)
+    else:
+        _horloge = fournisseur
+
+
+def reinitialiser_horloge() -> None:
+    fixer_horloge(None)
+
+
+def _maintenant() -> datetime:
+    instant = _horloge()
+    if instant.tzinfo is None:
+        return instant.replace(tzinfo=timezone.utc)
+    return instant.astimezone(timezone.utc)
+
+
+def _lire_instant(valeur: object) -> datetime | None:
+    texte = str(valeur or "").strip().replace("T", " ")[:19]
+    if not texte:
+        return None
+    try:
+        return datetime.strptime(texte, "%Y-%m-%d %H:%M:%S").replace(tzinfo=timezone.utc)
+    except ValueError:
+        return None
+
+
+def _est_en_retard(commande: dict, *, maintenant: datetime, jours: int) -> bool:
+    if commande.get("statut") != "envoyee":
+        return False
+    envoye = _lire_instant(commande.get("envoye_le"))
+    if envoye is None:
+        return False
+    return maintenant - envoye >= timedelta(days=jours)
 
 
 class ErreurCommande(Exception):
@@ -216,7 +260,30 @@ def lister_commandes(conn: sqlite3.Connection) -> list[dict]:
         ORDER BY c.id DESC
         """
     ).fetchall()
-    return [dict(ligne) for ligne in lignes]
+    maintenant = _maintenant()
+    resultat = []
+    for ligne in lignes:
+        commande = dict(ligne)
+        commande["en_retard"] = _est_en_retard(
+            commande, maintenant=maintenant, jours=DELAI_RELANCE_JOURS
+        )
+        resultat.append(commande)
+    return resultat
+
+
+def relances(conn: sqlite3.Connection, *, jours: int = DELAI_RELANCE_JOURS) -> list[dict]:
+    """Commandes envoyées et non reçues depuis au moins ``jours`` jours."""
+    maintenant = _maintenant()
+    attente = []
+    for commande in lister_commandes(conn):
+        if not _est_en_retard(commande, maintenant=maintenant, jours=jours):
+            continue
+        envoye = _lire_instant(commande.get("envoye_le"))
+        assert envoye is not None
+        commande["jours_attente"] = (maintenant - envoye).days
+        attente.append(commande)
+    attente.sort(key=lambda item: item["jours_attente"], reverse=True)
+    return attente
 
 
 def obtenir_commande(conn: sqlite3.Connection, commande_id: int) -> dict:
