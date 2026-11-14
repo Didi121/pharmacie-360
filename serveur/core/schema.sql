@@ -187,6 +187,12 @@ CREATE TABLE IF NOT EXISTS medicaments (
     modifie_le       TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
+CREATE INDEX IF NOT EXISTS idx_medicaments_code ON medicaments (code);
+CREATE INDEX IF NOT EXISTS idx_medicaments_nom ON medicaments (nom COLLATE NOCASE);
+
+-- FTS5 (medicaments_fts) : posé après les migrations (v11), pas ici — évite de
+-- verrouiller l'index pendant les reconstructions de table medicaments.
+
 CREATE TABLE IF NOT EXISTS ventes (
     id                 INTEGER PRIMARY KEY AUTOINCREMENT,
     utilisateur_id     INTEGER NOT NULL REFERENCES utilisateurs(id),

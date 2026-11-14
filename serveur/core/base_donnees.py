@@ -36,6 +36,12 @@ def connexion(chemin: Path | None = None) -> sqlite3.Connection:
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA journal_mode=WAL")
     conn.execute("PRAGMA foreign_keys=ON")
+    # Cache page (~64 Mo) et écritures un peu moins strictes en WAL : latence
+    # lecture/écriture locale, sans affaiblir la durabilité du fichier unique.
+    conn.execute("PRAGMA cache_size=-64000")
+    conn.execute("PRAGMA synchronous=NORMAL")
+    # Temporaires en mémoire : tris et agrégats plus rapides (listes, journal).
+    conn.execute("PRAGMA temp_store=MEMORY")
     return conn
 
 
@@ -53,6 +59,7 @@ def initialiser_base(chemin: Path | None = None) -> None:
     try:
         conn.executescript(_chemin_schema().read_text(encoding="utf-8"))
         migrations.appliquer(conn)
+        migrations.poser_fts_medicaments(conn)
         _creer_triggers_journal(conn)
         conn.commit()
     finally:
@@ -279,6 +286,9 @@ def _migrations(conn: sqlite3.Connection) -> None:
         # valider d'abord, sinon le DROP TABLE medicaments échoue à cause des
         # lots / ventes / commandes qui référencent encore l'ancienne table.
         conn.commit()
+        from . import migrations
+
+        migrations.retirer_fts_medicaments(conn)
         conn.execute("PRAGMA foreign_keys=OFF")
         try:
             conn.execute(DDL_MEDICAMENTS_NOUVEAU)
@@ -296,6 +306,7 @@ def _migrations(conn: sqlite3.Connection) -> None:
             conn.commit()
         finally:
             conn.execute("PRAGMA foreign_keys=ON")
+        migrations.poser_fts_medicaments(conn)
     elif "liste" not in colonnes_medicaments:
         conn.execute(
             "ALTER TABLE medicaments ADD COLUMN liste TEXT NOT NULL DEFAULT ''"

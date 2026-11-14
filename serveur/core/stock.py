@@ -10,6 +10,7 @@ référence (seule la migration initiale la lit).
 """
 from __future__ import annotations
 
+import re
 import sqlite3
 from datetime import date, datetime
 
@@ -201,6 +202,37 @@ def obtenir_medicament(conn: sqlite3.Connection, medicament_id: int) -> dict:
     return _medicament_affiche(ligne)
 
 
+def _fts_disponible(conn: sqlite3.Connection) -> bool:
+    return (
+        conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='medicaments_fts'"
+        ).fetchone()
+        is not None
+    )
+
+
+def _preparer_requete_fts(terme: str) -> str:
+    """Construit une expression MATCH sûre (préfixe par segment alphanumérique)."""
+    segments = re.findall(r"[\w\u00c0-\u024f]+", terme, flags=re.UNICODE)
+    if not segments:
+        return ""
+    parties: list[str] = []
+    for segment in segments:
+        echappe = segment.replace('"', '""')
+        parties.append(f'"{echappe}"*')
+    return " AND ".join(parties)
+
+
+def lister_medicaments_choix(conn: sqlite3.Connection) -> list[dict]:
+    """Identifiant + nom uniquement : menus déroulants (filtres, pas de jointure lots)."""
+    return [
+        {"id": ligne["id"], "nom": ligne["nom"]}
+        for ligne in conn.execute(
+            "SELECT id, nom FROM medicaments ORDER BY nom COLLATE NOCASE"
+        ).fetchall()
+    ]
+
+
 def lister_medicaments(
     conn: sqlite3.Connection,
     *,
@@ -218,33 +250,65 @@ def lister_medicaments(
     vide sans fournisseur) — les colonnes sont qualifiées car la jointure
     fournisseurs possède aussi un « nom ».
     """
+    terme = recherche.strip()
     conditions: list[str] = []
     parametres: list[object] = []
-    if recherche.strip():
-        motif = f"%{recherche.strip()}%"
-        conditions.append(
-            "(medicaments.nom LIKE ? OR medicaments.code LIKE ? OR "
-            "medicaments.dosage LIKE ? OR medicaments.forme LIKE ? OR medicaments.dci LIKE ?)"
-        )
-        parametres.extend([motif, motif, motif, motif, motif])
+    jointure_fts = False
+    if terme:
+        expression_fts = _preparer_requete_fts(terme)
+        if expression_fts and _fts_disponible(conn):
+            jointure_fts = True
+            conditions.append("medicaments_fts MATCH ?")
+            parametres.append(expression_fts)
+        else:
+            motif = f"%{terme}%"
+            conditions.append(
+                "(medicaments.nom LIKE ? OR medicaments.code LIKE ? OR "
+                "medicaments.dosage LIKE ? OR medicaments.forme LIKE ? OR medicaments.dci LIKE ?)"
+            )
+            parametres.extend([motif, motif, motif, motif, motif])
     if en_alerte:
         conditions.append(f"{_stock_lots()} <= medicaments.seuil_alerte")
     requete = (
         f"SELECT medicaments.*, fournisseurs.nom AS fournisseur_nom, "
         f"{_stock_lots()} AS stock_lots "
         "FROM medicaments "
-        "LEFT JOIN fournisseurs ON fournisseurs.id = medicaments.fournisseur_id"
     )
+    if jointure_fts:
+        requete += "INNER JOIN medicaments_fts ON medicaments_fts.rowid = medicaments.id "
+    requete += "LEFT JOIN fournisseurs ON fournisseurs.id = medicaments.fournisseur_id"
     if conditions:
         requete += " WHERE " + " AND ".join(conditions)
     requete += " ORDER BY medicaments.nom COLLATE NOCASE"
     if limite and limite > 0:
         requete += " LIMIT ?"
         parametres.append(int(limite))
-    return [
-        _medicament_affiche(ligne)
-        for ligne in conn.execute(requete, parametres)
-    ]
+    lignes = list(conn.execute(requete, parametres))
+    # FTS ne gère pas les sous-chaînes (« céta » dans Paracétamol) : repli LIKE.
+    if terme and jointure_fts and not lignes:
+        conditions = []
+        parametres = []
+        motif = f"%{terme}%"
+        conditions.append(
+            "(medicaments.nom LIKE ? OR medicaments.code LIKE ? OR "
+            "medicaments.dosage LIKE ? OR medicaments.forme LIKE ? OR medicaments.dci LIKE ?)"
+        )
+        parametres.extend([motif, motif, motif, motif, motif])
+        if en_alerte:
+            conditions.append(f"{_stock_lots()} <= medicaments.seuil_alerte")
+        requete = (
+            f"SELECT medicaments.*, fournisseurs.nom AS fournisseur_nom, "
+            f"{_stock_lots()} AS stock_lots "
+            "FROM medicaments "
+            "LEFT JOIN fournisseurs ON fournisseurs.id = medicaments.fournisseur_id"
+        )
+        requete += " WHERE " + " AND ".join(conditions)
+        requete += " ORDER BY medicaments.nom COLLATE NOCASE"
+        if limite and limite > 0:
+            requete += " LIMIT ?"
+            parametres.append(int(limite))
+        lignes = list(conn.execute(requete, parametres))
+    return [_medicament_affiche(ligne) for ligne in lignes]
 
 
 def lister_alertes(conn: sqlite3.Connection) -> list[dict]:

@@ -131,6 +131,13 @@ def test_recherche(conn, pharmacien):
     assert len(stock.lister_medicaments(conn)) == 3
 
 
+def test_liste_choix_sans_stock(conn, pharmacien):
+    stock.ajouter_medicament(conn, code="CHOIX-1", nom="Zinc", utilisateur_id=pharmacien)
+    stock.ajouter_medicament(conn, code="CHOIX-2", nom="Aspirine", utilisateur_id=pharmacien)
+    choix = stock.lister_medicaments_choix(conn)
+    assert [c["nom"] for c in choix] == ["Aspirine", "Zinc"]
+
+
 # La liste peut être bornée : les écrans de saisie ne chargent pas toute la base.
 def test_liste_limitee(conn, pharmacien, paracetamol):
     stock.ajouter_medicament(conn, code="LIM-1", nom="Alpha", utilisateur_id=pharmacien)

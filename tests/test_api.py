@@ -170,6 +170,24 @@ def test_liste_medicaments_limitee(client, jeton_pharmacien):
     assert len(reponse.json()) == 1
 
 
+def test_detail_medicament(client, jeton_pharmacien):
+    identifiant = _ajouter_medicament(client, jeton_pharmacien, code="DET-1")
+    reponse = client.get(
+        f"/api/medicaments/{identifiant}", headers=_entetes(jeton_pharmacien)
+    )
+    assert reponse.status_code == 200
+    assert reponse.json()["id"] == identifiant
+    assert reponse.json()["code"] == "DET-1"
+
+
+def test_medicaments_choix_pour_filtres(client, jeton_pharmacien):
+    identifiant = _ajouter_medicament(client, jeton_pharmacien, code="CHX-1")
+    reponse = client.get("/api/medicaments/choix", headers=_entetes(jeton_pharmacien))
+    assert reponse.status_code == 200
+    corps = reponse.json()
+    assert corps == [{"id": identifiant, "nom": "Paracétamol"}]
+
+
 # API-09 : un vendeur ne peut pas ajouter de médicament.
 def test_ajout_medicament_par_vendeur(client, jeton_vendeur):
     reponse = client.post(

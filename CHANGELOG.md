@@ -9,6 +9,15 @@
 
 ## À venir (non publié)
 
+### 0.20.12 — Performance catalogue (2026-11-14)
+- **🔎 Recherche FTS5** : index `medicaments_fts` (nom, code, dosage, forme, DCI)
+  avec repli `LIKE` si l'index est absent — schéma **v11**.
+- **⚡ SQLite** : cache 64 Mo, `synchronous=NORMAL`, temporaires en mémoire.
+- **🌐 API** : `GET /api/medicaments/{id}` (caisse), `GET /api/medicaments/choix`
+  (id + nom pour les filtres).
+- **📱 Web** : panier par fiche unique, commande libre bornée + debounce 300 ms.
+- **🧪 Tests** : racine **507 passed** (+3 API/stock).
+
 ### 0.20.11 — Accès maintenance local (2026-11-14)
 - **🔧 Ouverture par le pharmacien** : `POST /api/maintenance/acces` (motif
   ≥ 10 caractères, durée ≤ 120 minutes, permission `gerer_acces`) renvoie le

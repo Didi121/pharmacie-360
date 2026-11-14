@@ -26,6 +26,8 @@ La version 9 ajoute ``officine.cle_publique_publication_console`` (SA-14) :
 clé publique de publication des paquets, épinglée à l'activation.
 La version 10 ajoute la table ``acces_maintenance`` (SA-16) : empreinte du
 jeton uniquement, motif, ouverture, expiration et fermeture.
+La version 11 ajoute index sur ``medicaments``, l'index FTS5 ``medicaments_fts``
+et ses triggers (recherche catalogues volumineux).
 """
 from __future__ import annotations
 
@@ -33,7 +35,7 @@ import sqlite3
 
 # Version courante du schéma. À incrémenter UNIQUEMENT en ajoutant une
 # migration numérotée ci-dessous — jamais en réécrivant l'historique.
-SCHEMA_VERSION = 10
+SCHEMA_VERSION = 11
 
 
 def lire_version(conn: sqlite3.Connection) -> int:
@@ -216,6 +218,70 @@ def _migration_8(conn: sqlite3.Connection) -> None:
         )
 
 
+def retirer_fts_medicaments(conn: sqlite3.Connection) -> None:
+    """Retire l'index FTS avant toute reconstruction de la table ``medicaments``."""
+    if not conn.execute(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='medicaments_fts'"
+    ).fetchone():
+        return
+    for trigger in ("medicaments_fts_ai", "medicaments_fts_ad", "medicaments_fts_au"):
+        conn.execute(f"DROP TRIGGER IF EXISTS {trigger}")
+    conn.execute("DROP TABLE IF EXISTS medicaments_fts")
+
+
+def poser_fts_medicaments(conn: sqlite3.Connection) -> None:
+    """Crée l'index FTS5 et le peuple depuis ``medicaments`` (idempotent)."""
+    if conn.execute(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='medicaments_fts'"
+    ).fetchone():
+        return
+    conn.execute(
+        """
+        CREATE VIRTUAL TABLE medicaments_fts USING fts5(
+            nom, code, dosage, forme, dci,
+            content='medicaments', content_rowid='id',
+            tokenize='unicode61'
+        )
+        """
+    )
+    conn.executescript(
+        """
+        CREATE TRIGGER medicaments_fts_ai AFTER INSERT ON medicaments BEGIN
+            INSERT INTO medicaments_fts(rowid, nom, code, dosage, forme, dci)
+            VALUES (new.id, new.nom, new.code, new.dosage, new.forme, new.dci);
+        END;
+        CREATE TRIGGER medicaments_fts_ad AFTER DELETE ON medicaments BEGIN
+            INSERT INTO medicaments_fts(medicaments_fts, rowid, nom, code, dosage, forme, dci)
+            VALUES ('delete', old.id, old.nom, old.code, old.dosage, old.forme, old.dci);
+        END;
+        CREATE TRIGGER medicaments_fts_au AFTER UPDATE ON medicaments BEGIN
+            INSERT INTO medicaments_fts(medicaments_fts, rowid, nom, code, dosage, forme, dci)
+            VALUES ('delete', old.id, old.nom, old.code, old.dosage, old.forme, old.dci);
+            INSERT INTO medicaments_fts(rowid, nom, code, dosage, forme, dci)
+            VALUES (new.id, new.nom, new.code, new.dosage, new.forme, new.dci);
+        END;
+        """
+    )
+    conn.execute(
+        """
+        INSERT INTO medicaments_fts(rowid, nom, code, dosage, forme, dci)
+        SELECT id, nom, code, dosage, forme, dci FROM medicaments
+        """
+    )
+
+
+def _migration_11(conn: sqlite3.Connection) -> None:
+    """Index catalogue + FTS5 pour la recherche médicaments."""
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_medicaments_code ON medicaments (code)"
+    )
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_medicaments_nom "
+        "ON medicaments (nom COLLATE NOCASE)"
+    )
+    poser_fts_medicaments(conn)
+
+
 def _migration_10(conn: sqlite3.Connection) -> None:
     """Accès maintenance temporaire (SA-16) : table ``acces_maintenance``.
 
@@ -266,6 +332,7 @@ _MIGRATIONS = (
     _migration_8,
     _migration_9,
     _migration_10,
+    _migration_11,
 )
 
 

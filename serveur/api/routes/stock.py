@@ -34,6 +34,33 @@ def lister(
     return analyses.masquer_couts(liste, permissions=utilisateur.get("permissions"))
 
 
+@routeur.get("/medicaments/choix")
+def lister_choix_medicaments(
+    utilisateur: dict = Depends(dependances.exiger_module("ventes")),
+    conn: sqlite3.Connection = Depends(dependances.obtenir_connexion),
+):
+    """Liste légère id + nom (filtres d'analyse, sans calcul de stock)."""
+    return stock.lister_medicaments_choix(conn)
+
+
+@routeur.get("/medicaments/{medicament_id}")
+def detail_medicament(
+    medicament_id: int,
+    utilisateur: dict = Depends(dependances.exiger_module("stock")),
+    conn: sqlite3.Connection = Depends(dependances.obtenir_connexion),
+):
+    """Une fiche médicament (évite de relire tout le catalogue pour la caisse)."""
+    try:
+        return analyses.masquer_couts(
+            stock.obtenir_medicament(conn, medicament_id),
+            permissions=utilisateur.get("permissions"),
+        )
+    except stock.MedicamentIntrouvable as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)
+        ) from exc
+
+
 @routeur.get("/alertes")
 def alertes(
     utilisateur: dict = Depends(dependances.utilisateur_courant),
