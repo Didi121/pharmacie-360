@@ -869,11 +869,11 @@ Deux officines coexistent sur la console sans se voir. Le code qui servirait la 
 
 ### Critères d'acceptation
 
-- [ ] La remontée de A n'apparaît pas dans le détail de B.
-- [ ] La signature de A refusée sur l'URL de B.
-- [ ] Suspendre A (préparation de SA-20 : le statut console de A peut déjà être écrit) ne change pas le statut de B.
-- [ ] Le test « pas de passe-droit » est vert.
-- [ ] `pytest` racine vert.
+- [x] La remontée de A n'apparaît pas dans le détail de B.
+- [x] La signature de A refusée sur l'URL de B.
+- [x] Suspendre A (préparation de SA-20 : le statut console de A peut déjà être écrit) ne change pas le statut de B.
+- [x] Le test « pas de passe-droit » est vert.
+- [x] `pytest` racine vert.
 
 ### Tests à écrire d'abord
 
@@ -957,11 +957,11 @@ Il peut y avoir plusieurs opérateurs. On peut en désactiver un. Chacun signe s
 
 ### Critères d'acceptation
 
-- [ ] Deux opérateurs se connectent. Le désactivé reçoit 401.
-- [ ] Le dernier actif ne peut pas être désactivé.
-- [ ] `ROLES` est exactement les quatre rôles historiques.
-- [ ] Un jeton d'opérateur est refusé par `GET /api/officine` de la caisse (ce n'est pas le même serveur ; le test le montre en n'acceptant pas ce jeton sur l'app pharmacie).
-- [ ] `pytest` racine vert.
+- [x] Deux opérateurs se connectent. Le désactivé reçoit 401.
+- [x] Le dernier actif ne peut pas être désactivé.
+- [x] `ROLES` est exactement les quatre rôles historiques.
+- [x] Un jeton d'opérateur est refusé par `GET /api/officine` de la caisse (ce n'est pas le même serveur ; le test le montre en n'acceptant pas ce jeton sur l'app pharmacie).
+- [x] `pytest` racine vert.
 
 ### Tests à écrire d'abord
 

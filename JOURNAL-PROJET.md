@@ -7,6 +7,20 @@
 
 ---
 
+## Séance du 2026-11-14 — Super admin, ticket SA-19 : plusieurs officines
+
+**Ce qui a été fait (SA-19, issue #70)** :
+- Pas de passe-droit dans `serveur/` ni `console/` (recherche automatisée).
+- Tests d'isolation : remontées, copies_journal, signature croisée, suspension
+  ciblée, deux files locales distinctes.
+- Fichier : `tests/test_multi_officines.py` (6).
+
+**Vérification** : racine **531 passed**, console **73 passed**.
+
+**Suite** : SA-21 (#72) opérateurs console si besoin ; SA-20 déjà couvert ailleurs.
+
+---
+
 ## Séance du 2026-11-14 — Super admin, ticket SA-18 : consentement explicite
 
 **Ce qui a été fait (SA-18, issue #69)** :

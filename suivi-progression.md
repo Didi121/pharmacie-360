@@ -638,7 +638,8 @@ premier ticket ouvert et non bloqué, une branche et une PR par ticket, sans mer
   — *vérif : `tests/test_maintenance_console.py` (2), console **69 passed**,
   racine **517 passed***
 - [x] **SA-18 (issue #69)** Consentement explicite du pharmacien
-- [ ] **SA-19 (issue #70)** Plusieurs officines, sans passe-droit
+- [x] **SA-19 (issue #70)** Plusieurs officines, sans passe-droit —
+  *vérif : `tests/test_multi_officines.py` (6)*
 - [x] **E78 — SA-20 (issue #71) Suspension et expiration effectives** :
   `serveur/core/licence.py` applique la règle de vente (statut `active`,
   expiration Porto-Novo, grâce de 14 jours après la dernière confirmation) et
