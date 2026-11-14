@@ -7,6 +7,27 @@
 
 ---
 
+## Séance du 2026-11-14 — Super admin, ticket SA-16 : accès maintenance local
+
+**Ce qui a été fait (SA-16, issue #67)** :
+- `serveur/core/migrations.py` + `serveur/core/schema.sql` : schéma serveur
+  **v10**, table `acces_maintenance` (auteur figé, motif, empreinte du jeton).
+- `serveur/core/acces_maintenance.py` : ouverture, expiration (horloge
+  injectable), fermeture et validation du jeton.
+- `serveur/api/routes/maintenance.py` : `POST /api/maintenance/acces`,
+  `…/fermer`, `GET …/sante`, `GET …/journal`, `POST …/sauvegarde`.
+- `serveur/api/dependances.py` : schéma `Authorization: Maintenance …` et
+  refus explicite sur les routes de session.
+- `serveur/core/sauvegardes.py` : `declencher_sauvegarde_locale` pour la
+  route maintenance.
+- Tests : `tests/test_maintenance_acces.py` (8).
+
+**Vérification** : suite racine **485 passed**.
+
+**Suite** : SA-17 (#68) maintenance côté console.
+
+---
+
 ## Séance du 2026-11-14 — Super admin, ticket SA-20 : suspension et expiration effectives
 
 **Ce qui a été fait (SA-20, issue #71)** :

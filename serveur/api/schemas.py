@@ -221,3 +221,14 @@ class LigneReception(BaseModel):
 
 class DemandeReception(BaseModel):
     lignes: list[LigneReception] = Field(min_length=1)
+
+
+class DemandeOuvertureMaintenance(BaseModel):
+    """Ouverture d'un accès maintenance temporaire (SA-16)."""
+    motif: str = Field(min_length=10, max_length=500)
+    duree_minutes: int = Field(default=60, ge=1, le=120)
+
+
+class DemandeFermetureMaintenance(BaseModel):
+    """Fermeture manuelle : identifiant optionnel (sinon le plus récent ouvert)."""
+    id: int | None = Field(default=None, gt=0)
