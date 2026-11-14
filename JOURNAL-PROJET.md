@@ -15,7 +15,7 @@
   `consentement` ; `empiler_audit` élargi (plan §8.3).
 - API `POST /api/consentements/accorder|revoquer`, `GET /api/consentements`.
 - `console/consentements.py` : refus **403** sur audits métier sans consentement.
-- Tests : `tests/test_consentement.py` (9).
+- Tests : `tests/test_consentement.py` (8).
 
 **Vérification** : racine **523 passed**, console **69 passed**.
 

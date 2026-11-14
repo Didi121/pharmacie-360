@@ -16,7 +16,7 @@
 - **📤 Remontée** : type `consentement` + copie filtrée élargie dans
   `empiler_audit` si consentement actif ; la console (schéma **v10**, table
   miroir) refuse les audits métier sans consentement (**403**).
-- **🧪 Tests** : `tests/test_consentement.py` (9). Racine **523 passed**,
+- **🧪 Tests** : `tests/test_consentement.py` (8). Racine **523 passed**,
   console **69 passed**.
 
 ### 0.20.14 — Maintenance côté console (2026-11-14)
