@@ -110,7 +110,7 @@
   d'utilisateur ou mot de passe incorrect. », distinct du message de session
   expirée.
 - **🧪 Tests** : `tests/test_licence_effective.py` (14),
-  `console/tests/test_licence_effective.py` (5), suspension/rétablissement
+  `console/tests/test_licence_effective_console.py` (5), suspension/rétablissement
   intégrés dans `tests/test_remontee_envoi.py`. Console **69 passed**, racine
   **477 passed**.
 

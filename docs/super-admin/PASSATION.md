@@ -11,7 +11,7 @@
 | Élément | État |
 |---|---|
 | Produit aujourd'hui | Pharmacie 360 : caisse locale FastAPI + SQLite, terminal Textual, web tactile. Le pharmacien est l'admin de **son** officine. La console Super admin est un second programme (`console/`). |
-| Suite de tests de référence | **534** tests racine et **73** tests `console/tests` sur `main` (novembre 2026, commit `986e033`). `pytest` à la racine ne collecte que `tests/` ; lancer aussi `pytest console/tests`. |
+| Suite de tests de référence | **535** tests racine et **73** tests `console/tests` sur `main` (novembre 2026, commit `3998033`). `pytest` à la racine ne collecte que `tests/` ; lancer aussi `pytest console/tests`. |
 | Schéma | Officine `SCHEMA_VERSION = 12` (`serveur/core/migrations.py`). Console `SCHEMA_VERSION = 10` (`console/base_donnees.py`). |
 | Ce chantier | **SA-01 à SA-21 livrés** sur `main`. Licence, remontées signées, mises à jour, maintenance, consentement, multi-officines, opérateurs. |
 | Documents | [`PLAN-SUPER-ADMIN.md`](PLAN-SUPER-ADMIN.md) (cible), [`TICKETS.md`](TICKETS.md) (découpage), ce fichier (reprise). La politique d'audit partagée est `partage/politique_audit.py`. |

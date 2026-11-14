@@ -159,7 +159,7 @@ dates UTC à l'affichage, assistant 200 produits.
 - `serveur/core/securite.py` : message « Connexion refusée : nom d'utilisateur
   ou mot de passe incorrect. », distinct de la session expirée.
 - Tests : `tests/test_licence_effective.py` (14),
-  `console/tests/test_licence_effective.py` (5) et 2 tests d'intégration dans
+  `console/tests/test_licence_effective_console.py` (5) et 2 tests d'intégration dans
   `tests/test_remontee_envoi.py`.
 
 **Décisions prises** :
