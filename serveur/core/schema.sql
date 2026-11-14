@@ -143,6 +143,17 @@ CREATE TABLE IF NOT EXISTS acces_maintenance (
     empreinte_jeton TEXT NOT NULL
 );
 
+-- Consentements explicites (SA-18, schéma v12). L'auteur est figé à l'accord.
+CREATE TABLE IF NOT EXISTS consentements (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    categorie   TEXT NOT NULL CHECK (categorie IN ('ventes', 'clients', 'prix')),
+    auteur_id   INTEGER NOT NULL,
+    auteur_nom  TEXT NOT NULL,
+    debut_le    TEXT NOT NULL,
+    fin_le      TEXT NOT NULL,
+    revoque_le  TEXT NOT NULL DEFAULT ''
+);
+
 CREATE TABLE IF NOT EXISTS fournisseurs (
     id        INTEGER PRIMARY KEY AUTOINCREMENT,
     nom       TEXT NOT NULL UNIQUE,

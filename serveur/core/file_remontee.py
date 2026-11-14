@@ -27,7 +27,7 @@ from datetime import date, datetime, timedelta, timezone
 
 import httpx
 
-from . import cles, config, licence, officine, signature
+from . import cles, config, consentements, licence, officine, signature
 from .base_donnees import transaction
 from .securite import journaliser_sans_commit
 
@@ -38,6 +38,7 @@ TYPES_REMONTEE: tuple[str, ...] = (
     "licence",
     "mise_a_jour",
     "maintenance",
+    "consentement",
 )
 TYPES_ENVOI: tuple[str, ...] = (
     "sante",
@@ -45,6 +46,7 @@ TYPES_ENVOI: tuple[str, ...] = (
     "audit",
     "mise_a_jour",
     "maintenance",
+    "consentement",
 )
 TAILLE_MAX_CHARGE = 64 * 1024  # 64 Ko par ligne, en octets UTF-8.
 CODES_ERREUR: tuple[str, ...] = (
@@ -215,22 +217,65 @@ def compter_bloquees(conn: sqlite3.Connection) -> int:
     )
 
 
+def _lignes_journal_consentement(conn: sqlite3.Connection) -> list[sqlite3.Row]:
+    """Lignes métier éligibles si le consentement correspondant est actif."""
+    resultat: list[sqlite3.Row] = []
+    if consentements.actif(conn, "ventes"):
+        placeholders = ",".join("?" for _ in consentements.ACTIONS_VENTES)
+        resultat.extend(
+            conn.execute(
+                f"SELECT * FROM journal WHERE remonte_le = '' "
+                f"AND action IN ({placeholders}) ORDER BY id",
+                consentements.ACTIONS_VENTES,
+            ).fetchall()
+        )
+    if consentements.actif(conn, "clients"):
+        placeholders = ",".join("?" for _ in consentements.ACTIONS_CLIENTS)
+        resultat.extend(
+            conn.execute(
+                f"SELECT * FROM journal WHERE remonte_le = '' "
+                f"AND action IN ({placeholders}) ORDER BY id",
+                consentements.ACTIONS_CLIENTS,
+            ).fetchall()
+        )
+    if consentements.actif(conn, "prix"):
+        lignes = conn.execute(
+            "SELECT * FROM journal WHERE remonte_le = '' "
+            "AND action = 'modification_medicament' ORDER BY id"
+        ).fetchall()
+        for ligne in lignes:
+            if consentements.details_contient_prix(str(ligne["details"] or "")):
+                resultat.append(ligne)
+    return resultat
+
+
 def empiler_audit(conn: sqlite3.Connection) -> int:
     """Empile dans la file les lignes du journal autorisées et non encore remontées.
 
     Seules les actions de ``LISTE_BLANCHE_AUDIT`` sont copiées. Une ligne déjà
     empilée (``remonte_le`` non vide) est ignorée : la file locale gère les
-    réessais.
+    réessais. Les actions métier partent uniquement si le consentement explicite
+    correspondant est actif (plan §8.3).
 
     Renvoie le nombre de lignes empilées.
     """
     placeholders = ",".join("?" for _ in LISTE_BLANCHE_AUDIT)
-    lignes = conn.execute(
+    lignes_blanches = conn.execute(
         f"SELECT * FROM journal "
         f"WHERE remonte_le = '' AND action IN ({placeholders}) "
         f"ORDER BY id",
         tuple(LISTE_BLANCHE_AUDIT),
     ).fetchall()
+    lignes_consent = _lignes_journal_consentement(conn)
+    vus: set[int] = set()
+    lignes: list[sqlite3.Row] = []
+    for ligne in list(lignes_blanches) + list(lignes_consent):
+        journal_id = int(ligne["id"])
+        if journal_id in vus:
+            continue
+        vus.add(journal_id)
+        lignes.append(ligne)
+    lignes.sort(key=lambda row: int(row["id"]))
 
     empilees = 0
     with transaction(conn):

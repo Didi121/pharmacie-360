@@ -9,6 +9,16 @@
 
 ## À venir (non publié)
 
+### 0.20.15 — Consentement explicite (2026-11-14)
+- **✅ Consentements** : table locale `consentements` (schéma officine **v12**),
+  trois catégories `ventes` / `clients` / `prix`, durée 1–30 jours,
+  révocables ; API `POST/GET /api/consentements` (`gerer_acces`).
+- **📤 Remontée** : type `consentement` + copie filtrée élargie dans
+  `empiler_audit` si consentement actif ; la console (schéma **v10**, table
+  miroir) refuse les audits métier sans consentement (**403**).
+- **🧪 Tests** : `tests/test_consentement.py` (9). Racine **523 passed**,
+  console **69 passed**.
+
 ### 0.20.14 — Maintenance côté console (2026-11-14)
 - **📡 Remontée `maintenance`** : ouverture / fermeture d'accès, motif,
   échéance, empreinte du jeton ; le jeton part chiffré (Fernet) via

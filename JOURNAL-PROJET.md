@@ -7,6 +7,22 @@
 
 ---
 
+## Séance du 2026-11-14 — Super admin, ticket SA-18 : consentement explicite
+
+**Ce qui a été fait (SA-18, issue #69)** :
+- Schéma officine **v12** : table `consentements` ; schéma console **v10** (miroir).
+- `serveur/core/consentements.py` : accorder / révoquer / actif, remontée
+  `consentement` ; `empiler_audit` élargi (plan §8.3).
+- API `POST /api/consentements/accorder|revoquer`, `GET /api/consentements`.
+- `console/consentements.py` : refus **403** sur audits métier sans consentement.
+- Tests : `tests/test_consentement.py` (9).
+
+**Vérification** : racine **523 passed**, console **69 passed**.
+
+**Suite** : SA-19 (#70) plusieurs officines.
+
+---
+
 ## Séance du 2026-11-14 — Super admin, ticket SA-17 : maintenance côté console
 
 **Ce qui a été fait (SA-17, issue #68)** :

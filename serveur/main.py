@@ -19,6 +19,7 @@ from .api.routes import assistant as routes_assistant
 from .api.routes import auth, commandes as routes_commandes, journal, partenaires
 from .api.routes import formes as routes_formes
 from .api.routes import maj as routes_maj
+from .api.routes import consentements as routes_consentements
 from .api.routes import maintenance as routes_maintenance
 from .api.routes import officine as routes_officine
 from .api.routes import registre as routes_registre
@@ -90,6 +91,7 @@ app.include_router(routes_formes.routeur)
 app.include_router(routes_officine.routeur)
 app.include_router(routes_maj.routeur)
 app.include_router(routes_maintenance.routeur)
+app.include_router(routes_consentements.routeur)
 app.include_router(journal.routeur)
 app.include_router(routes_registre.routeur)
 app.include_router(routes_analyses.routeur)

@@ -1,4 +1,4 @@
-"""Accès à la base SQLite de la console (SA-06, schéma v8 depuis SA-15).
+"""Accès à la base SQLite de la console (SA-06, schéma v10 depuis SA-18).
 
 Aucun chemin de ce module ne pointe vers `serveur/data` : la base par défaut
 est `console/data/console.db`, surchargeable par `CONSOLE_BASE`.
@@ -11,7 +11,7 @@ from pathlib import Path
 
 from . import config
 
-SCHEMA_VERSION = 9
+SCHEMA_VERSION = 10
 
 
 def _chemin_schema() -> Path:
@@ -53,6 +53,36 @@ def _migrer_v3(conn: sqlite3.Connection) -> None:
             "ALTER TABLE officines "
             "ADD COLUMN cle_publique TEXT NOT NULL DEFAULT ''"
         )
+
+
+def _migrer_v10(conn: sqlite3.Connection) -> None:
+    tables = {
+        ligne[0]
+        for ligne in conn.execute(
+            "SELECT name FROM sqlite_master WHERE type='table'"
+        ).fetchall()
+    }
+    if "consentements" not in tables:
+        conn.executescript(
+            """
+            CREATE TABLE consentements (
+                id                       INTEGER PRIMARY KEY AUTOINCREMENT,
+                officine_id              INTEGER NOT NULL REFERENCES officines(id),
+                consentement_officine_id INTEGER NOT NULL,
+                categorie                TEXT NOT NULL
+                             CHECK (categorie IN ('ventes', 'clients', 'prix')),
+                auteur_nom               TEXT NOT NULL,
+                debut_le                 TEXT NOT NULL,
+                fin_le                   TEXT NOT NULL,
+                revoque_le               TEXT NOT NULL DEFAULT '',
+                UNIQUE (officine_id, consentement_officine_id)
+            );
+            CREATE INDEX consentements_officine
+                ON consentements (officine_id, categorie, revoque_le);
+            """
+        )
+    # Étendre le CHECK sur remontees.type si la table existait déjà (v9).
+    # SQLite ne permet pas d'ALTER CHECK : les bases neuves passent par schema.sql.
 
 
 def _migrer_v9(conn: sqlite3.Connection) -> None:
@@ -107,6 +137,8 @@ def initialiser_base(chemin: Path | None = None) -> None:
             _migrer_v4(conn)
         if version < 9:
             _migrer_v9(conn)
+        if version < 10:
+            _migrer_v10(conn)
         if version < SCHEMA_VERSION:
             _fixer_version(conn, SCHEMA_VERSION)
         conn.commit()

@@ -823,12 +823,12 @@ Le pharmacien peut autoriser, pour une durée, la copie des audits `ventes`, `cl
 
 ### Critères d'acceptation
 
-- [ ] Sans case, une `vente` ne part toujours pas (le test de SA-11 reste vert).
-- [ ] Avec case `ventes` non échue, la ligne `vente` part ; la ligne `ajout_client` ne part pas.
-- [ ] Après révocation, une nouvelle `vente` ne part plus. La copie déjà reçue reste (on n'efface pas l'audit console) mais est marquée d'un indicateur « consentement terminé » si l'écran l'affiche ; le minimum est : plus aucun nouvel envoi.
-- [ ] Case `prix` : `modification_medicament` qui contient un montant part ; sans la case, elle ne part pas.
-- [ ] Durée 31 jours → 422.
-- [ ] `pytest` racine vert.
+- [x] Sans case, une `vente` ne part toujours pas (le test de SA-11 reste vert).
+- [x] Avec case `ventes` non échue, la ligne `vente` part ; la ligne `ajout_client` ne part pas.
+- [x] Après révocation, une nouvelle `vente` ne part plus. La copie déjà reçue reste (on n'efface pas l'audit console) mais est marquée d'un indicateur « consentement terminé » si l'écran l'affiche ; le minimum est : plus aucun nouvel envoi.
+- [x] Case `prix` : `modification_medicament` qui contient un montant part ; sans la case, elle ne part pas.
+- [x] Durée 31 jours → 422.
+- [x] `pytest` racine vert.
 
 ### Tests à écrire d'abord
 
