@@ -171,6 +171,17 @@ def ouvrir_acces(
 
     ligne = _lire_ligne(conn, acces_id)
     assert ligne is not None
+    from . import maintenance_console
+
+    maintenance_console.empiler_annonce(
+        conn,
+        evenement="ouverture",
+        acces_id=acces_id,
+        motif=motif,
+        expire_le=str(ligne["expire_le"]),
+        empreinte_jeton=empreinte,
+        jeton=jeton,
+    )
     return dict(ligne), jeton
 
 
@@ -207,6 +218,18 @@ def fermer_acces(
                     f"{ligne['motif']})."
                 ),
             )
+
+    from . import maintenance_console
+
+    for ligne in cibles:
+        maintenance_console.empiler_annonce(
+            conn,
+            evenement="fermeture",
+            acces_id=int(ligne["id"]),
+            motif=str(ligne["motif"]),
+            expire_le=str(ligne["expire_le"]),
+            empreinte_jeton=str(ligne["empreinte_jeton"]),
+        )
 
     return dict(_lire_ligne(conn, int(cibles[0]["id"])))
 

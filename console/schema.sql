@@ -1,4 +1,4 @@
--- Console Super admin — schéma v8 (SA-06 → SA-15).
+-- Console Super admin — schéma v9 (SA-17 maintenance).
 --
 -- Une base neuve, séparée de celle de la pharmacie. Aucune table « au cas où » :
 -- opérateurs, officines, licences, journal, nonces, remontées et copies du
@@ -106,6 +106,23 @@ CREATE TABLE IF NOT EXISTS copies_journal (
 
 CREATE INDEX IF NOT EXISTS copies_journal_officine
     ON copies_journal (officine_id, recu_le);
+
+-- Session maintenance active par officine (jeton chiffré, effacé à la fermeture).
+CREATE TABLE IF NOT EXISTS acces_maintenance (
+    id                 INTEGER PRIMARY KEY AUTOINCREMENT,
+    officine_id        INTEGER NOT NULL REFERENCES officines(id),
+    acces_officine_id  INTEGER NOT NULL,
+    motif              TEXT NOT NULL,
+    expire_le          TEXT NOT NULL,
+    empreinte_jeton    TEXT NOT NULL,
+    jeton_chiffre      TEXT NOT NULL DEFAULT '',
+    ouvert_le          TEXT NOT NULL DEFAULT (datetime('now')),
+    ferme_le           TEXT NOT NULL DEFAULT '',
+    UNIQUE (officine_id, acces_officine_id)
+);
+
+CREATE INDEX IF NOT EXISTS acces_maintenance_actif
+    ON acces_maintenance (officine_id, ferme_le);
 
 -- Paquets de mise à jour signés (SA-13). La clé de signature du manifeste est
 -- distincte de la clé de session des opérateurs. Un paquet retiré a

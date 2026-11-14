@@ -69,6 +69,9 @@ FENETRE_ECHECS_ACTIVATION_S = int(
 )
 COUT_BCRYPT = int(os.getenv("CONSOLE_COUT_BCRYPT", "12"))
 
+# URL de base de l'API caisse pour les actions maintenance (tests : TestClient).
+URL_OFFICINE_CALLBACK = os.getenv("CONSOLE_URL_OFFICINE", "").strip()
+
 
 def verifier_secret() -> None:
     """Refuse un secret absent en production ou trop court partout.

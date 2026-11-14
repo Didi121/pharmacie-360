@@ -630,7 +630,13 @@ premier ticket ouvert et non bloqué, une branche et une PR par ticket, sans mer
   `/api/maintenance/sante|journal|sauvegarde`, refus des ventes et écritures
   métier, journal `ouverture_acces_maintenance` / `fermeture_acces_maintenance`
   — *vérif : `tests/test_maintenance_acces.py` (8), racine **485 passed***
-- [ ] **SA-17 (issue #68)** Maintenance côté console
+- [x] **SA-17 (issue #68)** Maintenance côté console : remontée signée
+  `maintenance` (jeton chiffré Fernet via `PHARMACIE_CONSOLE_WRAP` /
+  `CONSOLE_SECRET`), table console `acces_maintenance` (schéma **v9**),
+  `GET /api/officines/{id_public}/maintenance/sante` pour l'opérateur (callback
+  `CONSOLE_URL_OFFICINE`), journaux `maintenance_ouverte` / `maintenance_fermee`
+  — *vérif : `tests/test_maintenance_console.py` (2), console **69 passed**,
+  racine **517 passed***
 - [ ] **SA-18 (issue #69)** Consentement explicite du pharmacien
 - [ ] **SA-19 (issue #70)** Plusieurs officines, sans passe-droit
 - [x] **E78 — SA-20 (issue #71) Suspension et expiration effectives** :

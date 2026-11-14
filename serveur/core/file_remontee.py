@@ -44,6 +44,7 @@ TYPES_ENVOI: tuple[str, ...] = (
     "sauvegarde",
     "audit",
     "mise_a_jour",
+    "maintenance",
 )
 TAILLE_MAX_CHARGE = 64 * 1024  # 64 Ko par ligne, en octets UTF-8.
 CODES_ERREUR: tuple[str, ...] = (
