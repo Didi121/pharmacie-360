@@ -139,7 +139,7 @@ son propre niveau d'accès : menus ET opérations. Liste vide = préréglage du 
 ```bash
 pytest                        # suite de la caisse (515+ tests)
 pip install -r console/requirements.txt
-cd console && pytest -q       # console Super admin (73 tests)
+cd console && pytest -q       # console Super admin (69 tests)
 python -m scripts.demo        # démo du cœur métier (base temporaire)
 python -m scripts.verifier_tui <nom> <mot_de_passe>   # pilotage auto du terminal (serveur lancé)
 ```
