@@ -7,6 +7,21 @@
 
 ---
 
+## Séance du 2026-11-14 — Super admin, ticket SA-21 : opérateurs console
+
+**Ce qui a été fait (SA-21, issue #72)** :
+- `console/securite.py` : `creer_operateur_journalise`, `desactiver_operateur`,
+  protection du dernier actif, écritures `journal_console`.
+- Routes `POST /api/auth/operateurs` et
+  `POST /api/auth/operateurs/{id}/desactivation` (jeton requis).
+- Tests : `console/tests/test_operateurs.py` (+4), `tests/test_operateurs_console_sa21.py` (ROLES + jeton refusé sur la caisse).
+
+**Vérification** : racine **531 passed**, console **73 passed**.
+
+**Base de branche** : `cursor/sa-18-consentement-d63f` (SA-19 non publiée sur le remote au moment du départ).
+
+---
+
 ## Séance du 2026-11-14 — Super admin, ticket SA-19 : plusieurs officines
 
 **Ce qui a été fait (SA-19, issue #70)** :

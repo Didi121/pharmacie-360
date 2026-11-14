@@ -134,6 +134,102 @@ def test_script_creer_operateur(tmp_path):
         conn.close()
 
 
+def _jeton_operateur(client, nom="sambo", mot_de_passe="motdepasse123") -> str:
+    reponse = client.post(
+        "/api/auth/connexion",
+        json={"nom_utilisateur": nom, "mot_de_passe": mot_de_passe},
+    )
+    assert reponse.status_code == 200, reponse.text
+    return reponse.json()["jeton"]
+
+
+def test_sa21_creation_second_operateur_et_journal(client, conn):
+    """SA-21 : un opérateur connecté peut en créer un autre ; journal append-only."""
+    _creer_operateur()
+    jeton = _jeton_operateur(client)
+    creation = client.post(
+        "/api/auth/operateurs",
+        headers={"Authorization": f"Bearer {jeton}"},
+        json={"nom_utilisateur": "collègue", "mot_de_passe": "motdepasse123"},
+    )
+    assert creation.status_code == 200, creation.text
+    assert creation.json()["nom_utilisateur"] == "collègue"
+    assert creation.json()["actif"] is True
+
+    journal = conn.execute(
+        "SELECT operateur, action, cible FROM journal_console "
+        "WHERE action = 'creation_operateur'"
+    ).fetchone()
+    assert journal is not None
+    assert journal["operateur"] == "sambo"
+    assert journal["cible"] == "collègue"
+
+    deuxieme = _jeton_operateur(client, "collègue", "motdepasse123")
+    assert client.get(
+        "/api/auth/moi",
+        headers={"Authorization": f"Bearer {deuxieme}"},
+    ).status_code == 200
+
+
+def test_sa21_desactivation_et_401_apres_jeton(client, conn):
+    """SA-21 : l'opérateur désactivé ne se connecte plus avec son ancien jeton."""
+    admin_id = _creer_operateur()
+    coll_id = securite.creer_operateur(conn, "collègue", "motdepasse123")
+    jeton_admin = _jeton_operateur(client)
+    jeton_coll = _jeton_operateur(client, "collègue", "motdepasse123")
+
+    desactive = client.post(
+        f"/api/auth/operateurs/{coll_id}/desactivation",
+        headers={"Authorization": f"Bearer {jeton_admin}"},
+    )
+    assert desactive.status_code == 200, desactive.text
+    assert desactive.json()["actif"] is False
+
+    journal = conn.execute(
+        "SELECT operateur, action, cible FROM journal_console "
+        "WHERE action = 'desactivation_operateur'"
+    ).fetchone()
+    assert journal is not None
+    assert journal["operateur"] == "sambo"
+    assert journal["cible"] == "collègue"
+
+    assert client.get(
+        "/api/auth/moi",
+        headers={"Authorization": f"Bearer {jeton_coll}"},
+    ).status_code == 401
+
+    connexion = client.post(
+        "/api/auth/connexion",
+        json={"nom_utilisateur": "collègue", "mot_de_passe": "motdepasse123"},
+    )
+    assert connexion.status_code == 401
+    _ = admin_id  # amorçage documenté
+
+
+def test_sa21_dernier_operateur_actif_protege(client, conn):
+    """SA-21 : impossible de désactiver le seul opérateur actif."""
+    admin_id = _creer_operateur()
+    jeton = _jeton_operateur(client)
+    refus = client.post(
+        f"/api/auth/operateurs/{admin_id}/desactivation",
+        headers={"Authorization": f"Bearer {jeton}"},
+    )
+    assert refus.status_code == 400
+    assert "dernier opérateur actif" in refus.json()["detail"]
+    assert conn.execute(
+        "SELECT actif FROM operateurs WHERE id = ?", (admin_id,)
+    ).fetchone()[0] == 1
+
+
+def test_sa21_routes_operateurs_exigent_jeton(client):
+    """SA-21 : création et désactivation refusées sans jeton."""
+    assert client.post(
+        "/api/auth/operateurs",
+        json={"nom_utilisateur": "x", "mot_de_passe": "motdepasse123"},
+    ).status_code == 401
+    assert client.post("/api/auth/operateurs/1/desactivation").status_code == 401
+
+
 def test_script_refuse_secret_court_en_mode_prod(tmp_path):
     base = tmp_path / "console.db"
     resultat = subprocess.run(

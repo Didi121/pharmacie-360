@@ -9,6 +9,16 @@
 
 ## À venir (non publié)
 
+### 0.20.16 — Opérateurs console (2026-11-14)
+- **👤 Plusieurs opérateurs** : `POST /api/auth/operateurs` (jeton requis),
+  `POST /api/auth/operateurs/{id}/desactivation` ; impossible de désactiver le
+  dernier actif ; journal console sur création et désactivation.
+- **🔒 Séparation caisse** : `serveur.core.securite.ROLES` inchangé ; jeton
+  console refusé sur `GET /api/officine`.
+- **🧪 Tests** : `console/tests/test_operateurs.py` (+4 SA-21),
+  `tests/test_operateurs_console_sa21.py` (2). Racine **531 passed**,
+  console **73 passed**.
+
 ### 0.20.15 — Consentement explicite (2026-11-14)
 - **✅ Consentements** : table locale `consentements` (schéma officine **v12**),
   trois catégories `ventes` / `clients` / `prix`, durée 1–30 jours,

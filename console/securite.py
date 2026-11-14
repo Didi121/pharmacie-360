@@ -30,6 +30,10 @@ class NomDejaPris(Exception):
     """Un opérateur porte déjà ce nom."""
 
 
+class DernierOperateurActif(Exception):
+    """Impossible de désactiver le dernier opérateur actif."""
+
+
 def valider_nom_utilisateur(nom_utilisateur: str) -> str:
     nom = nom_utilisateur.strip().lower()
     if not nom:
@@ -64,6 +68,30 @@ def verifier_mot_de_passe(mot_de_passe: str, mot_de_passe_hash: str) -> bool:
         return False
 
 
+def compter_operateurs_actifs(conn: sqlite3.Connection) -> int:
+    """Nombre d'opérateurs dont le compte est actif."""
+    return int(
+        conn.execute(
+            "SELECT COUNT(*) FROM operateurs WHERE actif = 1"
+        ).fetchone()[0]
+    )
+
+
+def _journaliser_operateur(
+    conn: sqlite3.Connection,
+    *,
+    operateur: str,
+    action: str,
+    cible: str | None = None,
+    details: str | None = None,
+) -> None:
+    conn.execute(
+        "INSERT INTO journal_console (operateur, action, cible, details) "
+        "VALUES (?, ?, ?, ?)",
+        (operateur, action, cible, details),
+    )
+
+
 def creer_operateur(
     conn: sqlite3.Connection, nom_utilisateur: str, mot_de_passe: str
 ) -> int:
@@ -81,6 +109,87 @@ def creer_operateur(
         return int(curseur.lastrowid)
     except sqlite3.IntegrityError as exc:
         raise NomDejaPris("Ce nom d'utilisateur existe déjà.") from exc
+
+
+def creer_operateur_journalise(
+    conn: sqlite3.Connection,
+    nom_utilisateur: str,
+    mot_de_passe: str,
+    *,
+    par_operateur: str,
+) -> int:
+    """Crée un opérateur et écrit une ligne dans `journal_console`."""
+    nom_auteur = par_operateur.strip()
+    if not nom_auteur:
+        raise ValueError("L'opérateur auteur est obligatoire.")
+    nom = valider_nom_utilisateur(nom_utilisateur)
+    valider_mot_de_passe(mot_de_passe)
+    hache = hacher_mot_de_passe(mot_de_passe)
+    try:
+        with transaction(conn):
+            curseur = conn.execute(
+                "INSERT INTO operateurs (nom_utilisateur, mot_de_passe_hash) "
+                "VALUES (?, ?)",
+                (nom, hache),
+            )
+            identifiant = int(curseur.lastrowid)
+            _journaliser_operateur(
+                conn,
+                operateur=nom_auteur,
+                action="creation_operateur",
+                cible=nom,
+                details=f"Création de l'opérateur « {nom} ».",
+            )
+    except sqlite3.IntegrityError as exc:
+        raise NomDejaPris("Ce nom d'utilisateur existe déjà.") from exc
+    return identifiant
+
+
+def desactiver_operateur(
+    conn: sqlite3.Connection,
+    operateur_id: int,
+    *,
+    par_operateur: str,
+) -> dict:
+    """Désactive un opérateur ; ses jetons ne passent plus `operateur_courant`."""
+    nom_auteur = par_operateur.strip()
+    if not nom_auteur:
+        raise ValueError("L'opérateur auteur est obligatoire.")
+    ligne = conn.execute(
+        "SELECT id, nom_utilisateur, actif FROM operateurs WHERE id = ?",
+        (operateur_id,),
+    ).fetchone()
+    if ligne is None:
+        raise ValueError(f"Aucun opérateur avec l'identifiant {operateur_id}.")
+    if not ligne["actif"]:
+        return {
+            "id": int(ligne["id"]),
+            "nom_utilisateur": ligne["nom_utilisateur"],
+            "actif": False,
+        }
+    if compter_operateurs_actifs(conn) <= 1:
+        raise DernierOperateurActif(
+            f"Refusé : « {ligne['nom_utilisateur']} » est le dernier opérateur "
+            "actif. Impossible de le désactiver."
+        )
+    with transaction(conn):
+        conn.execute(
+            "UPDATE operateurs SET actif = 0 WHERE id = ?", (operateur_id,)
+        )
+        _journaliser_operateur(
+            conn,
+            operateur=nom_auteur,
+            action="desactivation_operateur",
+            cible=ligne["nom_utilisateur"],
+            details=(
+                f"Désactivation de l'opérateur « {ligne['nom_utilisateur']} »."
+            ),
+        )
+    return {
+        "id": int(ligne["id"]),
+        "nom_utilisateur": ligne["nom_utilisateur"],
+        "actif": False,
+    }
 
 
 def authentifier(

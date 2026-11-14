@@ -16,6 +16,8 @@ uvicorn console.main:app --host 127.0.0.1 --port 8100
 - `GET /api/sante` → `{"etat": "ok", "service": "console"}`
 - `POST /api/auth/connexion` → jeton JWT ou 401 uniforme
 - `GET /api/auth/moi` → opérateur du jeton
+- `POST /api/auth/operateurs` → création d'un second opérateur (jeton requis, SA-21)
+- `POST /api/auth/operateurs/{id}/desactivation` → désactivation (pas le dernier actif)
 
 ## Émettre une licence (SA-07)
 
