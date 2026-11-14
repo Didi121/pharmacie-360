@@ -24,14 +24,22 @@ def taux_ligne(tva_taux: int) -> float:
 
 
 def decomposition_ttc(total_ttc_min: int, taux: float | None = None) -> dict:
-    """Décompose un total TTC en HT / TVA (TVA « en dedans »).
+    """Décompose un total TTC en HT / TVA (TVA « en dedans »), en francs entiers.
 
-    HT = TTC / (1 + taux), TVA = TTC - HT. Arrondis au franc près.
+    HT = arrondi au franc de TTC × 100 / (100 + taux %). La moitié est
+    arrondie vers le haut, comme l'AIB et la TVA des factures fournisseurs
+    (jamais l'arrondi bancaire de ``round`` sur un flottant, qui écarte
+    d'un franc dès qu'un taux explicite tombe juste sur x,5 — par exemple
+    15 FCFA à 20 %). TVA = TTC − HT.
     """
-    taux = config.TVA_TAUX if taux is None else taux
-    if taux <= 0:
+    if taux is None:
+        taux_pourcent = config.TVA_TAUX_POURCENT
+    else:
+        taux_pourcent = int(round(taux * 100))
+    if taux_pourcent <= 0:
         return {"ht_min": total_ttc_min, "tva_min": 0, "ttc_min": total_ttc_min}
-    ht = round(total_ttc_min / (1 + taux))
+    denominateur = 100 + taux_pourcent
+    ht = (total_ttc_min * 100 + denominateur // 2) // denominateur
     return {"ht_min": ht, "tva_min": total_ttc_min - ht, "ttc_min": total_ttc_min}
 
 

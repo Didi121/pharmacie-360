@@ -7,6 +7,20 @@
 
 ---
 
+## Séance du 2026-11-14 — Correctifs évaluation A→R (PR #49)
+
+**Ce qui a été fait** : rebase sur `main` (perf v11, SA-16…) — jour Porto-Novo
+dans l'analyse des ventes, TVA client entière, stock lots dans l'assistant,
+exports CSV protégés, modules sur alertes/péremptions/fournisseurs, hôte client
+absent à la connexion.
+
+**Non tranché** : retour stock annulation, suppression client, TVA fournisseur 0,
+dates UTC à l'affichage, assistant 200 produits.
+
+**Tests** : suite complète après fusion (objectif 515+).
+
+---
+
 ## Séance du 2026-11-14 — Super admin, ticket SA-16 : accès maintenance local
 
 **Ce qui a été fait (SA-16, issue #67)** :

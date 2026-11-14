@@ -9,6 +9,17 @@
 
 ## À venir (non publié)
 
+### 0.20.13 — Correctifs évaluation A→R (2026-11-14)
+- **Analyse des ventes** : période, regroupement par jour et export CSV
+  en jour Africa/Porto-Novo (comme le rapport de caisse).
+- **TVA client** : HT/TVA en francs entiers, moitié vers le haut (fini
+  l'arrondi bancaire sur flottant).
+- **Assistant** : stock = somme des lots, pas la colonne figée.
+- **Exports commande/suggestions** : neutralisation des formules CSV.
+- **Autorisations** : alertes/péremptions (stock ou tableau) ;
+  fournisseurs (fournisseurs, entrées, produits ou commandes).
+- **Connexion** : requête sans client → hôte « inconnu », plus de 500.
+
 ### 0.20.12 — Performance catalogue (2026-11-14)
 - **🔎 Recherche FTS5** : index `medicaments_fts` (nom, code, dosage, forme, DCI)
   avec repli `LIKE` si l'index est absent — schéma **v11**.

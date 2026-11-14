@@ -4,7 +4,7 @@ Gestion de pharmacie **simple, légère, robuste et évolutive** — le successe
 de Cryptoterm : PC (terminal cliquable), téléphone/tablette (web tactile), et un
 assistant IA. Monnaie : **FCFA** par défaut (euro/dollar possibles).
 
-**État (2026-11-14, Porto-Novo)** : phases 0–4 validées · **507** tests verts à la racine · **69** tests dans `console/` · schéma versionné (`PRAGMA user_version` = **11**) · chantiers métier A→R livrés · chantier **Super admin** : tickets **SA-01 à SA-16** codés (licence, console, remontée, paquets signés, mise à jour, suspension effective, accès maintenance local) — suite **SA-17 à SA-21** dans `suivi-progression.md`.
+**État (2026-11-14, Porto-Novo)** : phases 0–4 validées · **515+** tests racine visés après fusion des correctifs A→R · **69** tests dans `console/` · schéma **v11** · chantiers A→R + correctifs évaluation · Super admin **SA-01 à SA-16** livrés — **SA-17 à SA-21** en cours dans `suivi-progression.md`.
 
 > **Reprise du chantier Super admin :** lire `docs/super-admin/PASSATION.md` avant toute issue multi-officines (licence, console, remontée, mise à jour, maintenance).
 
@@ -137,7 +137,7 @@ son propre niveau d'accès : menus ET opérations. Liste vide = préréglage du 
 ## Tests et démonstrations
 
 ```bash
-pytest                        # suite de la caisse (507 tests)
+pytest                        # suite de la caisse (515+ tests)
 pip install -r console/requirements.txt
 cd console && pytest -q       # console Super admin (69 tests)
 python -m scripts.demo        # démo du cœur métier (base temporaire)

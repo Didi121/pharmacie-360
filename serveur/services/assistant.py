@@ -17,7 +17,7 @@ from typing import Protocol
 
 import httpx
 
-from ..core import config
+from ..core import config, stock
 
 
 class Assistant(Protocol):
@@ -33,9 +33,13 @@ def construire_contexte(conn: sqlite3.Connection) -> str:
 
     Aucun prix, aucune donnée personnelle, aucun historique de vente.
     """
+    # Le stock affiché est la somme des lots. La colonne medicaments.stock
+    # n'est plus tenue à jour (entrée, vente, inventaire n'y écrivent plus) :
+    # la lire ici faisait dire à l'assistant le stock d'ouverture, pas le stock réel.
+    stock_lots = stock._stock_lots("medicaments")
     lignes = conn.execute(
-        """
-        SELECT code, nom, stock, seuil_alerte
+        f"""
+        SELECT code, nom, {stock_lots} AS stock, seuil_alerte
         FROM medicaments
         ORDER BY nom COLLATE NOCASE
         LIMIT 200

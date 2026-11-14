@@ -15,6 +15,18 @@ from ...core import licence, securite
 routeur = APIRouter(prefix="/api/auth", tags=["authentification"])
 
 
+def hote_client(requete: Request) -> str:
+    """L'adresse du client pour le compteur anti force-brute.
+
+    Certaines requêtes ASGI n'ont pas de client (``requete.client`` vaut
+    None) : on ne plante pas, on groupe ces tentatives sous « inconnu ».
+    """
+    client = requete.client
+    if client is None or not client.host:
+        return "inconnu"
+    return client.host
+
+
 @routeur.post("/connexion", response_model=schemas.ReponseConnexion)
 def connexion(
     demande: schemas.DemandeConnexion,
@@ -22,7 +34,7 @@ def connexion(
     conn: sqlite3.Connection = Depends(dependances.obtenir_connexion),
 ):
     """Vérifie les identifiants et délivre un jeton valable 12 heures."""
-    cle = f"{demande.nom_utilisateur.strip().lower()}|{requete.client.host}"
+    cle = f"{demande.nom_utilisateur.strip().lower()}|{hote_client(requete)}"
     if securite.trop_de_tentatives(cle):
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,

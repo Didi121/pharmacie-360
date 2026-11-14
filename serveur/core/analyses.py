@@ -15,6 +15,7 @@ import io
 import sqlite3
 from datetime import datetime
 
+from . import horloge
 from .ventes import MODES_PAIEMENT
 
 
@@ -88,10 +89,12 @@ def _filtres_ventes(
 ) -> tuple[str, list[object], int]:
     """Les conditions SQL partagées par les requêtes ventes, + le produit validé.
 
-    Les conditions parlent de la table alias « v » (ventes) et de la colonne
-    cree_le (dates en UTC, comparées par date()). Le produit validé est renvoyé
-    à part : les sommes d'une analyse filtrée par produit ne doivent porter que
-    sur les LIGNES de ce produit (une vente peut mélanger plusieurs articles).
+    Les conditions parlent de la table alias « v » (ventes). Les dates sont
+    stockées en UTC ; le jour de filtre est celui de l'horloge Africa/Porto-Novo
+    (même borne que le rapport de caisse et les statistiques). Le produit
+    validé est renvoyé à part : les sommes d'une analyse filtrée par produit
+    ne doivent porter que sur les LIGNES de ce produit (une vente peut
+    mélanger plusieurs articles).
     """
     debut = _valider_date(debut, "La date de début")
     fin = _valider_date(fin, "La date de fin")
@@ -103,14 +106,16 @@ def _filtres_ventes(
             f"Mode de paiement inconnu : {mode}. "
             f"Modes possibles : {', '.join(MODES_PAIEMENT)}."
         )
+    # +60 minutes : une vente de 23 h 30 UTC est déjà le lendemain à Porto-Novo.
+    modificateur = horloge.modificateur_jour_local()
     conditions: list[str] = []
     parametres: list[object] = []
     if debut:
-        conditions.append("date(v.cree_le) >= ?")
-        parametres.append(debut)
+        conditions.append("date(v.cree_le, ?) >= ?")
+        parametres.extend([modificateur, debut])
     if fin:
-        conditions.append("date(v.cree_le) <= ?")
-        parametres.append(fin)
+        conditions.append("date(v.cree_le, ?) <= ?")
+        parametres.extend([modificateur, fin])
     if mode:
         conditions.append("v.mode_paiement = ?")
         parametres.append(mode)
@@ -213,9 +218,13 @@ def analyser_ventes(
         parametres_agregats,
     ).fetchall()
 
+    # Le regroupement par jour suit la même horloge que les filtres : le
+    # modificateur est le premier paramètre (il apparaît dans le SELECT,
+    # avant le filtre produit et les conditions WHERE).
+    modificateur_jour = horloge.modificateur_jour_local()
     par_jour = conn.execute(
         f"""
-        SELECT date(v.cree_le) AS jour, COUNT(DISTINCT v.id) AS nombre,
+        SELECT date(v.cree_le, ?) AS jour, COUNT(DISTINCT v.id) AS nombre,
                COALESCE(SUM(l.quantite * l.prix_unitaire_min), 0) AS total_min,
                COALESCE(SUM(l.quantite * (l.prix_unitaire_min - l.prix_achat_min)), 0) AS marge_min
         FROM ventes v
@@ -224,7 +233,7 @@ def analyser_ventes(
         GROUP BY jour
         ORDER BY jour
         """,
-        parametres_agregats,
+        (modificateur_jour, *parametres_agregats),
     ).fetchall()
 
     # Avec un filtre produit, ce regroupement ne doit montrer QUE ce produit

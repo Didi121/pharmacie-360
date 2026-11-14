@@ -78,6 +78,44 @@ def test_analyser_ventes_filtre_periode(conn, pharmacien, paracetamol):
     assert [v["id"] for v in analyses.analyser_ventes(conn, debut="2026-11-10")["ventes"]] == [v2["id"]]
 
 
+def test_filtre_periode_suit_le_jour_de_porto_novo(conn, pharmacien, paracetamol):
+    """Une vente de 23 h 30 UTC est déjà le lendemain à Porto-Novo (UTC+1).
+
+    Le rapport de caisse le compte sur le jour local. L'analyse doit faire
+    pareil : filtre de période ET regroupement « par jour ». Avant le
+    correctif, date(cree_le) sans décalage la laissait sur la veille UTC.
+    """
+    vente = ventes.enregistrer_vente(
+        conn, [{"medicament_id": paracetamol, "quantite": 1}], pharmacien
+    )
+    conn.execute(
+        "UPDATE ventes SET cree_le = ? WHERE id = ?",
+        ("2026-01-01 23:30:00", vente["id"]),
+    )
+    conn.commit()
+    veille = analyses.analyser_ventes(conn, debut="2026-01-01", fin="2026-01-01")
+    assert veille["ventes"] == []
+    assert veille["totaux"]["nb_ventes"] == 0
+    jour = analyses.analyser_ventes(conn, debut="2026-01-02", fin="2026-01-02")
+    assert [ligne["id"] for ligne in jour["ventes"]] == [vente["id"]]
+    assert jour["totaux"]["nb_ventes"] == 1
+    assert jour["par_jour"] == [
+        {"jour": "2026-01-02", "nombre": 1, "total_min": 300, "marge_min": 150}
+    ]
+    # Le filtre produit ajoute un paramètre SQL avant ceux de la période :
+    # l'ordre doit rester le bon (sinon la date serait lue comme un identifiant).
+    avec_produit = analyses.analyser_ventes(
+        conn, debut="2026-01-02", fin="2026-01-02", produit_id=paracetamol
+    )
+    assert avec_produit["totaux"]["nb_ventes"] == 1
+    assert avec_produit["par_jour"][0]["jour"] == "2026-01-02"
+    # L'export CSV utilise les mêmes bornes : la veille n'a que l'en-tête.
+    csv_veille = analyses.exporter_ventes_csv(conn, debut="2026-01-01", fin="2026-01-01")
+    assert len(csv_veille.strip().splitlines()) == 1
+    csv_jour = analyses.exporter_ventes_csv(conn, debut="2026-01-02", fin="2026-01-02")
+    assert "2026-01-01 23:30:00" in csv_jour
+
+
 def test_analyser_ventes_filtre_produit(conn, pharmacien, paracetamol):
     sirop = stock.ajouter_medicament(
         conn, code="S1", nom="Sirop toux", prix_achat_min=100, prix_vente_min=1000, stock=20,

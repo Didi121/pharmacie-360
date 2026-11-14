@@ -32,6 +32,27 @@ def test_contexte_sans_prix_ni_donnees_personnelles(conn, pharmacien):
     assert "dr.test" not in contexte      # aucun nom d'utilisateur
 
 
+def test_contexte_lit_le_stock_des_lots_pas_la_colonne_figee(conn, pharmacien):
+    """Après une vente, l'assistant doit voir le stock restant (somme des lots).
+
+    La colonne medicaments.stock reste au stock d'ouverture : les entrées,
+    ventes et inventaires n'y écrivent plus. La lire envoyait un stock faux
+    au modèle.
+    """
+    from serveur.core import ventes
+
+    identifiant = stock.ajouter_medicament(
+        conn, code="CIP-LOT", nom="Ibuprofène", prix_achat_min=100,
+        prix_vente_min=250, stock=10, seuil_alerte=2, utilisateur_id=pharmacien,
+    )
+    ventes.enregistrer_vente(
+        conn, [{"medicament_id": identifiant, "quantite": 4}], pharmacien
+    )
+    contexte = assistant.construire_contexte(conn)
+    assert "stock 6" in contexte
+    assert "stock 10" not in contexte
+
+
 def test_assistant_inactif():
     """Sans configuration, la réponse explique comment activer le modèle."""
     reponse = asyncio.run(assistant.AssistantInactif().repondre("bonjour", ""))

@@ -23,6 +23,22 @@ def test_taux_ligne_exonere_et_taux_explicites():
     assert ventes.taux_ligne(0) == 0.0
 
 
+def test_decomposition_ttc_arrondit_au_franc_sans_flottant():
+    """L'arrondi monétaire est entier, moitié vers le haut.
+
+    15 FCFA à 20 % tombe juste sur x,5. L'ancien calcul (round Python sur un
+    flottant) arrondissait au pair et donnait un HT de 12 au lieu de 13.
+    Le cas courant 18 % (600 FCFA → HT 508) ne change pas.
+    """
+    classique = ventes.decomposition_ttc(600, 0.18)
+    assert classique == {"ht_min": 508, "tva_min": 92, "ttc_min": 600}
+    juste = ventes.decomposition_ttc(15, 0.20)
+    assert juste == {"ht_min": 13, "tva_min": 2, "ttc_min": 15}
+    exonere = ventes.decomposition_ttc(15, 0.0)
+    assert exonere["tva_min"] == 0
+    assert exonere["ht_min"] == 15
+
+
 def test_defaut_medicament_neuf_exonere(conn, pharmacien):
     """Un médicament ajouté sans taux est exonéré (-1), pas taxé à 18 %."""
     identifiant = stock.ajouter_medicament(

@@ -63,11 +63,15 @@ def detail_medicament(
 
 @routeur.get("/alertes")
 def alertes(
-    utilisateur: dict = Depends(dependances.utilisateur_courant),
+    utilisateur: dict = Depends(dependances.exiger_un_module("stock", "tableau")),
     conn: sqlite3.Connection = Depends(dependances.obtenir_connexion),
 ):
     """Les médicaments au seuil d'alerte ou en dessous (prix d'achat masqué
-    sans la permission « voir_prix_achat »)."""
+    sans la permission « voir_prix_achat »).
+
+    Module « stock » ou « tableau » : le comptoir et le tableau de bord.
+    Un compte réduit aux autres menus ne lit plus le stock par cette route.
+    """
     return analyses.masquer_couts(
         stock.lister_alertes(conn), permissions=utilisateur.get("permissions")
     )
@@ -75,7 +79,7 @@ def alertes(
 
 @routeur.get("/peremptions")
 def peremptions(
-    utilisateur: dict = Depends(dependances.utilisateur_courant),
+    utilisateur: dict = Depends(dependances.exiger_un_module("stock", "tableau")),
     conn: sqlite3.Connection = Depends(dependances.obtenir_connexion),
 ):
     """Les médicaments périmés ou proches de la péremption (90 jours).

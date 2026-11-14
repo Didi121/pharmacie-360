@@ -13,9 +13,16 @@ routeur = APIRouter(prefix="/api", tags=["partenaires"])
 
 @routeur.get("/fournisseurs")
 def lister_fournisseurs(
-    _utilisateur: dict = Depends(dependances.utilisateur_courant),
+    _utilisateur: dict = Depends(dependances.exiger_un_module(
+        "fournisseurs", "entrees", "produits", "commandes",
+    )),
     conn: sqlite3.Connection = Depends(dependances.obtenir_connexion),
 ):
+    """Fiches fournisseurs (téléphone, e-mail, IFU).
+
+    Réservé aux écrans qui en ont besoin : fournisseurs, entrées, produits,
+    commandes. Un compte de caisse seule ne les lit plus.
+    """
     return partenaires.lister_fournisseurs(conn)
 
 

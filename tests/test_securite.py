@@ -1,7 +1,35 @@
 """Tests de la sécurité (SEC-01 à SEC-10) — voir plan-tests.md."""
 import pytest
+from starlette.requests import Request
 
+from serveur.api.routes.auth import hote_client
 from serveur.core import securite
+
+
+def test_hote_client_absent_ne_plante_pas():
+    """Une requête sans adresse client ne doit pas lever AttributeError.
+
+    Le compteur anti force-brute lit l'hôte. Certaines requêtes ASGI n'en
+    ont pas : on les groupe sous « inconnu » au lieu d'une erreur 500.
+    """
+    def _requete(client):
+        return Request({
+            "type": "http",
+            "asgi": {"version": "3.0"},
+            "http_version": "1.1",
+            "method": "POST",
+            "scheme": "http",
+            "path": "/api/auth/connexion",
+            "raw_path": b"/api/auth/connexion",
+            "query_string": b"",
+            "headers": [],
+            "client": client,
+            "server": ("test", 80),
+        })
+
+    assert hote_client(_requete(None)) == "inconnu"
+    assert hote_client(_requete(("", 0))) == "inconnu"
+    assert hote_client(_requete(("127.0.0.1", 50000))) == "127.0.0.1"
 
 
 # SEC-01 : le mot de passe n'apparaît jamais en clair dans la base.
