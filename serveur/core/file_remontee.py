@@ -27,6 +27,7 @@ from datetime import date, datetime, timedelta, timezone
 
 import httpx
 
+from partage.politique_audit import LISTE_BLANCHE_AUDIT
 from . import cles, config, consentements, licence, officine, signature
 from .base_donnees import transaction
 from .securite import journaliser_sans_commit
@@ -58,34 +59,7 @@ CODES_ERREUR: tuple[str, ...] = (
 )
 CODE_CHARGE_TROP_GROSSE = "charge_trop_grosse"
 
-# Liste blanche exacte du plan §8.1 : seules ces actions d'audit partent vers
-# la console sans consentement explicite. Aucune vente, aucun client, aucun
-# prix, aucune ligne du registre des stupéfiants.
-LISTE_BLANCHE_AUDIT: tuple[str, ...] = (
-    "connexion",
-    "deconnexion",
-    "creation_compte",
-    "definition_modules",
-    "definition_permissions",
-    "activation_compte",
-    "desactivation_compte",
-    "changement_mot_de_passe",
-    "reinitialisation_mot_de_passe",
-    "ajout_forme",
-    "identite_officine",
-    "licence_enregistree",
-    "licence_activee",
-    "licence_suspendue",
-    "sauvegarde",
-    "mise_a_jour_demarree",
-    "mise_a_jour_reussie",
-    "mise_a_jour_echec",
-    "mise_a_jour_retour_arriere",
-    "ouverture_acces_maintenance",
-    "fermeture_acces_maintenance",
-    "consentement_accorde",
-    "consentement_revoque",
-)
+# Liste blanche : ``partage.politique_audit`` (même tuple côté console).
 
 # Délais de réessai après un échec (en secondes). Le i-ème échec utilise
 # DELAIS_REESSAI[min(i - 1, len(...) - 1)] : 30 s, 2 min, 10 min, 1 h, 6 h.

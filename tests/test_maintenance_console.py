@@ -224,3 +224,132 @@ def test_remontee_ouverture_et_sante_operateur(
         json={"lignes": [], "mode_paiement": "especes"},
     )
     assert vente.status_code == 403
+    export = client.get(
+        "/api/export/ventes",
+        headers={"Authorization": f"Maintenance {jeton_maint}"},
+    )
+    assert export.status_code == 403
+
+    actions_officine = {
+        ligne["action"]
+        for ligne in conn.execute(
+            "SELECT action FROM journal WHERE action LIKE '%acces_maintenance'"
+        )
+    }
+    assert "ouverture_acces_maintenance" in actions_officine
+
+    conn_c = console_base.connexion()
+    try:
+        actions_console = {
+            ligne["action"]
+            for ligne in conn_c.execute(
+                "SELECT action FROM journal_console WHERE action LIKE 'maintenance_%'"
+            )
+        }
+    finally:
+        conn_c.close()
+    assert "maintenance_ouverte" in actions_console
+
+    fermeture = client.post(
+        "/api/maintenance/acces/fermer",
+        headers={"Authorization": f"Bearer {jeton}"},
+        json={},
+    )
+    assert fermeture.status_code == 200, fermeture.text
+    assert file_remontee.envoyer_file(conn)["envoyees"] >= 1
+
+    actions_officine = {
+        ligne["action"]
+        for ligne in conn.execute(
+            "SELECT action FROM journal WHERE action LIKE '%acces_maintenance'"
+        )
+    }
+    assert "fermeture_acces_maintenance" in actions_officine
+    conn_c = console_base.connexion()
+    try:
+        actions_console = {
+            ligne["action"]
+            for ligne in conn_c.execute("SELECT action FROM journal_console")
+        }
+        off = console_parc.obtenir_officine(conn_c, ID_PUBLIC)
+        assert maintenance_console.jeton_actif(conn_c, int(off["id"])) is None
+    finally:
+        conn_c.close()
+    assert "maintenance_fermee" in actions_console
+
+
+def test_expiration_annonce_la_fermeture(
+    client, conn, console_app, console_client, monkeypatch
+):
+    from datetime import datetime, timedelta, timezone
+
+    from serveur.core import acces_maintenance
+
+    monkeypatch.setattr(
+        file_remontee, "httpx", type("H", (), {"Client": console_client})
+    )
+    cle_pub_console = console_cles.cle_publique_base64()
+    from serveur.core import cles
+
+    cle_pub_off = cles.encoder_cle_publique(
+        cles.charger_ou_creer_cle_privee().public_key()
+    )
+    conn_c = console_base.connexion()
+    try:
+        _preparer_console(conn_c, cle_pub_off)
+    finally:
+        conn_c.close()
+    _preparer_officine(conn, cle_pub_console)
+
+    debut = datetime(2026, 11, 14, 8, 0, tzinfo=timezone.utc)
+    acces_maintenance.fixer_horloge(lambda: debut)
+    jeton = client.post(
+        "/api/auth/connexion",
+        json={"nom_utilisateur": "dr.sa17", "mot_de_passe": "motdepasse123"},
+    ).json()["jeton"]
+    ouverture = client.post(
+        "/api/maintenance/acces",
+        headers={"Authorization": f"Bearer {jeton}"},
+        json={"motif": MOTIF, "duree_minutes": 30},
+    )
+    assert ouverture.status_code == 200, ouverture.text
+    jeton_maint = ouverture.json()["jeton"]
+    file_remontee.envoyer_file(conn)
+
+    acces_maintenance.fixer_horloge(lambda: debut + timedelta(minutes=31))
+    refuse = client.get(
+        "/api/maintenance/sante",
+        headers={"Authorization": f"Maintenance {jeton_maint}"},
+    )
+    assert refuse.status_code == 401
+    file_remontee.envoyer_file(conn)
+    acces_maintenance.reinitialiser_horloge()
+
+    conn_c = console_base.connexion()
+    try:
+        actions = {
+            ligne["action"]
+            for ligne in conn_c.execute("SELECT action FROM journal_console")
+        }
+        off = console_parc.obtenir_officine(conn_c, ID_PUBLIC)
+        assert maintenance_console.jeton_actif(conn_c, int(off["id"])) is None
+    finally:
+        conn_c.close()
+    assert "maintenance_fermee" in actions
+
+
+def test_wrap_absent_refuse_avant_ouverture(client, conn, monkeypatch):
+    monkeypatch.delenv("PHARMACIE_CONSOLE_WRAP", raising=False)
+    cle_pub_console = console_cles.cle_publique_base64()
+    _preparer_officine(conn, cle_pub_console)
+    jeton = client.post(
+        "/api/auth/connexion",
+        json={"nom_utilisateur": "dr.sa17", "mot_de_passe": "motdepasse123"},
+    ).json()["jeton"]
+    reponse = client.post(
+        "/api/maintenance/acces",
+        headers={"Authorization": f"Bearer {jeton}"},
+        json={"motif": MOTIF, "duree_minutes": 30},
+    )
+    assert reponse.status_code == 400, reponse.text
+    assert conn.execute("SELECT COUNT(*) FROM acces_maintenance").fetchone()[0] == 0

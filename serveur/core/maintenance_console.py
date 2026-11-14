@@ -11,28 +11,39 @@ import os
 import sqlite3
 import uuid
 
-from cryptography.fernet import Fernet, InvalidToken
+from cryptography.fernet import Fernet
 
 from . import config, file_remontee, officine
 from .base_donnees import transaction
 
 
-def _cle_fernet() -> Fernet | None:
+LONGUEUR_MIN_SECRET = 32
+
+
+class SecretPartageInvalide(Exception):
+    """``PHARMACIE_CONSOLE_WRAP`` absent ou trop court pour chiffrer le jeton."""
+
+
+def verifier_secret_partage() -> None:
+    """Exige la même longueur minimale que ``CONSOLE_SECRET`` (32 caractères)."""
     brut = os.getenv("PHARMACIE_CONSOLE_WRAP", "").strip()
-    if len(brut) < 16:
-        return None
+    if len(brut) < LONGUEUR_MIN_SECRET:
+        raise SecretPartageInvalide(
+            "PHARMACIE_CONSOLE_WRAP doit faire au moins 32 caractères "
+            "et être identique à CONSOLE_SECRET."
+        )
+
+
+def _cle_fernet() -> Fernet:
+    verifier_secret_partage()
+    brut = os.getenv("PHARMACIE_CONSOLE_WRAP", "").strip()
     cle = base64.urlsafe_b64encode(hashlib.sha256(brut.encode("utf-8")).digest())
     return Fernet(cle)
 
 
 def chiffrer_jeton(jeton: str) -> str:
     """Chiffre le jeton pour la remontée ; lève si le secret partagé manque."""
-    fernet = _cle_fernet()
-    if fernet is None:
-        raise RuntimeError(
-            "PHARMACIE_CONSOLE_WRAP est requis pour pousser le jeton à la console."
-        )
-    return fernet.encrypt(jeton.encode("utf-8")).decode("ascii")
+    return _cle_fernet().encrypt(jeton.encode("utf-8")).decode("ascii")
 
 
 def empiler_annonce(

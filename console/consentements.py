@@ -4,53 +4,12 @@ from __future__ import annotations
 import sqlite3
 from datetime import datetime, timezone
 
-from .base_donnees import transaction
-
-CATEGORIES: tuple[str, ...] = ("ventes", "clients", "prix")
-ACTIONS_VENTES: tuple[str, ...] = ("vente", "annulation_vente")
-ACTIONS_CLIENTS: tuple[str, ...] = ("ajout_client", "suppression_client")
-
-LISTE_BLANCHE_AUDIT: tuple[str, ...] = (
-    "connexion",
-    "deconnexion",
-    "creation_compte",
-    "definition_modules",
-    "definition_permissions",
-    "activation_compte",
-    "desactivation_compte",
-    "changement_mot_de_passe",
-    "reinitialisation_mot_de_passe",
-    "ajout_forme",
-    "identite_officine",
-    "licence_enregistree",
-    "licence_activee",
-    "licence_suspendue",
-    "sauvegarde",
-    "mise_a_jour_demarree",
-    "mise_a_jour_reussie",
-    "mise_a_jour_echec",
-    "mise_a_jour_retour_arriere",
-    "ouverture_acces_maintenance",
-    "fermeture_acces_maintenance",
-    "consentement_accorde",
-    "consentement_revoque",
+from partage.politique_audit import (
+    CATEGORIES,
+    LISTE_BLANCHE_AUDIT,
+    categorie_pour_action as categorie_requise,
 )
-
-
-def details_contient_prix(details: str) -> bool:
-    texte = (details or "").lower()
-    return "prix de vente" in texte or "prix d'achat" in texte
-
-
-def categorie_requise(action: str, details: str) -> str | None:
-    """Catégorie exigée pour accepter une copie d'audit, ou ``None`` si libre."""
-    if action in ACTIONS_VENTES:
-        return "ventes"
-    if action in ACTIONS_CLIENTS:
-        return "clients"
-    if action == "modification_medicament" and details_contient_prix(details):
-        return "prix"
-    return None
+from .base_donnees import transaction
 
 
 def _ligne_active(
@@ -73,12 +32,15 @@ def _ligne_active(
     ).fetchall()
     for ligne in lignes:
         try:
+            debut = datetime.strptime(
+                str(ligne["debut_le"]), "%Y-%m-%d %H:%M:%S"
+            ).replace(tzinfo=timezone.utc)
             fin = datetime.strptime(
                 str(ligne["fin_le"]), "%Y-%m-%d %H:%M:%S"
             ).replace(tzinfo=timezone.utc)
         except ValueError:
             continue
-        if reference < fin:
+        if debut <= reference < fin:
             return ligne
     return None
 

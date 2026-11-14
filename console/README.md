@@ -19,6 +19,16 @@ uvicorn console.main:app --host 127.0.0.1 --port 8100
 - `POST /api/auth/operateurs` → création d'un second opérateur (jeton requis, SA-21)
 - `POST /api/auth/operateurs/{id}/desactivation` → désactivation (pas le dernier actif)
 
+## Maintenance à distance (SA-17)
+
+L'opérateur ne peut pas ouvrir l'accès. Le pharmacien le fait sur la caisse ;
+la console reçoit une remontée signée et rappelle la caisse déjà joignable
+(`CONSOLE_URL_OFFICINE`, souvent l'adresse Tailscale). Aucun port nouveau.
+
+`PHARMACIE_CONSOLE_WRAP` (caisse) et `CONSOLE_SECRET` (console) doivent être
+**la même chaîne, 32 caractères minimum** : le jeton de maintenance voyage
+chiffré (Fernet) et n'est pas écrit dans les journaux.
+
 ## Émettre une licence (SA-07)
 
 ```bash
