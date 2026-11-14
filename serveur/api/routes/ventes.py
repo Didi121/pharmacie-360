@@ -6,7 +6,7 @@ import sqlite3
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 
 from .. import dependances, schemas
-from ...core import analyses, ventes
+from ...core import analyses, licence, ventes
 
 routeur = APIRouter(prefix="/api", tags=["ventes"])
 
@@ -41,6 +41,10 @@ def enregistrer(
         return analyses.masquer_couts(
             resultat, permissions=utilisateur.get("permissions", [])
         )
+    except licence.VenteBloquee as exc:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, detail=str(exc)
+        ) from exc
     except ventes.ErreurControle as exc:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN, detail=str(exc)

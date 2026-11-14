@@ -7,6 +7,56 @@
 
 ---
 
+## Séance du 2026-11-14 — Super admin, ticket SA-20 : suspension et expiration effectives
+
+**Ce qui a été fait (SA-20, issue #71)** :
+- `serveur/core/licence.py` : règle de vente unique (`etat_vente`,
+  `vente_autorisee`, `verifier_vente`) — statut `active`, expiration jugée
+  avec l'horloge Porto-Novo, grâce de 14 jours après la dernière confirmation
+  console, bandeau 7 jours et messages français.
+- `serveur/core/ventes.py` + `serveur/api/routes/ventes.py` : contrôle **avant**
+  la transaction ; refus **403** sans écrire vente, stock ni journal.
+- `serveur/core/file_remontee.py` : envoi maintenu pour une licence
+  `suspendue` ou `expiree`, application du bloc `licence` de la réponse signée
+  (statut, formule, expiration, `verifiee_le`) et journalisation des
+  changements.
+- `console/parc.py` + `console/routes/officines.py` : `suspendre_licence` et
+  `retablir_licence` avec motif obligatoire, journal
+  `licence_suspendue` / `licence_retablie`, routes
+  `POST /api/officines/{id_public}/licence/suspendre` et `.../retablir`.
+- `console/routes/remontees.py` : accepte les remontées d'une licence
+  suspendue ou expirée et renvoie son état dans la réponse signée.
+- `serveur/api/routes/officine.py`, `serveur/api/routes/auth.py`,
+  `serveur/api/schemas.py` : état de licence dans la santé authentifiée et la
+  réponse de connexion.
+- `serveur/web/` : bandeau `#bandeau-licence` (HTML, style, affichage JS).
+- `serveur/core/securite.py` : message « Connexion refusée : nom d'utilisateur
+  ou mot de passe incorrect. », distinct de la session expirée.
+- Tests : `tests/test_licence_effective.py` (14),
+  `console/tests/test_licence_effective.py` (5) et 2 tests d'intégration dans
+  `tests/test_remontee_envoi.py`.
+
+**Décisions prises** :
+- Une licence suspendue ou expirée **continue d'envoyer** ses remontées
+  techniques : c'est le seul canal qui peut annoncer son rétablissement. Le
+  bloc `licence` de la réponse signée fait foi.
+- Le refus de vente est prononcé avant l'ouverture de la transaction : un
+  refus ne laisse aucune trace métier.
+- `en_attente` et URL console vide ne bloquent jamais, y compris après
+  activation : le développement local et les tests restent indépendants.
+
+**Problèmes rencontrés et solutions** :
+- Le premier test d'intégration posait la licence locale avant l'identité de
+  l'officine ; l'ordre a été corrigé (identité, licence, puis console).
+- Les comptes et produits de test étaient réutilisés entre deux ventes ;
+  chaque tentative utilise désormais un suffixe unique.
+
+**Vérification** : console **69 passed**, suite racine **477 passed**.
+
+**Suite** : SA-16 (#67), sauf nouvelle priorité. SA-19 (#70) reste ouvert.
+
+---
+
 ## Séance du 2026-11-13 — Super admin, ticket SA-15 : compte-rendu de mise à jour
 
 **Ce qui a été fait (SA-15, issue #66)** :

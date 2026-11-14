@@ -78,8 +78,22 @@ def lire_licence(
     _autorise: dict = Depends(dependances.exiger_permission("gerer_acces")),
     conn: sqlite3.Connection = Depends(dependances.obtenir_connexion),
 ):
-    """La licence locale (statut `absente` avant la première clé)."""
-    return licence.lire_licence(conn) or _licence_absente()
+    """La licence locale (statut `absente` avant la première clé).
+
+    Les champs calculés ``jours_restants`` et ``avertissement`` alimentent le
+    bandeau des sept derniers jours ; ils ne modifient jamais la base.
+    """
+    donnees = licence.lire_licence(conn) or _licence_absente()
+    etat = licence.avertissement_licence(conn)
+    if etat is not None:
+        donnees.update(
+            {
+                "statut": etat["statut"],
+                "jours_restants": etat["jours_restants"],
+                "avertissement": etat["avertissement"],
+            }
+        )
+    return donnees
 
 
 @routeur.post("/officine/licence")
@@ -170,4 +184,6 @@ def lire_sante(
     La route publique `GET /api/sante` reste inchangée : ces mesures détaillées
     ne sont visibles qu'avec la permission `gerer_acces`.
     """
-    return sante.enregistrer_instantane(conn)
+    instantane = sante.enregistrer_instantane(conn)
+    instantane["licence"] = licence.avertissement_licence(conn)
+    return instantane

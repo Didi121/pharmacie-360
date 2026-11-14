@@ -9,6 +9,32 @@
 
 ## À venir (non publié)
 
+### 0.20.10 — Suspension et expiration effectives (2026-11-14)
+- **🔒 Ventes bloquées, rien d'autre** : une licence `suspendue` ou `expiree`
+  (date Porto-Novo atteinte) refuse les **nouvelles ventes** avec un message
+  français (403), avant toute transaction : ni vente, ni stock, ni journal
+  écrits. La lecture du stock, la sauvegarde et la connexion restent possibles.
+  Sans `PHARMACIE_CONSOLE_URL`, ou avant la première activation
+  (`en_attente`), rien ne change.
+- **⏳ Grâce de 14 jours** : après une activation, si la console n'a pas
+  confirmé la licence depuis plus de 14 jours, les nouvelles ventes sont
+  refusées à leur tour.
+- **🔔 Bandeau 7 jours** : la connexion et la santé authentifiée annoncent
+  `expire_le`, les jours restants et un avertissement dans les sept derniers
+  jours ; une licence échue ou suspendue affiche son message.
+- **🖥️ Console** : boutons « Suspendre » / « Rétablir » avec motif obligatoire,
+  journalisés (`licence_suspendue`, `licence_retablie`). La réponse signée des
+  remontées porte désormais l'état de licence ; l'officine l'applique à chaque
+  échange et continue d'envoyer même suspendue, afin de recevoir son
+  rétablissement.
+- **🔑 Connexion** : le refus d'identifiants dit « Connexion refusée : nom
+  d'utilisateur ou mot de passe incorrect. », distinct du message de session
+  expirée.
+- **🧪 Tests** : `tests/test_licence_effective.py` (14),
+  `console/tests/test_licence_effective.py` (5), suspension/rétablissement
+  intégrés dans `tests/test_remontee_envoi.py`. Console **69 passed**, racine
+  **477 passed**.
+
 ### 0.20.9 — Compte-rendu de mise à jour (2026-11-13)
 - **📤 File locale** : les événements `mise_a_jour` sont envoyés avec les
   remontées signées, sans appel réseau si la console n'est pas configurée.

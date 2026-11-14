@@ -627,5 +627,19 @@ premier ticket ouvert et non bloqué, une branche et une PR par ticket, sans mer
 - [ ] **SA-17 (issue #68)** Maintenance côté console
 - [ ] **SA-18 (issue #69)** Consentement explicite du pharmacien
 - [ ] **SA-19 (issue #70)** Plusieurs officines, sans passe-droit
-- [ ] **SA-20 (issue #71)** Suspension et expiration effectives
+- [x] **E78 — SA-20 (issue #71) Suspension et expiration effectives** :
+  `serveur/core/licence.py` applique la règle de vente (statut `active`,
+  expiration Porto-Novo, grâce de 14 jours après la dernière confirmation) et
+  produit le bandeau des 7 derniers jours ; un refus **403** en français
+  intervient avant toute transaction, sans écrire vente, stock ni journal ;
+  lecture, sauvegarde et connexion restent ouvertes. Console : boutons
+  « Suspendre » / « Rétablir » avec motif obligatoire et journal
+  `licence_suspendue` / `licence_retablie` ; la réponse signée porte le bloc
+  `licence`, que l'officine applique à chaque échange — une licence suspendue
+  ou expirée continue donc d'envoyer pour recevoir son rétablissement. Message
+  de connexion refusée distingué d'une session expirée — *vérif :
+  `tests/test_licence_effective.py` (14 tests),
+  `console/tests/test_licence_effective.py` (5 tests) et 2 tests
+  d'intégration dans `tests/test_remontee_envoi.py`, console **69 passed**,
+  racine **477 passed***
 - [ ] **SA-21 (issue #72)** Opérateurs Super admin

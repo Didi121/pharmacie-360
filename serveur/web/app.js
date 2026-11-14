@@ -234,11 +234,20 @@ async function seConnecter(evenement) {
     $("vue-app").classList.remove("cache");
     $("champ-mot-de-passe").value = "";
     afficherOperateur();
+    afficherBandeauLicence(donnees.licence);
     appliquerNavigation();
     afficherToast("Connecté : " + donnees.nom_utilisateur + " (" + donnees.role + ")");
   } catch (erreur) {
     $("erreur-connexion").textContent = erreur.message;
   }
+}
+
+function afficherBandeauLicence(licence) {
+  const bandeau = $("bandeau-licence");
+  if (!bandeau) return;
+  const texte = licence && licence.avertissement ? licence.avertissement : "";
+  bandeau.textContent = texte;
+  bandeau.classList.toggle("cache", !texte);
 }
 
 function afficherOperateur() {
@@ -255,6 +264,7 @@ function deconnecter() {
   sessionStorage.removeItem("pharmacie_jeton");
   $("vue-app").classList.add("cache");
   $("vue-connexion").classList.remove("cache");
+  afficherBandeauLicence(null);
   afficherOperateur();
   // La déconnexion révoque la session CÔTÉ SERVEUR : le jeton, même copié,
   // est refusé à la prochaine requête. L'appel est envoyé sans attendre (si
@@ -1795,6 +1805,7 @@ async function chargerLicence(force = false) {
   if (licenceChargee && !force) return;
   try {
     const l = await api("/officine/licence");
+    afficherBandeauLicence(l);
     if (!l.apercu || l.statut === "absente") {
       $("l-etat").textContent = "Aucune clé enregistrée.";
     } else {

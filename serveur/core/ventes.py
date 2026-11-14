@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import sqlite3
 
-from . import config, facturation, horloge, partenaires, registre, stock
+from . import config, facturation, horloge, licence, partenaires, registre, stock
 from .base_donnees import transaction
 from .securite import journaliser_sans_commit
 
@@ -72,6 +72,10 @@ def enregistrer_vente(
     ligne de registre ne s'écrit pas, la vente n'existe pas et le stock ne
     bouge pas.
     """
+    # La licence est vérifiée AVANT la transaction : un refus ne doit écrire
+    # ni vente, ni ligne de vente, ni mouvement de stock, ni ligne de journal.
+    licence.verifier_vente(conn)
+
     if not lignes:
         raise ErreurVente("Le panier est vide.")
     if mode_paiement not in MODES_PAIEMENT:

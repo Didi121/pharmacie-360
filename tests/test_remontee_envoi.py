@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+import uuid
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -31,6 +32,7 @@ from serveur.core import (
     sante,
     sauvegardes,
     securite,
+    stock,
 )
 from serveur.main import app
 
@@ -403,6 +405,142 @@ def test_charge_sauvegarde_ne_contient_pas_de_chemin_absolu(
         assert charge["fichier"] == "sauvegarde.db"
     finally:
         conn_console.close()
+
+
+def _activer_licence_avec_console(
+    conn: sqlite3.Connection,
+    *,
+    id_public: str,
+    statut_console: str = "active",
+) -> None:
+    """Prépare l'officine locale et la console, puis active la licence."""
+    cle_publique_console = console_cles.cle_publique_base64()
+    cle_privee_officine = cles.charger_ou_creer_cle_privee()
+    cle_publique_officine = cles.encoder_cle_publique(
+        cle_privee_officine.public_key()
+    )
+
+    _preparer_officine_locale(conn, id_public, cle_publique_console)
+    _licence_active(conn)
+
+    conn_console = console_base.connexion()
+    try:
+        _preparer_console(conn_console, cle_publique_officine, id_public)
+        if statut_console != "active":
+            officine_console = console_parc.obtenir_officine(
+                conn_console, id_public
+            )
+            assert officine_console is not None
+            console_parc.suspendre_licence(
+                conn_console,
+                int(officine_console["id"]),
+                motif="Test d'intégration",
+                operateur="admin",
+            )
+    finally:
+        conn_console.close()
+
+
+def _vendre(client, conn: sqlite3.Connection) -> int:
+    """Crée un compte et un produit, puis tente une vente via l'API."""
+    suffixe = uuid.uuid4().hex[:8]
+    nom = f"dr.licence{suffixe}"
+    utilisateur_id = securite.creer_utilisateur(
+        conn, nom, "motdepasse123", "pharmacien"
+    )
+    produit_id = stock.ajouter_medicament(
+        conn,
+        code=f"LIC-INT-{suffixe}",
+        nom="Produit Licence",
+        prix_vente_min=500,
+        stock=5,
+        utilisateur_id=utilisateur_id,
+    )
+    connexion = client.post(
+        "/api/auth/connexion",
+        json={"nom_utilisateur": nom, "mot_de_passe": "motdepasse123"},
+    )
+    assert connexion.status_code == 200, connexion.text
+    return client.post(
+        "/api/ventes",
+        headers={"Authorization": f"Bearer {connexion.json()['jeton']}"},
+        json={"lignes": [{"medicament_id": produit_id, "quantite": 1}]},
+    ).status_code
+
+
+def test_la_reponse_signee_met_a_jour_verifiee_le(
+    client, conn, console_app, console_client, monkeypatch
+):
+    monkeypatch.setattr(
+        file_remontee, "httpx", type("H", (), {"Client": console_client})
+    )
+    id_public = "88888888-8888-4888-8888-888888888888"
+    _activer_licence_avec_console(conn, id_public=id_public)
+
+    avant = licence.lire_licence(conn)
+    assert avant is not None and avant["verifiee_le"] == ""
+    sante.enregistrer_instantane(conn)
+    assert file_remontee.envoyer_file(conn)["envoyees"] == 1
+
+    apres = licence.lire_licence(conn)
+    assert apres is not None
+    assert apres["statut"] == "active"
+    assert apres["verifiee_le"] != ""
+
+
+def test_suspension_puis_retablissement_par_la_console(
+    client, conn, console_app, console_client, monkeypatch
+):
+    monkeypatch.setattr(
+        file_remontee, "httpx", type("H", (), {"Client": console_client})
+    )
+    id_public = "99999999-9999-4999-8999-999999999999"
+    _activer_licence_avec_console(conn, id_public=id_public)
+
+    # Premier échange : la console confirme la licence active.
+    sante.enregistrer_instantane(conn)
+    assert file_remontee.envoyer_file(conn)["envoyees"] == 1
+    assert licence.lire_licence(conn)["statut"] == "active"
+    assert _vendre(client, conn) == 201
+
+    # La console suspend ; le prochain échange met la licence locale à jour.
+    conn_console = console_base.connexion()
+    try:
+        officine_console = console_parc.obtenir_officine(conn_console, id_public)
+        assert officine_console is not None
+        console_parc.suspendre_licence(
+            conn_console,
+            int(officine_console["id"]),
+            motif="Impayé",
+            operateur="admin",
+        )
+    finally:
+        conn_console.close()
+
+    sante.enregistrer_instantane(conn)
+    assert file_remontee.envoyer_file(conn)["envoyees"] == 1
+    assert licence.lire_licence(conn)["statut"] == "suspendue"
+    assert _vendre(client, conn) == 403
+
+    # La console rétablit ; même suspendue localement, l'officine continue
+    # d'envoyer pour recevoir l'annonce signée.
+    conn_console = console_base.connexion()
+    try:
+        officine_console = console_parc.obtenir_officine(conn_console, id_public)
+        assert officine_console is not None
+        console_parc.retablir_licence(
+            conn_console,
+            int(officine_console["id"]),
+            motif="Paiement reçu",
+            operateur="admin",
+        )
+    finally:
+        conn_console.close()
+
+    sante.enregistrer_instantane(conn)
+    assert file_remontee.envoyer_file(conn)["envoyees"] == 1
+    assert licence.lire_licence(conn)["statut"] == "active"
+    assert _vendre(client, conn) == 201
 
 
 def test_vente_ne_declenche_pas_l_envoi(client, conn):

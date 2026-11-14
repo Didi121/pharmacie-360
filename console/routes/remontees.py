@@ -193,7 +193,11 @@ async def recevoir_remontee(
             detail=MESSAGE_401,
         )
 
-    if parc.licence_pour_officine(conn, officine["id"]) is None:
+    # Une licence suspendue ou expirée continue de recevoir les remontées
+    # techniques : la réponse signée porte l'état, que l'officine applique.
+    # Seule une officine sans aucune licence est refusée.
+    licence_officine = parc.etat_licence(conn, officine["id"])
+    if licence_officine is None:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail=MESSAGE_LICENCE,
@@ -275,7 +279,11 @@ async def recevoir_remontee(
             )
 
     corps_reponse = json.dumps(
-        {"recu": True, "cle_idempotence": cle_idempotence},
+        {
+            "recu": True,
+            "cle_idempotence": cle_idempotence,
+            "licence": licence_officine,
+        },
         ensure_ascii=False,
         separators=(",", ":"),
     ).encode("utf-8")
