@@ -114,7 +114,9 @@ def test_connexion_mauvais_mot_de_passe(client, jeton_pharmacien):
         json={"nom_utilisateur": "dr.api", "mot_de_passe": "mauvais"},
     )
     assert reponse.status_code == 401
-    assert reponse.json()["detail"] == "Nom d'utilisateur ou mot de passe incorrect."
+    assert reponse.json()["detail"] == (
+        "Connexion refusée : nom d'utilisateur ou mot de passe incorrect."
+    )
 
 
 # API-05 : un pharmacien peut créer un compte.

@@ -12,7 +12,8 @@ import re
 import secrets
 import sqlite3
 import uuid
-from datetime import date
+from datetime import date, datetime, timezone
+from zoneinfo import ZoneInfo
 
 from . import cles
 from .base_donnees import transaction
@@ -113,6 +114,129 @@ def licence_pour_officine(conn: sqlite3.Connection, officine_id: int) -> dict | 
     return dict(ligne) if ligne is not None else None
 
 
+def derniere_licence(
+    conn: sqlite3.Connection, officine_id: int
+) -> dict | None:
+    """La dernière licence émise pour une officine, quel que soit son statut."""
+    ligne = conn.execute(
+        "SELECT id, statut, formule, expire_le "
+        "FROM licences WHERE officine_id = ? ORDER BY id DESC LIMIT 1",
+        (int(officine_id),),
+    ).fetchone()
+    return dict(ligne) if ligne is not None else None
+
+
+def _date_porto_novo() -> str:
+    return datetime.now(timezone.utc).astimezone(
+        ZoneInfo("Africa/Porto-Novo")
+    ).date().isoformat()
+
+
+def etat_licence(
+    conn: sqlite3.Connection, officine_id: int
+) -> dict | None:
+    """L'état public d'une licence : active, suspendue ou expirée.
+
+    Une licence active dont la date est atteinte est annoncée ``expiree`` :
+    l'écran console ne prétend pas qu'une officine peut encore vendre.
+    """
+    licence = derniere_licence(conn, officine_id)
+    if licence is None:
+        return None
+    statut = licence["statut"]
+    if statut == "active" and licence["expire_le"] <= _date_porto_novo():
+        statut = "expiree"
+    return {
+        "statut": statut,
+        "formule": licence["formule"],
+        "expire_le": licence["expire_le"],
+    }
+
+
+def _valider_motif(motif: str) -> str:
+    texte = str(motif or "").strip()
+    if not texte:
+        raise ErreurParc(
+            "Le motif de suspension ou de rétablissement est obligatoire."
+        )
+    if len(texte) > 500:
+        raise ErreurParc("Le motif est trop long (500 caractères maximum).")
+    return texte
+
+
+def _changer_statut_licence(
+    conn: sqlite3.Connection,
+    officine_id: int,
+    *,
+    statut: str,
+    motif: str,
+    operateur: str,
+    action: str,
+) -> dict:
+    """Suspend ou rétablit la dernière licence, puis journalise le geste."""
+    motif = _valider_motif(motif)
+    operateur = _valider_operateur(operateur)
+    officine = conn.execute(
+        "SELECT id, id_public FROM officines WHERE id = ?", (int(officine_id),)
+    ).fetchone()
+    if officine is None:
+        raise ErreurParc("Officine inconnue.")
+    licence = derniere_licence(conn, officine_id)
+    if licence is None:
+        raise ErreurParc("Cette officine n'a aucune licence à modifier.")
+    with transaction(conn):
+        conn.execute(
+            "UPDATE licences SET statut = ? WHERE id = ?",
+            (statut, int(licence["id"])),
+        )
+        _journaliser_sans_commit(
+            conn,
+            operateur=operateur,
+            action=action,
+            cible=officine["id_public"],
+            details=f"Motif : {motif}",
+        )
+    etat = etat_licence(conn, officine_id)
+    assert etat is not None
+    return etat
+
+
+def suspendre_licence(
+    conn: sqlite3.Connection,
+    officine_id: int,
+    *,
+    motif: str,
+    operateur: str,
+) -> dict:
+    """Suspend la licence d'une officine (motif obligatoire, journalisé)."""
+    return _changer_statut_licence(
+        conn,
+        officine_id,
+        statut="suspendue",
+        motif=motif,
+        operateur=operateur,
+        action="licence_suspendue",
+    )
+
+
+def retablir_licence(
+    conn: sqlite3.Connection,
+    officine_id: int,
+    *,
+    motif: str,
+    operateur: str,
+) -> dict:
+    """Rétablit une licence suspendue (motif obligatoire, journalisé)."""
+    return _changer_statut_licence(
+        conn,
+        officine_id,
+        statut="active",
+        motif=motif,
+        operateur=operateur,
+        action="licence_retablie",
+    )
+
+
 def _derniere_remontee(
     conn: sqlite3.Connection, officine_id: int, type_remontee: str
 ) -> dict | None:
@@ -157,7 +281,7 @@ def resume_officines(conn: sqlite3.Connection) -> list[dict]:
     officines = lister_officines(conn)
     resultats = []
     for off in officines:
-        licence_active = licence_pour_officine(conn, off["id"])
+        licence_active = etat_licence(conn, off["id"])
         sante = _derniere_remontee(conn, off["id"], "sante")
         sauvegarde = _derniere_remontee(conn, off["id"], "sauvegarde")
         deploiement = _derniere_deploiement(conn, off["id"])

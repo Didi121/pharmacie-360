@@ -10,7 +10,7 @@ import sqlite3
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 
 from .. import dependances, schemas
-from ...core import securite
+from ...core import licence, securite
 
 routeur = APIRouter(prefix="/api/auth", tags=["authentification"])
 
@@ -56,6 +56,7 @@ def connexion(
         role=utilisateur["role"],
         modules=modules,
         permissions=permissions,
+        licence=licence.avertissement_licence(conn),
     )
 
 

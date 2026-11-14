@@ -31,6 +31,15 @@ h3 { font-size: .9rem; margin-top: 1rem; }
 .sous-titre { color: var(--doux); font-size: .85rem; text-align: left; margin-bottom: 1rem; }
 .erreur { color: var(--texte); font-weight: 700; font-size: .9rem; min-height: 1.2rem; text-align: center; margin-top: .6rem; }
 .mention { color: var(--doux); font-size: 12px; margin-top: 2rem; text-align: center; }
+.bandeau-licence {
+  border: 2px solid var(--bord);
+  background: var(--bord);
+  color: var(--fond);
+  font-weight: 700;
+  padding: .6rem 1rem;
+  margin: .75rem 0;
+  text-align: center;
+}
 
 /* ---- Écran de connexion ---- */
 .vue { padding: .5rem 0; }

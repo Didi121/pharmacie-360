@@ -2,8 +2,10 @@
 
 La file est **locale et rejouable**. Tant que ``PHARMACIE_CONSOLE_URL`` est vide
 (le défaut), ``envoyer_file()`` retourne immédiatement et les lignes restent en
-place. Quand l'URL est renseignée et la licence active, les lignes techniques
-``sante``, ``sauvegarde`` et ``mise_a_jour`` sont envoyées signées avec Ed25519.
+place. Quand l'URL est renseignée et qu'une licence a été activée, les lignes
+techniques ``sante``, ``sauvegarde``, ``audit`` et ``mise_a_jour`` sont envoyées
+signées avec Ed25519. Une licence suspendue ou expirée continue d'envoyer : la
+réponse signée de la console porte l'état qui la rétablira le cas échéant.
 
 Règles :
 
@@ -21,12 +23,13 @@ from __future__ import annotations
 import json
 import sqlite3
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 
 import httpx
 
 from . import cles, config, licence, officine, signature
 from .base_donnees import transaction
+from .securite import journaliser_sans_commit
 
 TYPES_REMONTEE: tuple[str, ...] = (
     "sante",
@@ -304,6 +307,73 @@ def _marquer_echec(
         )
 
 
+def _licence_depuis_reponse(corps: bytes) -> dict | None:
+    """L'état de licence annoncé dans une réponse signée, ou None.
+
+    Une réponse sans bloc ``licence`` (ancienne console) est acceptée telle
+    quelle ; un bloc présent mais invalide est ignoré pour ne jamais faire
+    échouer l'envoi d'une remontée déjà acceptée.
+    """
+    try:
+        charge = json.loads(corps.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        return None
+    if not isinstance(charge, dict):
+        return None
+    annonce = charge.get("licence")
+    if not isinstance(annonce, dict):
+        return None
+
+    statut = str(annonce.get("statut", "")).strip()
+    formule = str(annonce.get("formule", "")).strip()
+    expire_le = str(annonce.get("expire_le", "")).strip()
+    if statut not in licence.STATUTS or formule not in licence.FORMULES:
+        return None
+    try:
+        date.fromisoformat(expire_le)
+    except ValueError:
+        return None
+    return {"statut": statut, "formule": formule, "expire_le": expire_le}
+
+
+def _mettre_a_jour_licence_locale(
+    conn: sqlite3.Connection, corps: bytes, verifiee_le: str
+) -> None:
+    """Applique l'annonce signée de la console à ``licence_locale``."""
+    annonce = _licence_depuis_reponse(corps)
+    if annonce is None:
+        return
+    ancienne = licence.lire_licence(conn)
+    ancien_statut = str(ancienne.get("statut", "")) if ancienne else ""
+    with transaction(conn):
+        conn.execute(
+            "UPDATE licence_locale SET statut = ?, formule = ?, "
+            "expire_le = ?, verifiee_le = ?, modifie_le = datetime('now') "
+            "WHERE id = 1",
+            (
+                annonce["statut"],
+                annonce["formule"],
+                annonce["expire_le"],
+                verifiee_le,
+            ),
+        )
+        if annonce["statut"] != ancien_statut:
+            if annonce["statut"] == "suspendue":
+                journaliser_sans_commit(
+                    conn,
+                    None,
+                    "licence_suspendue",
+                    "Licence suspendue par la console.",
+                )
+            elif annonce["statut"] == "active":
+                journaliser_sans_commit(
+                    conn,
+                    None,
+                    "licence_activee",
+                    "Licence active confirmée par la console.",
+                )
+
+
 def _suspendre_licence_locale(conn: sqlite3.Connection) -> None:
     """Passe la licence locale en suspendue (réponse 401 de la console)."""
     with transaction(conn):
@@ -341,13 +411,15 @@ def envoyer_file(conn: sqlite3.Connection) -> dict:
     - ``PHARMACIE_CONSOLE_URL`` est renseignée ;
     - l'identité de l'officine existe et la clé publique de la console est
       épinglée ;
-    - la licence locale est ``active``.
+    - une licence locale a déjà été activée (``active``, ``suspendue`` ou
+      ``expiree``).
 
     Les lignes ``sante``, ``sauvegarde``, ``audit`` et ``mise_a_jour`` non bloquées et dont l'heure
     de prochaine tentative est atteinte sont envoyées une par une. Un échec
     réseau ou une réponse non vérifiée laisse la ligne en place et programme le
-    prochain essai. Un 401 "Licence suspendue" met aussi la licence locale en
-    ``suspendue``.
+    prochain essai. Une réponse 200 signée met aussi à jour la licence locale
+    (statut, formule, expiration, date de vérification). Un 401 "Licence
+    suspendue" met la licence locale en ``suspendue``.
     """
     restantes = compter_en_attente(conn)
     bloquees = compter_bloquees(conn)
@@ -369,8 +441,14 @@ def envoyer_file(conn: sqlite3.Connection) -> dict:
             "raison": "console_non_prete",
         }
 
+    # Une licence suspendue ou expirée continue d'envoyer : c'est le seul
+    # moyen de recevoir l'annonce signée qui la rétablira. Avant la première
+    # activation (``en_attente``), il n'y a rien à annoncer.
     licence_locale = licence.lire_licence(conn)
-    if licence_locale is None or licence_locale.get("statut") != "active":
+    if (
+        licence_locale is None
+        or licence_locale.get("statut") not in ("active", "suspendue", "expiree")
+    ):
         return {
             "envoyees": 0,
             "restantes": restantes,
@@ -450,6 +528,9 @@ def envoyer_file(conn: sqlite3.Connection) -> dict:
                     nonce,
                     reponse.content,
                 ):
+                    _mettre_a_jour_licence_locale(
+                        conn, reponse.content, reference_iso
+                    )
                     _marquer_succes(conn, ligne, reference_iso)
                     if ligne["type"] == "audit":
                         _marquer_journal_remonte(conn, ligne["charge_json"], reference_iso)

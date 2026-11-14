@@ -17,6 +17,8 @@ class ReponseConnexion(BaseModel):
     role: str
     modules: list[str] = []
     permissions: list[str] = []
+    # Bandeau de licence (SA-20) : None tant qu'aucune clé n'est enregistrée.
+    licence: dict | None = None
 
 
 class DemandeCompte(BaseModel):
