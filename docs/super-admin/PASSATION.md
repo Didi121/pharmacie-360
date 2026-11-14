@@ -10,15 +10,15 @@
 
 | Élément | État |
 |---|---|
-| Produit aujourd'hui | Pharmacie 360 : caisse locale FastAPI + SQLite, terminal Textual, web tactile, Tailscale. Le pharmacien est l'admin de **son** officine. |
-| Suite de tests de référence | **377** tests verts sur `main` au commit `e916656` (novembre 2026). `pyproject.toml` ne collecte que `tests/`. |
-| Schéma | `PRAGMA user_version`, `SCHEMA_VERSION = 1` dans `serveur/core/migrations.py`. |
-| Ce chantier | **Plan seulement.** Aucun code de console, aucune table nouvelle. |
-| Documents | [`PLAN-SUPER-ADMIN.md`](PLAN-SUPER-ADMIN.md) (cible), [`TICKETS.md`](TICKETS.md) (découpage), ce fichier (reprise). |
-| Suivi | Section « Évolution Super admin » dans `suivi-progression.md`. Toutes les cases sont à cocher. |
-| Épique GitHub | [#73 — Super admin multi-officines](https://github.com/Didi121/pharmacie-360/issues/73) |
-| Prochain ticket | [#52 SA-01](https://github.com/Didi121/pharmacie-360/issues/52) — identité locale de l'officine |
-| Issues | Déjà créées (#52 à #72), avec les labels `super-admin`, `taille-S` / `taille-M` / `taille-L` et `phase-A` … `phase-F`. Pas de jalon GitHub. **Ne pas relancer** `docs/super-admin/creer-issues.py` (doublons). |
+| Produit aujourd'hui | Pharmacie 360 : caisse locale FastAPI + SQLite, terminal Textual, web tactile. Le pharmacien est l'admin de **son** officine. La console Super admin est un second programme (`console/`). |
+| Suite de tests de référence | **534** tests racine et **73** tests `console/tests` sur `main` (novembre 2026, commit `986e033`). `pytest` à la racine ne collecte que `tests/` ; lancer aussi `pytest console/tests`. |
+| Schéma | Officine `SCHEMA_VERSION = 12` (`serveur/core/migrations.py`). Console `SCHEMA_VERSION = 10` (`console/base_donnees.py`). |
+| Ce chantier | **SA-01 à SA-21 livrés** sur `main`. Licence, remontées signées, mises à jour, maintenance, consentement, multi-officines, opérateurs. |
+| Documents | [`PLAN-SUPER-ADMIN.md`](PLAN-SUPER-ADMIN.md) (cible), [`TICKETS.md`](TICKETS.md) (découpage), ce fichier (reprise). La politique d'audit partagée est `partage/politique_audit.py`. |
+| Suivi | Section « Évolution Super admin » dans `suivi-progression.md` : cases SA-01 à SA-21 cochées. |
+| Épique GitHub | [#73](https://github.com/Didi121/pharmacie-360/issues/73) — à fermer avec SA-07, SA-08 et SA-09, dont le code est livré mais les issues étaient restées ouvertes. |
+| Prochain ticket | Aucun dans cette épique. La suite hors chantier : phase 6 (Tailscale, systemd, comptes réels) dans `suivi-progression.md`, qui demande la machine de Sambo. |
+| Issues | #52 à #72 créées. **Ne pas relancer** `docs/super-admin/creer-issues.py`. |
 
 La phase 6 historique (Tailscale, systemd, comptes réels) n'est pas terminée. Ce chantier ne la remplace pas et ne la coche pas.
 
@@ -65,7 +65,7 @@ Ne pas relire tout le dépôt « pour se faire une idée » avant d'écrire le p
 5. Un seul ticket à la fois par agent. S'il est déjà pris par une PR ouverte, prendre le suivant qui n'est pas bloqué **et** qui n'a pas de PR ouverte.
 6. Ne pas relancer `docs/super-admin/creer-issues.py`. Les issues #52 à #73 existent. Un second passage créerait des doublons.
 
-Au démarrage du chantier, le prochain ticket est **#52 SA-01** (identité locale de l'officine).
+Le chantier est terminé : ne pas rouvrir SA-01. Les issues #58, #59 et #60 correspondent à du code déjà sur `main` (`console/tests/test_donnees.py`, `test_signature.py`, `test_activation.py`).
 
 <a id="regles"></a>
 

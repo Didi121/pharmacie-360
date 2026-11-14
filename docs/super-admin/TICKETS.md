@@ -344,10 +344,10 @@ La console a les tables du parc et un journal qu'on ne peut ni modifier ni effac
 
 ### Critères d'acceptation
 
-- [ ] La clé en clair n'est pas relisible après le script (seule l'empreinte est en base).
-- [ ] UPDATE et DELETE sur `journal_console` lèvent l'erreur du trigger.
-- [ ] Deux licences ne partagent pas la même empreinte.
-- [ ] Le code ne contient pas d'identifiant ou de nom d'officine privilégiée (test ou revue listée dans la PR : recherche de `sambo` dans `console/` sans faux positif dans un commentaire de plan).
+- [x] La clé en clair n'est pas relisible après le script (seule l'empreinte est en base).
+- [x] UPDATE et DELETE sur `journal_console` lèvent l'erreur du trigger.
+- [x] Deux licences ne partagent pas la même empreinte.
+- [x] Le code ne contient pas d'identifiant ou de nom d'officine privilégiée (test ou revue listée dans la PR : recherche de `sambo` dans `console/` sans faux positif dans un commentaire de plan).
 
 ### Tests à écrire d'abord
 
@@ -384,13 +384,13 @@ La console n'accepte une remontée que si la signature, l'heure et le nonce sont
 
 ### Critères d'acceptation
 
-- [ ] Requête bien signée → 200.
-- [ ] Un octet modifié dans le corps → 401.
-- [ ] Même nonce renvoyé → 401.
-- [ ] Horodatage à +10 min → 401.
-- [ ] Réponse vérifiable avec la clé publique de la console.
-- [ ] `requirements.txt` de la **racine** ne gagne pas encore cette dépendance.
-- [ ] `pytest` racine toujours vert, tests console verts.
+- [x] Requête bien signée → 200.
+- [x] Un octet modifié dans le corps → 401.
+- [x] Même nonce renvoyé → 401.
+- [x] Horodatage à +10 min → 401.
+- [x] Réponse vérifiable avec la clé publique de la console.
+- [x] `requirements.txt` de la racine a reçu `cryptography` au ticket SA-09 (prévu ensuite).
+- [x] `pytest` racine toujours vert, tests console verts.
 
 ### Tests à écrire d'abord
 
@@ -430,11 +430,11 @@ Le pharmacien active la clé. La console retient la clé publique de l'officine.
 
 ### Critères d'acceptation
 
-- [ ] Après succès, la console a la clé publique et l'empreinte, pas la clé de licence.
-- [ ] Un second appel identique ne crée pas une deuxième officine.
-- [ ] Une clé inconnue et une clé déjà volée par une autre clé publique ne se distinguent pas par un message différent côté client (le 409 « autre clé » peut être distinct du 401 « refusée » : le plan le permet ; le 401 ne dit pas « clé inconnue » versus « mauvaise empreinte »).
-- [ ] Vente toujours possible en `en_attente` et juste après activation (l'expiration future ne bloque pas).
-- [ ] Tests racine verts **avec** la dépendance installée. CI racine installe `requirements.txt` donc voit la nouvelle ligne.
+- [x] Après succès, la console a la clé publique et l'empreinte, pas la clé de licence.
+- [x] Un second appel identique ne crée pas une deuxième officine.
+- [x] Une clé inconnue et une clé déjà volée par une autre clé publique ne se distinguent pas par un message différent côté client (le 409 « autre clé » peut être distinct du 401 « refusée » : le plan le permet ; le 401 ne dit pas « clé inconnue » versus « mauvaise empreinte »).
+- [x] Vente toujours possible en `en_attente` et juste après activation (l'expiration future ne bloque pas).
+- [x] Tests racine verts **avec** la dépendance installée. CI racine installe `requirements.txt` donc voit la nouvelle ligne.
 
 ### Tests à écrire d'abord
 
