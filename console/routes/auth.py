@@ -22,6 +22,11 @@ class DemandeConnexion(BaseModel):
     mot_de_passe: str = Field(min_length=1, max_length=128)
 
 
+class DemandeCreationOperateur(BaseModel):
+    nom_utilisateur: str = Field(min_length=1, max_length=64)
+    mot_de_passe: str = Field(min_length=1, max_length=128)
+
+
 def operateur_courant(
     identifiants: HTTPAuthorizationCredentials | None = Depends(jeton_bearer),
     conn: sqlite3.Connection = Depends(obtenir_connexion),
@@ -84,3 +89,56 @@ def connexion(
 def moi(operateur: dict = Depends(operateur_courant)):
     """Vérifie le jeton et renvoie l'opérateur connecté."""
     return operateur
+
+
+@routeur.post("/operateurs")
+def creer_operateur_route(
+    demande: DemandeCreationOperateur,
+    operateur: dict = Depends(operateur_courant),
+    conn: sqlite3.Connection = Depends(obtenir_connexion),
+):
+    """Crée un second opérateur (réservé à un opérateur déjà connecté)."""
+    try:
+        identifiant = securite.creer_operateur_journalise(
+            conn,
+            demande.nom_utilisateur,
+            demande.mot_de_passe,
+            par_operateur=operateur["nom_utilisateur"],
+        )
+    except securite.NomDejaPris as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=str(exc),
+        ) from exc
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(exc),
+        ) from exc
+    nom = demande.nom_utilisateur.strip().lower()
+    return {"id": identifiant, "nom_utilisateur": nom, "actif": True}
+
+
+@routeur.post("/operateurs/{operateur_id}/desactivation")
+def desactiver_operateur_route(
+    operateur_id: int,
+    operateur: dict = Depends(operateur_courant),
+    conn: sqlite3.Connection = Depends(obtenir_connexion),
+):
+    """Désactive un opérateur (impossible pour le dernier actif)."""
+    try:
+        return securite.desactiver_operateur(
+            conn,
+            operateur_id,
+            par_operateur=operateur["nom_utilisateur"],
+        )
+    except securite.DernierOperateurActif as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(exc),
+        ) from exc
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(exc),
+        ) from exc

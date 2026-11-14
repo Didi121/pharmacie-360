@@ -4,7 +4,7 @@ Gestion de pharmacie **simple, légère, robuste et évolutive** — le successe
 de Cryptoterm : PC (terminal cliquable), téléphone/tablette (web tactile), et un
 assistant IA. Monnaie : **FCFA** par défaut (euro/dollar possibles).
 
-**État (2026-11-14, Porto-Novo)** : phases 0–4 validées · **515+** tests racine visés après fusion des correctifs A→R · **69** tests dans `console/` · schéma **v11** · chantiers A→R + correctifs évaluation · Super admin **SA-01 à SA-16** livrés — **SA-17 à SA-21** en cours dans `suivi-progression.md`.
+**État (2026-11-14, Porto-Novo)** : phases 0–4 validées · **531** tests racine · **69** tests dans `console/` · schéma officine **v12** / console **v10** · chantiers A→R + correctifs évaluation · Super admin **SA-01 à SA-21** — détail dans `suivi-progression.md`.
 
 > **Reprise du chantier Super admin :** lire `docs/super-admin/PASSATION.md` avant toute issue multi-officines (licence, console, remontée, mise à jour, maintenance).
 
