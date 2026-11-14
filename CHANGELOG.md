@@ -9,6 +9,10 @@
 
 ## À venir (non publié)
 
+### 0.20.18 — Relance fournisseurs (2026-11-14)
+- **📦 Commandes** : une commande envoyée et non reçue depuis 7 jours est
+  marquée « à relancer » (web et terminal). `GET /api/commandes/relances`.
+
 ### 0.20.17 — Revue Super admin (2026-11-14)
 - **🔧 Maintenance** : fermeture automatique (nouvel accès, expiration) annoncée
   à la console ; `PHARMACIE_CONSOLE_WRAP` exigé (32 car., identique à

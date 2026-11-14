@@ -7,6 +7,14 @@
 
 ---
 
+## Séance du 2026-11-14 — Relance des commandes fournisseurs
+
+**Ce qui a été fait** : une commande au statut « envoyée » depuis 7 jours ou
+plus, et non reçue, apparaît dans `GET /api/commandes/relances` et est marquée
+« à relancer » sur le web et le terminal.
+
+---
+
 ## Séance du 2026-11-14 — Revue Super admin : sync maintenance et audit unique
 
 **Ce qui a été fait** : fermetures automatiques (nouvel accès, expiration)

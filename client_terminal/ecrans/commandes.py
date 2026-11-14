@@ -170,6 +170,8 @@ class EcranCommandes(EcranAvecChrome):
         tableau.clear()
         for commande in self.commandes:
             statut = STATUTS_LIBELLES.get(commande["statut"], commande["statut"])
+            if commande.get("en_retard"):
+                statut = f"{statut} · à relancer"
             tableau.add_row(
                 f"n°{commande['id']}",
                 statut,

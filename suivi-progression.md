@@ -176,8 +176,9 @@ de l'utilisateur.
   totale du stock, chaque article valorisé à son **prix d'achat courant** — la même
   référence que les marges, qui figent ce prix à la vente (assurance, déclarations) —
   *vérif : 1 test bonus, suite complète verte*
-- [ ] **Proposée — Relance fournisseurs** : la liste des commandes envoyées et non reçues
-  depuis plus de 7 jours apparaîtrait dans 📦 Commandes — *en attente du choix de l'utilisateur*
+- [x] **Relance fournisseurs** : `GET /api/commandes/relances` et indicateur
+  `en_retard` sur la liste — commandes « envoyée » sans réception depuis 7 jours,
+  visibles dans 📦 Commandes (web et terminal) — *vérif : `tests/test_commandes.py`*
 - [ ] **Proposée — Produits dormants** : repérer les articles sans vente depuis 30 jours
   pour les écouler avant péremption — *en attente du choix de l'utilisateur*
 - [ ] **Proposée — Ordonnances** : saisie d'une ordonnance (médecin, date, articles

@@ -1,7 +1,9 @@
 """Tests bonus (hors plan des 76) : commandes fournisseurs + suggestions de fin de journée."""
+from datetime import datetime, timedelta, timezone
+
 from fastapi.testclient import TestClient
 
-from serveur.core import base_donnees, config, securite
+from serveur.core import base_donnees, commandes, config, securite
 from serveur.main import app
 
 
@@ -298,3 +300,58 @@ def test_commandes_reservees_pharmacien(tmp_path, monkeypatch):
     connexion = client.post("/api/auth/connexion",
                             json={"nom_utilisateur": "ph", "mot_de_passe": "motdepasse123"}).json()
     assert "commandes" in connexion["modules"]
+
+
+def test_relance_commande_envoyee_depuis_plus_de_sept_jours(tmp_path, monkeypatch):
+    client, jeton = _contexte(tmp_path, monkeypatch)
+    fournisseur = _fournisseur(client, jeton)
+    medicament = _med(client, jeton, fournisseur)
+    ancienne = client.post("/api/commandes", headers=_entetes(jeton), json={
+        "fournisseur_id": fournisseur,
+        "lignes": [{"medicament_id": medicament, "quantite": 4}],
+    }).json()["id"]
+    recente = client.post("/api/commandes", headers=_entetes(jeton), json={
+        "fournisseur_id": fournisseur,
+        "lignes": [{"medicament_id": medicament, "quantite": 2}],
+    }).json()["id"]
+    for commande_id in (ancienne, recente):
+        assert client.post(
+            f"/api/commandes/{commande_id}/statut",
+            headers=_entetes(jeton),
+            json={"statut": "envoyee"},
+        ).status_code == 200
+
+    maintenant = datetime(2026, 11, 14, 8, 0, tzinfo=timezone.utc)
+    commandes.fixer_horloge(lambda: maintenant)
+    try:
+        conn = base_donnees.connexion()
+        try:
+            conn.execute(
+                "UPDATE commandes SET envoye_le = ? WHERE id = ?",
+                (
+                    (maintenant - timedelta(days=8)).strftime("%Y-%m-%d %H:%M:%S"),
+                    ancienne,
+                ),
+            )
+            conn.execute(
+                "UPDATE commandes SET envoye_le = ? WHERE id = ?",
+                (
+                    (maintenant - timedelta(days=2)).strftime("%Y-%m-%d %H:%M:%S"),
+                    recente,
+                ),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+
+        relances = client.get("/api/commandes/relances", headers=_entetes(jeton))
+        assert relances.status_code == 200, relances.text
+        assert [ligne["id"] for ligne in relances.json()] == [ancienne]
+        assert relances.json()[0]["jours_attente"] == 8
+
+        liste = client.get("/api/commandes", headers=_entetes(jeton)).json()
+        par_id = {ligne["id"]: ligne["en_retard"] for ligne in liste}
+        assert par_id[ancienne] is True
+        assert par_id[recente] is False
+    finally:
+        commandes.reinitialiser_horloge()
