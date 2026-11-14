@@ -649,3 +649,23 @@ premier ticket ouvert et non bloqué, une branche et une PR par ticket, sans mer
   d'intégration dans `tests/test_remontee_envoi.py`, console **69 passed**,
   racine **477 passed***
 - [ ] **SA-21 (issue #72)** Opérateurs Super admin
+
+## Terminal — parité des modules (2026-11-11)
+
+- [x] **E64 — Commandes, ventes et comptes dans le terminal** : écran
+  **Commandes** (suggestions → brouillon → envoyée → réception avec lot et
+  péremption par ligne), écran **Ventes** (historique, détail, annulation avec
+  avoir), écran **Comptes** (comptes, rôles, modules, opérations, activation,
+  mots de passe) ; raccourcis **8 / 9 / 0**, filtrage par modules, confirmation
+  avant action destructrice — *vérif : `tests/test_ecrans_tui.py` (5 tests
+  supplémentaires : montage des écrans, réception, caissier sans `gerer_acces`,
+  raccourcis, création d'un brouillon)*
+
+- [x] **E69 — Caisse : quantité restante et prix toujours visibles** : largeurs
+  fixes Code / Nom / Stock / Prix, nom tronqué avec « … » et ligne de détail
+  (nom complet, stock, prix, seuil) sous le tableau ; paliers adaptatifs
+  **120 / 100 / 88** colonnes, Code masqué sous 88 ; `on_resize` recalcule le
+  palier. Même principe sur **Stock** et **Produits** — *vérif :
+  `tests/test_texte_terminal.py` (4 tests de troncature) et
+  `tests/test_ecrans_tui.py` (largeurs à 120 / 100 / 88, nom long, détail),
+  captures SVG à 100 et 88 colonnes, suite complète **423 passed***

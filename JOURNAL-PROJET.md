@@ -457,6 +457,109 @@ l'espace de travail, qui contient les travaux terminal en cours, non touchés).
 
 ---
 
+## Séance du 2026-11-12 — Correction : création d'un brouillon de commande
+
+**Ce qui a été fait** :
+- `client_terminal/ecrans/commandes.py` : un sélecteur de fournisseur vide
+  renvoie `Select.NULL` avec Textual 8 ; la vérification accepte maintenant
+  cette valeur et affiche l'avertissement « Choisissez d'abord un
+  fournisseur » au lieu de planter sur `int(valeur)`.
+- Deux tests TUI : sélecteur vide (aucun appel réseau) et création réelle
+  d'un brouillon avec un fournisseur choisi.
+- Vérification : suite complète **423 passed**.
+
+**Décisions prises** :
+- Ne pas toucher à la base réelle : le parcours est vérifié avec l'API
+  factice des tests TUI.
+
+**Prochaine étape** :
+- La modification d'un brouillon (bouton ✏️ côté web) n'existe pas encore
+  dans le terminal : à proposer comme tâche séparée.
+
+---
+
+## Séance du 2026-11-12 — Caisse : stock et prix visibles sans défilement
+
+**Ce qui a été fait** :
+- `client_terminal/widgets/texte.py` : fonction `tronquer()` (coupe avec « … »)
+  et tests dédiés.
+- **Caisse** (`ecrans/vente.py`) : largeurs fixes Code / Nom / Stock / Prix et
+  quatre paliers selon la largeur réelle du terminal (120, 100, 88, plus
+  étroit). Sous 88 colonnes, Code est masqué ; Nom, Stock et Prix restent.
+- La ligne sélectionnée s'affiche **en entier** sous le tableau (`#article`) :
+  code, nom, quantité, prix et seuil.
+- **Stock** et **Produits** : mêmes largeurs fixes et même troncature ; Stock a
+  aussi sa ligne de détail.
+- Vérification visuelle par captures SVG à 100 et 88 colonnes : le stock et le
+  prix restent dans le cadre, le nom est tronqué, le détail donne le nom complet.
+
+**Décisions prises** :
+- Le nom ne doit **jamais** déterminer la largeur des colonnes : c'est lui qui
+  pousse les chiffres hors écran. On fixe les colonnes et on tronque.
+- Les paliers sont calculés sur la largeur de l'application et recalculés si la
+  fenêtre change de taille (`on_resize`).
+- Le nom complet reste accessible sans élargir le tableau : une ligne de détail
+  suit le curseur.
+
+**Prochaine étape** :
+- Reprendre les modules encore absents du terminal : entrées dédiées,
+  inventaire, fournisseurs, tableau de bord chiffré.
+
+---
+
+## Séance du 2026-11-11 — Terminal : commandes, ventes et comptes
+
+**Ce qui a été fait** :
+- `client_terminal/ecrans/commandes.py` : liste, détail, création depuis les
+  suggestions (un grossiste), envoi, suppression et écran de réception avec
+  lot + péremption **par ligne**.
+- `client_terminal/ecrans/ventes.py` : historique, détail et annulation (avoir).
+- `client_terminal/ecrans/comptes.py` : comptes, rôles, modules, opérations,
+  activation ; changement de son propre mot de passe pour tous.
+- `client_terminal/widgets/confirmation.py` : confirmation avant toute action
+  destructrice (suppression, annulation, désactivation).
+- `client_terminal/api_client.py` : appels fournisseurs, commandes, ventes et
+  comptes ; `navigation.py` / `accueil.py` : raccourcis **8, 9, 0**.
+- Tests : 5 tests TUI supplémentaires + 4 tests de troncature des colonnes ;
+  suite complète **422 passed**.
+
+**Décisions prises** :
+- Le terminal reste un client HTTP : aucun import du cœur métier, le serveur
+  reste l'autorité (permissions, stock, journal).
+- La réception demande lot et péremption **par ligne** : un même article livré
+  en plusieurs lots ne se mélange pas.
+- Les boutons d'écriture sont masqués quand la permission manque ; le serveur
+  refuse de toute façon un appel direct.
+
+**Prochaine étape** :
+- Éventuellement les modules encore absents du terminal : entrées dédiées,
+  inventaire, fournisseurs, tableau de bord chiffré.
+
+---
+
+## Séance du 2026-11-11 — Prix et stock de simulation pour tous les articles
+
+**Ce qui a été fait** :
+- Sauvegarde préalable : `serveur/data/sauvegardes/pharmacie-2026-11-11_20-30-41.db`.
+- `scripts/ajouter_stock.py` avec `--prix-simulation` et `--sans-stock` :
+  prix de vente déterministe selon la forme (500–10 000 FCFA pour les formes
+  courantes, 5 000–50 000 pour les injectables/perfusions), prix d'achat
+  calculé avec le coefficient 1,31 de l'application.
+- Base de démonstration complétée : **12 354 / 12 354 articles** ont désormais
+  un prix de vente, un prix d'achat et du stock. **4 086 prix de vente** et
+  **12 350 prix d'achat** renseignés ; **4 086 articles × 50 unités** ajoutés
+  (lot `STOCK-DEMO`, péremption `2028-12-31`) — stock total **413 571 → 617 871**.
+- Un seul article reste bloqué à la vente : « Sirop toux », premier lot FEFO à
+  J-9 (2026-11-20), à écarter par inventaire. Les 85 stupéfiants exigent la
+  permission et la grille d'ordonnance.
+
+**Vérification** : 6 tests dédiés au script ; `pytest -q` → **422 passed**
+sur la branche terminal, avec les autres travaux en attente.
+
+**Suite** : SA-03 (#54) instantané de santé.
+
+---
+
 ## Séance du 2026-11-11 — Super admin, ticket SA-03 : instantané de santé
 
 **Ce qui a été fait (SA-03, issue #54)** :
@@ -488,6 +591,29 @@ technique. `pytest -q` → **404 passed** sur une copie propre du commit
 
 **Suite** : SA-04 (#55) trace locale des sauvegardes. SA-05 (#56) attendra
 SA-03 **et** SA-04.
+
+---
+
+## Séance du 2026-11-11 — Stock de démonstration en masse
+
+**Ce qui a été fait** :
+- Sauvegarde préalable de la base :
+  `serveur/data/sauvegardes/pharmacie-2026-11-11_20-20-37.db`.
+- Nouveau script `scripts/ajouter_stock.py` : simulation par défaut,
+  `--appliquer` pour écrire, quantité / lot / péremption paramétrables.
+  Par défaut, seuls les articles avec un **prix de vente > 0** reçoivent du
+  stock ; `--tous` inclut les articles sans prix (invendables).
+- Base locale de démonstration alimentée : **8 268 articles × 50 unités**,
+  lot `STOCK-DEMO`, péremption `2028-12-31` — stock total **171 → 413 571**.
+  Les 4 086 articles sans prix restent à 0 (vente refusée à 0 FCFA).
+- Un seul article reste bloqué à la vente : « Sirop toux », dont le premier
+  lot FEFO périme dans 9 jours (2026-11-20) — à écarter par un inventaire.
+- L'opération est tracée en une ligne de journal
+  (`reapprovisionnement`, avant/après), auteur `dr.demo`.
+
+**Vérification** : `pytest -q` → **399 passed** (4 tests dédiés au script).
+
+**Suite** : SA-03 (#54) instantané de santé.
 
 ---
 

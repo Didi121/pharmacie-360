@@ -11,6 +11,15 @@ from ..api_client import ErreurApi
 from ..widgets.badges import annoter_peremptions, legende_stock, texte_stock
 from ..widgets.chrome import EcranAvecChrome
 from ..widgets.icones import etiquette_app, suffixe_app
+from ..widgets.texte import tronquer
+
+# Largeurs fixes : un nom long ne doit pas cacher le stock ni le prix.
+LARGEUR_CODE = 9
+LARGEUR_NOM = 24
+LARGEUR_FORME = 10
+LARGEUR_STOCK = 20
+LARGEUR_PRIX = 14
+LARGEUR_SEUIL = 5
 
 # TVA de la ligne de facture fournisseur (chantier P) : (libellé, valeur).
 OPTIONS_TVA_LIGNE: tuple[tuple[str, str], ...] = (
@@ -80,13 +89,19 @@ class EcranStock(EcranAvecChrome):
                     id="aide-lots",
                 )
             yield DataTable(id="tableau")
+            yield Static("", id="article")
             yield Static(legende_stock(self.app), id="legende-stock")
             yield Static("", id="etat")
             yield Button(etiquette_app(self.app, "retour", "Retour"), id="retour")
 
     def on_mount(self) -> None:
         tableau = self.query_one("#tableau", DataTable)
-        tableau.add_columns("Code", "Nom", "Forme", "Stock", "Prix", "Seuil")
+        tableau.add_column("Code", width=LARGEUR_CODE)
+        tableau.add_column("Nom", width=LARGEUR_NOM)
+        tableau.add_column("Forme", width=LARGEUR_FORME)
+        tableau.add_column("Stock", width=LARGEUR_STOCK)
+        tableau.add_column("Prix", width=LARGEUR_PRIX)
+        tableau.add_column("Seuil", width=LARGEUR_SEUIL)
         tableau.cursor_type = "row"
         self.selection: str | None = None
         self.charger("")
@@ -94,6 +109,28 @@ class EcranStock(EcranAvecChrome):
     def on_data_table_row_selected(self, event: DataTable.RowSelected) -> None:
         valeur = event.row_key.value if event.row_key else None
         self.selection = str(valeur) if valeur is not None else None
+
+    def on_data_table_row_highlighted(
+        self, event: DataTable.RowHighlighted
+    ) -> None:
+        """Le tableau tronque les noms : la ligne complète s'affiche en dessous."""
+        valeur = event.row_key.value if event.row_key else None
+        if valeur is not None:
+            self._afficher_article(str(valeur))
+
+    def _afficher_article(self, identifiant: str) -> None:
+        medicament = next(
+            (m for m in self.medicaments if str(m["id"]) == identifiant), None
+        )
+        if medicament is None:
+            return
+        self._maj(
+            "#article",
+            f"{medicament['code']} · {medicament['nom']} — "
+            f"stock {medicament['stock']} — "
+            f"{self.app.api.formater_prix(medicament['prix_vente_min'])} — "
+            f"seuil {medicament['seuil_alerte']}",
+        )
 
     def on_input_changed(self, event: Input.Changed) -> None:
         if event.input.id == "recherche":
@@ -258,9 +295,9 @@ class EcranStock(EcranAvecChrome):
         tableau.clear()
         for medicament in self.medicaments:
             tableau.add_row(
-                medicament["code"],
-                medicament["nom"],
-                medicament["forme"],
+                tronquer(medicament["code"], LARGEUR_CODE),
+                tronquer(medicament["nom"], LARGEUR_NOM),
+                tronquer(medicament["forme"], LARGEUR_FORME),
                 texte_stock(medicament, getattr(self.app, "icones", None)),
                 self.app.api.formater_prix(medicament["prix_vente_min"]),
                 str(medicament["seuil_alerte"]),

@@ -11,6 +11,13 @@ from ..api_client import ErreurApi
 from ..widgets.badges import texte_stock
 from ..widgets.chrome import EcranAvecChrome
 from ..widgets.icones import etiquette_app, suffixe_app
+from ..widgets.texte import tronquer
+
+# Largeurs fixes : le stock et le prix restent visibles malgré les noms longs.
+LARGEUR_CODE = 10
+LARGEUR_NOM = 34
+LARGEUR_STOCK = 20
+LARGEUR_PRIX = 14
 
 # La classification réglementaire (Bénin) — chantier F, issue #16.
 # Textual attend (libellé affiché, valeur envoyée).
@@ -68,7 +75,10 @@ class EcranProduits(EcranAvecChrome):
 
     def on_mount(self) -> None:
         tableau = self.query_one("#tableau", DataTable)
-        tableau.add_columns("Code", "Nom", "Stock", "Prix de vente")
+        tableau.add_column("Code", width=LARGEUR_CODE)
+        tableau.add_column("Nom", width=LARGEUR_NOM)
+        tableau.add_column("Stock", width=LARGEUR_STOCK)
+        tableau.add_column("Prix de vente", width=LARGEUR_PRIX)
         tableau.cursor_type = "row"
         self.charger()
 
@@ -234,8 +244,8 @@ class EcranProduits(EcranAvecChrome):
         tableau.clear()
         for produit in self.produits:
             tableau.add_row(
-                produit["code"],
-                produit["nom"],
+                tronquer(produit["code"], LARGEUR_CODE),
+                tronquer(produit["nom"], LARGEUR_NOM),
                 texte_stock(produit, getattr(self.app, "icones", None)),
                 self.app.api.formater_prix(produit["prix_vente_min"]),
                 key=str(produit["id"]),

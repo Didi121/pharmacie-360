@@ -63,6 +63,8 @@ GLYPHES: dict[str, tuple[str, str]] = {
     "erreur": ("\uf00d", "\u00d7"),
     "panier": ("\uf07a", "\u00a4"),
     "commande": ("\uf120", ">"),
+    "facture": ("\uf15c", "\u2116"),
+    "reception": ("\uf0c1", "\u21a4"),
     "grille": ("\uf0f6", "\u00a7"),
 }
 
