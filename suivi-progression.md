@@ -655,12 +655,7 @@ premier ticket ouvert et non bloqué, une branche et une PR par ticket, sans mer
   `console/tests/test_licence_effective.py` (5 tests) et 2 tests
   d'intégration dans `tests/test_remontee_envoi.py`, console **69 passed**,
   racine **477 passed***
-- [x] **SA-21 (issue #72)** Opérateurs Super admin — `POST /api/auth/operateurs`,
-  `POST /api/auth/operateurs/{id}/desactivation`, journal `creation_operateur` /
-  `desactivation_operateur`, protection du dernier actif ; tests
-  `console/tests/test_operateurs.py` (SA-21) + `tests/test_operateurs_console_sa21.py`
-  (ROLES inchangés, jeton console refusé sur `GET /api/officine`). Racine **531**,
-  console **73**.
+- [ ] **SA-21 (issue #72)** Opérateurs Super admin
 
 ## Terminal — parité des modules (2026-11-11)
 
