@@ -4,7 +4,7 @@ Gestion de pharmacie **simple, légère, robuste et évolutive** — le successe
 de Cryptoterm : PC (terminal cliquable), téléphone/tablette (web tactile), et un
 assistant IA. Monnaie : **FCFA** par défaut (euro/dollar possibles).
 
-**État (2026-11-14, Porto-Novo)** : phases 0–4 validées · **477** tests verts à la racine · **69** tests dans `console/` · schéma versionné (`PRAGMA user_version` = **9**) · chantiers métier A→R livrés · chantier **Super admin** : tickets **SA-01 à SA-20** codés (licence, console, remontée, paquets signés, mise à jour, suspension effective) — suite **SA-16 à SA-21** dans `suivi-progression.md`.
+**État (2026-11-14, Porto-Novo)** : phases 0–4 validées · **485** tests verts à la racine · **69** tests dans `console/` · schéma versionné (`PRAGMA user_version` = **10**) · chantiers métier A→R livrés · chantier **Super admin** : tickets **SA-01 à SA-16** codés (licence, console, remontée, paquets signés, mise à jour, suspension effective, accès maintenance local) — suite **SA-17 à SA-21** dans `suivi-progression.md`.
 
 > **Reprise du chantier Super admin :** lire `docs/super-admin/PASSATION.md` avant toute issue multi-officines (licence, console, remontée, mise à jour, maintenance).
 
@@ -193,7 +193,8 @@ Côté officine, renseigner `PHARMACIE_CONSOLE_URL` puis activer la licence dans
 - Phases **0 à 4 validées** ✅ · **Phase 5 en cours** (assistant : Ollama reporté par décision) ·
   **Phase 6 en cours** (Tailscale, systemd, comptes réels, téléphone).
 - **Super admin** : socle console, activation, remontées signées, audit filtré, paquets et
-  installation à la fermeture livrés ; **prochaine étape** maintenance (SA-16), consentement
+  installation à la fermeture livrés ; accès maintenance local (SA-16) livré ;
+  **prochaine étape** maintenance console (SA-17), consentement
   (SA-18), multi-officines (SA-19), opérateurs console (SA-21) — détail dans
   `suivi-progression.md`.
 - Le plan d'origine comptait 45 tâches et 76 tests nommés ; la suite automatisée actuelle est

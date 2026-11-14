@@ -19,9 +19,10 @@ from __future__ import annotations
 
 import hashlib
 import sqlite3
+from datetime import datetime, timezone
 from pathlib import Path
 
-from . import file_remontee
+from . import config, file_remontee
 from .base_donnees import transaction
 from .securite import journaliser_sans_commit
 
@@ -118,3 +119,54 @@ def enregistrer_evenement(
     ).fetchone()
     assert ligne is not None  # la transaction vient de l'insérer
     return dict(ligne)
+
+
+def declencher_sauvegarde_locale(
+    conn: sqlite3.Connection,
+    *,
+    utilisateur_id: int | None = None,
+    dossier: Path | None = None,
+) -> dict:
+    """Copie la base ouverte vers ``CHEMIN_SAUVEGARDES`` et trace le résultat.
+
+    Utilise l'API ``backup()`` de SQLite : sûre même pendant que le serveur
+    écrit. Aucun chemin absolu n'est journalisé.
+    """
+    destination_dossier = Path(dossier or config.CHEMIN_SAUVEGARDES)
+    destination_dossier.mkdir(parents=True, exist_ok=True)
+    horodatage = datetime.now(timezone.utc).strftime("%Y-%m-%d_%H-%M-%S")
+    destination = destination_dossier / f"pharmacie-{horodatage}.db"
+    chemin_base = Path(config.CHEMIN_BASE)
+    if not chemin_base.is_file():
+        return enregistrer_evenement(
+            conn,
+            fichier=destination.name,
+            succes=False,
+            utilisateur_id=utilisateur_id,
+        )
+    source_conn = sqlite3.connect(str(chemin_base), timeout=5)
+    dest_conn = sqlite3.connect(str(destination), timeout=5)
+    try:
+        source_conn.backup(dest_conn)
+    except sqlite3.Error:
+        dest_conn.close()
+        source_conn.close()
+        if destination.exists():
+            destination.unlink(missing_ok=True)
+        return enregistrer_evenement(
+            conn,
+            fichier=destination.name,
+            succes=False,
+            utilisateur_id=utilisateur_id,
+        )
+    finally:
+        try:
+            dest_conn.close()
+        finally:
+            source_conn.close()
+    return enregistrer_evenement(
+        conn,
+        fichier=destination,
+        succes=True,
+        utilisateur_id=utilisateur_id,
+    )

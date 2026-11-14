@@ -24,6 +24,8 @@ La version 8 ajoute ``journal.remonte_le`` (SA-11) : horodatage de la remontée
 à la console, vide tant que la ligne n'a pas été copiée.
 La version 9 ajoute ``officine.cle_publique_publication_console`` (SA-14) :
 clé publique de publication des paquets, épinglée à l'activation.
+La version 10 ajoute la table ``acces_maintenance`` (SA-16) : empreinte du
+jeton uniquement, motif, ouverture, expiration et fermeture.
 """
 from __future__ import annotations
 
@@ -31,7 +33,7 @@ import sqlite3
 
 # Version courante du schéma. À incrémenter UNIQUEMENT en ajoutant une
 # migration numérotée ci-dessous — jamais en réécrivant l'historique.
-SCHEMA_VERSION = 9
+SCHEMA_VERSION = 10
 
 
 def lire_version(conn: sqlite3.Connection) -> int:
@@ -214,6 +216,28 @@ def _migration_8(conn: sqlite3.Connection) -> None:
         )
 
 
+def _migration_10(conn: sqlite3.Connection) -> None:
+    """Accès maintenance temporaire (SA-16) : table ``acces_maintenance``.
+
+    Le jeton en clair n'est jamais stocké : seule l'empreinte SHA-256 est
+    conservée. L'auteur (id + nom) est figé à l'ouverture.
+    """
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS acces_maintenance (
+            id              INTEGER PRIMARY KEY AUTOINCREMENT,
+            auteur_id       INTEGER NOT NULL,
+            auteur_nom      TEXT NOT NULL,
+            motif           TEXT NOT NULL,
+            ouvert_le       TEXT NOT NULL DEFAULT (datetime('now')),
+            expire_le       TEXT NOT NULL,
+            ferme_le        TEXT NOT NULL DEFAULT '',
+            empreinte_jeton TEXT NOT NULL
+        )
+        """
+    )
+
+
 def _migration_9(conn: sqlite3.Connection) -> None:
     """Clé publique de publication de la console (SA-14).
 
@@ -241,6 +265,7 @@ _MIGRATIONS = (
     _migration_7,
     _migration_8,
     _migration_9,
+    _migration_10,
 )
 
 

@@ -623,7 +623,13 @@ premier ticket ouvert et non bloqué, une branche et une PR par ticket, sans mer
   `derniere_mise_a_jour` — *vérif : tests compte-rendu succès/rollback,
   rejeu, envoi signé et écran de parc, console **64 passed**, racine
   **461 passed***
-- [ ] **SA-16 (issue #67)** Accès maintenance ouvert par le pharmacien
+- [x] **SA-16 (issue #67)** Accès maintenance ouvert par le pharmacien :
+  table `acces_maintenance` (schéma **v10**), `POST /api/maintenance/acces`
+  (motif ≥ 10 car., durée ≤ 120 min, `gerer_acces`), jeton
+  `Authorization: Maintenance …` (empreinte seule en base), routes
+  `/api/maintenance/sante|journal|sauvegarde`, refus des ventes et écritures
+  métier, journal `ouverture_acces_maintenance` / `fermeture_acces_maintenance`
+  — *vérif : `tests/test_maintenance_acces.py` (8), racine **485 passed***
 - [ ] **SA-17 (issue #68)** Maintenance côté console
 - [ ] **SA-18 (issue #69)** Consentement explicite du pharmacien
 - [ ] **SA-19 (issue #70)** Plusieurs officines, sans passe-droit

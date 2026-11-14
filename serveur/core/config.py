@@ -19,6 +19,14 @@ DOSSIER_SERVEUR = Path(__file__).resolve().parent.parent
 # Fichier de la base de données. Toujours côté serveur, jamais versionné (git).
 CHEMIN_BASE = Path(os.getenv("PHARMACIE_BASE", str(DOSSIER_SERVEUR / "data" / "pharmacie.db")))
 
+# Dossier des copies SQLite (scripts/sauvegarde.sh et accès maintenance).
+CHEMIN_SAUVEGARDES = Path(
+    os.getenv(
+        "PHARMACIE_SAUVEGARDES",
+        str(DOSSIER_SERVEUR / "data" / "sauvegardes"),
+    )
+)
+
 # Clé privée Ed25519 de l'officine (32 octets bruts, droits 0600). Sous
 # serveur/data/, ignoré par git ; créée au premier usage (SA-09).
 CHEMIN_CLE_OFFICINE = Path(

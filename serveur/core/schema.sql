@@ -130,6 +130,19 @@ CREATE TABLE IF NOT EXISTS file_remontee (
 CREATE INDEX IF NOT EXISTS file_remontee_a_envoyer
     ON file_remontee (envoye_le, prochaine_tentative);
 
+-- Accès maintenance temporaire (SA-16, schéma v10). Le jeton en clair n'est
+-- jamais stocké : empreinte SHA-256 seulement. L'auteur (id + nom) est figé.
+CREATE TABLE IF NOT EXISTS acces_maintenance (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    auteur_id       INTEGER NOT NULL,
+    auteur_nom      TEXT NOT NULL,
+    motif           TEXT NOT NULL,
+    ouvert_le       TEXT NOT NULL DEFAULT (datetime('now')),
+    expire_le       TEXT NOT NULL,
+    ferme_le        TEXT NOT NULL DEFAULT '',
+    empreinte_jeton TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS fournisseurs (
     id        INTEGER PRIMARY KEY AUTOINCREMENT,
     nom       TEXT NOT NULL UNIQUE,

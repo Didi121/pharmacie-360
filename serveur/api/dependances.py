@@ -8,10 +8,10 @@ from __future__ import annotations
 import sqlite3
 from collections.abc import Iterator
 
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
-from ..core import base_donnees, securite
+from ..core import acces_maintenance, base_donnees, securite
 
 # Extrait le jeton de l'en-tête « Authorization: Bearer … ».
 # auto_error=False : on rédige nous-mêmes le message quand le jeton est absent.
@@ -27,7 +27,12 @@ def obtenir_connexion() -> Iterator[sqlite3.Connection]:
         conn.close()
 
 
+def _entete_authorization(request: Request) -> str:
+    return request.headers.get("Authorization", "")
+
+
 def utilisateur_courant(
+    request: Request,
     identifiants: HTTPAuthorizationCredentials | None = Depends(securite_http),
     conn: sqlite3.Connection = Depends(obtenir_connexion),
 ) -> dict:
@@ -40,6 +45,12 @@ def utilisateur_courant(
     sont relus en base (un changement de rôle ou de modules est immédiat, et la
     session est révoquée si le compte n'existe plus ou est désactivé).
     """
+    entete = _entete_authorization(request)
+    if entete.lower().startswith("maintenance "):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Jeton de maintenance non utilisable sur cette route.",
+        )
     if identifiants is None:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED, detail="Connexion requise."
@@ -110,6 +121,26 @@ def exiger_module(module: str):
         )
 
     return _verifier
+
+
+def exiger_jeton_maintenance(
+    request: Request,
+    conn: sqlite3.Connection = Depends(obtenir_connexion),
+) -> dict:
+    """Accès réservé au schéma « Authorization: Maintenance … » (pas le JWT caissier)."""
+    entete = _entete_authorization(request)
+    if not entete.lower().startswith("maintenance "):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Jeton de maintenance requis.",
+        )
+    jeton = entete.split(" ", 1)[1].strip()
+    try:
+        return acces_maintenance.valider_jeton(conn, jeton)
+    except acces_maintenance.JetonMaintenanceInvalide as exc:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED, detail=str(exc)
+        ) from exc
 
 
 # Raccourcis utilisés par les routes.

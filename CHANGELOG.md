@@ -9,6 +9,21 @@
 
 ## À venir (non publié)
 
+### 0.20.11 — Accès maintenance local (2026-11-14)
+- **🔧 Ouverture par le pharmacien** : `POST /api/maintenance/acces` (motif
+  ≥ 10 caractères, durée ≤ 120 minutes, permission `gerer_acces`) renvoie le
+  jeton **une seule fois** ; la base ne garde que son empreinte SHA-256.
+- **🔑 Schéma « Maintenance »** : les routes `/api/maintenance/*` acceptent
+  `Authorization: Maintenance …` (pas le JWT caissier) : santé détaillée,
+  journal filtré par la liste blanche, déclenchement de sauvegarde.
+- **🚫 Périmètre fermé** : un jeton de maintenance ne peut pas vendre, écrire
+  le stock, gérer les comptes ni ouvrir les routes métier (403 sur
+  `POST /api/ventes`).
+- **📓 Journal** : `ouverture_acces_maintenance` et
+  `fermeture_acces_maintenance` (expiration ou fermeture manuelle), sans le
+  jeton en clair.
+- **🧪 Tests** : `tests/test_maintenance_acces.py` (8). Racine **485 passed**.
+
 ### 0.20.10 — Suspension et expiration effectives (2026-11-14)
 - **🔒 Ventes bloquées, rien d'autre** : une licence `suspendue` ou `expiree`
   (date Porto-Novo atteinte) refuse les **nouvelles ventes** avec un message
