@@ -16,9 +16,9 @@
   `POST /api/auth/operateurs/{id}/desactivation` (jeton requis).
 - Tests : `console/tests/test_operateurs.py` (+4), `tests/test_operateurs_console_sa21.py` (ROLES + jeton refusé sur la caisse).
 
-**Vérification** : racine **531 passed**, console **73 passed**.
+**Vérification** : racine **531 passed**, console **69 passed**.
 
-**Base de branche** : `cursor/sa-18-consentement-d63f` (SA-19 non publiée sur le remote au moment du départ).
+**Base de branche** : `cursor/sa-19-multi-officines-d63f`.
 
 ---
 
@@ -30,9 +30,9 @@
   ciblée, deux files locales distinctes.
 - Fichier : `tests/test_multi_officines.py` (6).
 
-**Vérification** : racine **531 passed**, console **73 passed**.
+**Vérification** : racine **531 passed**, console **69 passed**.
 
-**Suite** : SA-21 (#72) opérateurs console si besoin ; SA-20 déjà couvert ailleurs.
+**Suite** : SA-21 (#72) opérateurs console ; SA-20 déjà couvert ailleurs.
 
 ---
 

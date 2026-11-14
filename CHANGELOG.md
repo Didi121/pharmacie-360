@@ -17,7 +17,7 @@
   console refusé sur `GET /api/officine`.
 - **🧪 Tests** : `console/tests/test_operateurs.py` (+4 SA-21),
   `tests/test_operateurs_console_sa21.py` (2). Racine **531 passed**,
-  console **73 passed**.
+  console **69 passed**.
 
 ### 0.20.15 — Consentement explicite (2026-11-14)
 - **✅ Consentements** : table locale `consentements` (schéma officine **v12**),
