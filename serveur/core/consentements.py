@@ -9,16 +9,19 @@ import uuid
 from collections.abc import Callable
 from datetime import datetime, timedelta, timezone
 
+from partage.politique_audit import (
+    ACTIONS_CLIENTS,
+    ACTIONS_VENTES,
+    CATEGORIES,
+    categorie_pour_action,
+    details_contient_prix,
+)
 from . import config, file_remontee, officine
 from .base_donnees import transaction
 from .securite import journaliser_sans_commit
 
-CATEGORIES: tuple[str, ...] = ("ventes", "clients", "prix")
 DUREE_MIN_JOURS = 1
 DUREE_MAX_JOURS = 30
-
-ACTIONS_VENTES: tuple[str, ...] = ("vente", "annulation_vente")
-ACTIONS_CLIENTS: tuple[str, ...] = ("ajout_client", "suppression_client")
 
 _horloge: Callable[[], datetime] = lambda: datetime.now(timezone.utc)
 
@@ -50,25 +53,6 @@ def _formater_utc(instant: datetime) -> str:
     return instant.astimezone(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
 
 
-def details_contient_prix(details: str) -> bool:
-    """Vrai si le texte de journal porte un changement de prix."""
-    texte = (details or "").lower()
-    return "prix de vente" in texte or "prix d'achat" in texte
-
-
-def categorie_pour_action(action: str, details: str) -> str | None:
-    """Catégorie de consentement exigée, ou ``None`` si liste blanche / hors périmètre."""
-    if action in file_remontee.LISTE_BLANCHE_AUDIT:
-        return None
-    if action in ACTIONS_VENTES:
-        return "ventes"
-    if action in ACTIONS_CLIENTS:
-        return "clients"
-    if action == "modification_medicament" and details_contient_prix(details):
-        return "prix"
-    return None
-
-
 def _ligne_active(
     conn: sqlite3.Connection, categorie: str, *, maintenant: datetime
 ) -> sqlite3.Row | None:
@@ -84,12 +68,15 @@ def _ligne_active(
     ).fetchall()
     for ligne in lignes:
         try:
+            debut = datetime.strptime(
+                str(ligne["debut_le"]), "%Y-%m-%d %H:%M:%S"
+            ).replace(tzinfo=timezone.utc)
             fin = datetime.strptime(
                 str(ligne["fin_le"]), "%Y-%m-%d %H:%M:%S"
             ).replace(tzinfo=timezone.utc)
         except ValueError:
             continue
-        if maintenant < fin:
+        if debut <= maintenant < fin:
             return ligne
     return None
 

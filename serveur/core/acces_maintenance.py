@@ -72,6 +72,30 @@ def _acces_ouvert(ligne: sqlite3.Row, *, maintenant: datetime) -> bool:
     return maintenant < expire
 
 
+def _console_configuree(conn: sqlite3.Connection) -> bool:
+    """Vrai si l'officine doit informer la console de ses accès maintenance."""
+    from . import config, officine
+
+    identite = officine.lire_officine(conn)
+    if identite is None:
+        return False
+    return bool(config.CONSOLE_URL and identite.get("cle_publique_console"))
+
+
+def _annoncer_fermetures(conn: sqlite3.Connection, lignes: list[sqlite3.Row]) -> None:
+    from . import maintenance_console
+
+    for ligne in lignes:
+        maintenance_console.empiler_annonce(
+            conn,
+            evenement="fermeture",
+            acces_id=int(ligne["id"]),
+            motif=str(ligne["motif"]),
+            expire_le=str(ligne["expire_le"]),
+            empreinte_jeton=str(ligne["empreinte_jeton"]),
+        )
+
+
 def _fermer_sans_commit(
     conn: sqlite3.Connection,
     ligne: sqlite3.Row,
@@ -122,10 +146,19 @@ def ouvrir_acces(
         else ""
     )
 
+    if _console_configuree(conn):
+        from . import maintenance_console
+
+        try:
+            maintenance_console.verifier_secret_partage()
+        except maintenance_console.SecretPartageInvalide as exc:
+            raise ErreurAccesMaintenance(str(exc)) from exc
+
     jeton = secrets.token_urlsafe(LONGUEUR_JETON_OCTETS)
     empreinte = hashlib.sha256(jeton.encode("utf-8")).hexdigest()
     ouvert = _maintenant()
     expire = ouvert + timedelta(minutes=duree_minutes)
+    fermes: list[sqlite3.Row] = []
 
     with transaction(conn):
         # Un accès encore ouvert est fermé avant d'en ouvrir un autre.
@@ -134,6 +167,7 @@ def ouvrir_acces(
         ).fetchall()
         for ancien in ouverts:
             if _acces_ouvert(ancien, maintenant=ouvert):
+                fermes.append(ancien)
                 _fermer_sans_commit(
                     conn,
                     ancien,
@@ -173,6 +207,7 @@ def ouvrir_acces(
     assert ligne is not None
     from . import maintenance_console
 
+    _annoncer_fermetures(conn, fermes)
     maintenance_console.empiler_annonce(
         conn,
         evenement="ouverture",
@@ -263,6 +298,7 @@ def valider_jeton(conn: sqlite3.Connection, jeton: str) -> dict:
                     "Fermeture automatique : accès maintenance expiré."
                 ),
             )
+        _annoncer_fermetures(conn, [ligne])
         raise JetonMaintenanceInvalide("Jeton de maintenance invalide ou expiré.")
 
     return dict(ligne)

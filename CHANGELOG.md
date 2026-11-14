@@ -9,6 +9,15 @@
 
 ## À venir (non publié)
 
+### 0.20.17 — Revue Super admin (2026-11-14)
+- **🔧 Maintenance** : fermeture automatique (nouvel accès, expiration) annoncée
+  à la console ; `PHARMACIE_CONSOLE_WRAP` exigé (32 car., identique à
+  `CONSOLE_SECRET`) avant d'ouvrir l'accès.
+- **📋 Audit** : liste blanche et catégories dans `partage/politique_audit.py`.
+- **🧪 Tests** : journaux des deux côtés, export ventes refusé, expiration,
+  pharmacie « Sambo » sur le même chemin de licence. Racine **534 passed**,
+  console **73 passed**.
+
 ### 0.20.16 — Opérateurs console (2026-11-14)
 - **👤 Plusieurs opérateurs** : `POST /api/auth/operateurs` (jeton requis),
   `POST /api/auth/operateurs/{id}/desactivation` ; impossible de désactiver le

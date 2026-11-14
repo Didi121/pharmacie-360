@@ -304,6 +304,20 @@ def test_deux_bases_locales_ont_chacune_leur_file(tmp_path, monkeypatch):
         conn_b.close()
 
 
+def test_officine_nommee_sambo_suit_le_meme_chemin_licence(console_conn):
+    """Le nom « Sambo » ne change ni l'émission ni l'état de la licence."""
+    id_sambo = "cccccccc-cccc-4ccc-8ccc-cccccccccccc"
+    id_autre = "dddddddd-dddd-4ddd-8ddd-dddddddddddd"
+    _officine_signee(console_conn, id_public=id_sambo, nom="Pharmacie Sambo")
+    _officine_signee(console_conn, id_public=id_autre, nom="Pharmacie du Port")
+    sambo = console_parc.obtenir_officine(console_conn, id_sambo)
+    autre = console_parc.obtenir_officine(console_conn, id_autre)
+    etat_sambo = console_parc.etat_licence(console_conn, int(sambo["id"]))
+    etat_autre = console_parc.etat_licence(console_conn, int(autre["id"]))
+    assert etat_sambo == etat_autre
+    assert etat_sambo["statut"] == "active"
+
+
 def test_aucun_passe_droit_sambo_ni_uuid_dur_dans_licence():
     """Recherche automatique : pas de branchement sur Sambo ni UUID figé."""
     mots_interdits = ("sambo", "passe_droit", "passe-droit", "privilegie", "privilégi")

@@ -7,6 +7,17 @@
 
 ---
 
+## Séance du 2026-11-14 — Revue Super admin : sync maintenance et audit unique
+
+**Ce qui a été fait** : fermetures automatiques (nouvel accès, expiration)
+annoncées à la console ; secret `PHARMACIE_CONSOLE_WRAP` vérifié avant
+ouverture ; règles d'audit dans `partage/politique_audit.py` ; tests journaux,
+export, expiration et pharmacie « Sambo ».
+
+**Vérification** : racine **534 passed**, console **73 passed**.
+
+---
+
 ## Séance du 2026-11-14 — Super admin, ticket SA-21 : opérateurs console
 
 **Ce qui a été fait (SA-21, issue #72)** :
@@ -49,6 +60,15 @@
 **Vérification** : racine **523 passed**, console **69 passed**.
 
 **Suite** : SA-19 (#70) plusieurs officines.
+
+---
+
+## Séance du 2026-11-14 — Revue Super admin : sync maintenance et audit unique
+
+**Ce qui a été fait** : fermetures automatiques (nouvel accès, expiration)
+annoncées à la console ; secret `PHARMACIE_CONSOLE_WRAP` vérifié avant
+ouverture ; règles d'audit dans `partage/politique_audit.py` ; tests journaux,
+export, expiration et pharmacie « Sambo ».
 
 ---
 
