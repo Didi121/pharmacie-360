@@ -457,6 +457,11 @@ procédures détaillées dans `GUIDE-MAINTENANCE.md` §2, §6, §9 et §10.
 
 ## 14. Évolutions du plan (consignées au fil de l'eau)
 
+- **2026-11-14 — Évaluation d'architecture** : synthèse « solide pour une
+  officine locale, pas un SaaS national » avec plafonds connus (SQLite, taille
+  des modules `core/`, web monolithique). Voir
+  [`docs/EVALUATION-ARCHITECTURE.md`](docs/EVALUATION-ARCHITECTURE.md).
+
 - **2026-11-11 — Plan Super admin (aucun code).** Sambo utilisera Pharmacie 360
   dans son officine et le vendra. Décisions figées : serveur local par officine
   (hors ligne conservé), console séparée pour l'état technique et l'audit filtré,

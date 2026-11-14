@@ -14,6 +14,7 @@ assistant IA. Monnaie : **FCFA** par défaut (euro/dollar possibles).
 - `suivi-progression.md` — phases 0–6, évolutions E, et tickets Super admin (où on en est)
 - `CHANGELOG.md` — ce qui a été livré, version par version
 - `plan-pharmacie.md` — l'architecture, les choix techniques, la sécurité, les 6 phases
+- `docs/EVALUATION-ARCHITECTURE.md` — verdict de solidité et plafonds (on-prem vs cloud)
 - `plan-tests.md` — le plan de tests d'origine ; la suite réelle dépasse 350 tests
 - `agent.md` — les règles de conduite du modèle (à relire à chaque session)
 - `GUIDE-MAINTENANCE.md` · `DEPANNAGE.md` · `SECURITE.md` · `GLOSSAIRE.md` — l'exploitation
