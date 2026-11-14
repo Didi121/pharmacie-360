@@ -28,7 +28,7 @@
 
 ---
 
-## Séance du 2026-11-14 — Super admin, ticket SA-20 : suspension et expiration effective
+## Séance du 2026-11-14 — Super admin, ticket SA-20 : suspension et expiration effectives
 
 **Ce qui a été fait (SA-20, issue #71)** :
 - `serveur/core/licence.py` : règle de vente unique (`etat_vente`,
