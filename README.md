@@ -6,8 +6,11 @@ assistant IA. Monnaie : **FCFA** par défaut (euro/dollar possibles).
 
 **État (2026-11-14, Porto-Novo)** : phases 0–4 validées · **477** tests verts à la racine · **69** tests dans `console/` · schéma versionné (`PRAGMA user_version` = **9**) · chantiers métier A→R livrés · chantier **Super admin** : tickets **SA-01 à SA-20** codés (licence, console, remontée, paquets signés, mise à jour, suspension effective) — suite **SA-16 à SA-21** dans `suivi-progression.md`.
 
+> **Reprise du chantier Super admin :** lire `docs/super-admin/PASSATION.md` avant toute issue multi-officines (licence, console, remontée, mise à jour, maintenance).
+
 ## Documents de pilotage (à lire dans l'ordre)
 
+- `docs/super-admin/PASSATION.md` — chantier Super admin : décisions, prochain ticket, règles de PR
 - `suivi-progression.md` — phases 0–6, évolutions E, et tickets Super admin (où on en est)
 - `CHANGELOG.md` — ce qui a été livré, version par version
 - `plan-pharmacie.md` — l'architecture, les choix techniques, la sécurité, les 6 phases

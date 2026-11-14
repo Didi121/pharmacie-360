@@ -540,6 +540,24 @@ ticket, sans merge.
 
 ---
 
+## Séance du 2026-11-11 — Plan Super admin (documents seulement)
+
+**Demande** : préparer une couche Super admin pour que Sambo utilise l'application
+dans sa future officine et la commercialise. Plusieurs officines, suivies à
+distance, sans gros serveur de caisse. Aucun code applicatif dans cette séance.
+
+**Décisions de Sambo, non rediscutées** : serveur local par officine ; console
+séparée (technique + audit en lecture seule, pas les ventes / patients / prix
+sans accord du pharmacien) ; mises à jour à la fermeture, sauvegarde puis retour
+arrière ; maintenance seulement sur accès temporaire ouvert par le pharmacien ;
+licences par clé dès maintenant, facturation plus tard ; la pharmacie de Sambo
+est un client comme les autres.
+
+**Ce qui a été écrit** : `docs/super-admin/PASSATION.md`, `PLAN-SUPER-ADMIN.md`,
+`TICKETS.md`, renvois dans la doc projet. Issues #52–#72, épique #73.
+
+---
+
 ## Séance du 2026-11-11 — Terminal sombre, icônes, barre latérale
 
 **Demande** : l'interface terminal faisait basique à côté d'un TUI moderne

@@ -68,3 +68,22 @@
 - **Ollama** : un outil pour faire tourner un modèle **sur notre propre machine** : gratuit, et les données ne sortent pas de la pharmacie.
 - **Interface abstraite** : un contrat (`Assistant`) qui permet de changer de modèle sans toucher au reste du code.
 - **Liste blanche** : la liste de ce que l'on a le droit d'envoyer au modèle — rien d'autre.
+
+## Super admin (multi-officines)
+
+Les définitions du chantier décrit dans `docs/super-admin/`. Le code n'est pas encore écrit : ces mots servent à lire le plan sans ambiguïté.
+
+- **Officine** : une pharmacie cliente. Elle a son propre PC, son propre serveur et sa propre base SQLite. Elle continue de vendre sans Internet.
+- **Console** : le programme en ligne, séparé de la caisse, qui reçoit l'état des officines (version, santé, sauvegardes, erreurs, copie filtrée du journal). Elle ne tient pas les ventes.
+- **Super admin** : un opérateur de la console. Ce n'est pas un cinquième rôle de l'officine (les rôles restent pharmacien, assistant, vendeur, caissier). Il ne voit pas les ventes, les patients ni les prix détaillés sans l'accord du pharmacien.
+- **Licence** : le droit d'utiliser le logiciel pour une officine, matérialisé par une clé, une date d'expiration et un état (en attente, active, expirée, suspendue). La facturation n'en fait pas encore partie.
+- **Clé de licence** : le code que le pharmacien saisit une fois (`P360-XXXX-XXXX-XXXX`). Seule son empreinte est conservée, pas le code en clair.
+- **Remontée** : l'envoi, de l'officine vers la console, d'un état technique. Elle part quand le réseau est là et attend dans une file quand il n'y est pas.
+- **File de remontée** : la liste d'attente locale des remontées pas encore accusées par la console. Une vente n'attend jamais cette file.
+- **Idempotence** : renvoyer le même message deux fois ne crée qu'un seul effet. Chaque remontée a une clé unique pour cela.
+- **Accès maintenance** : une porte temporaire (deux heures au plus, par défaut) que le pharmacien ouvre pour le Super admin. Elle est écrite dans le journal de l'officine et se referme toute seule.
+- **Consentement** : l'autorisation explicite, datée et révocable, par laquelle le pharmacien laisse la console voir une catégorie (`ventes`, `clients` ou `prix`). Sans cette case, la catégorie ne part pas.
+- **Paquet de mise à jour** : l'archive du nouveau code, accompagnée d'une empreinte et d'une signature. L'officine vérifie la signature avant d'installer.
+- **Retour arrière** : si l'installation échoue, l'officine remet l'ancien code et la sauvegarde faite juste avant. Ce n'est pas une « migration à l'envers ».
+- **Liste blanche d'audit** : les actions du journal qu'on a le droit de copier vers la console sans consentement (connexions, comptes, sauvegardes, maintenance…). Le reste ne part pas.
+- **APDP** : l'autorité béninoise de protection des données personnelles. Rappel que les données de santé et de clients ne se copient pas « parce que c'est pratique ».
