@@ -732,12 +732,12 @@ Le pharmacien ouvre une porte temporaire. Le jeton n'est pas un jeton de caisse.
 
 ### Critères d'acceptation
 
-- [ ] Le jeton n'est pas dans la base ni dans le journal (recherche du texte).
-- [ ] À expiration, la même requête de santé maintenance passe de 200 à 401.
-- [ ] Le jeton ne peut pas `POST /api/ventes` (403 ou 401, jamais 201).
-- [ ] Motif trop court : 422, aucune ligne.
-- [ ] Trigger du journal intact.
-- [ ] `pytest` racine vert.
+- [x] Le jeton n'est pas dans la base ni dans le journal (recherche du texte).
+- [x] À expiration, la même requête de santé maintenance passe de 200 à 401.
+- [x] Le jeton ne peut pas `POST /api/ventes` (403 ou 401, jamais 201).
+- [x] Motif trop court : 422, aucune ligne.
+- [x] Trigger du journal intact.
+- [x] `pytest` racine vert.
 
 ### Tests à écrire d'abord
 
@@ -774,11 +774,11 @@ Quand le pharmacien ouvre l'accès, la console le sait. L'opérateur s'en sert j
 
 ### Critères d'acceptation
 
-- [ ] Sans ouverture du pharmacien, la console n'a aucun jeton et l'appel maintenance échoue.
-- [ ] Avec ouverture, la santé détaillée est lisible par l'opérateur, puis ne l'est plus après fermeture ou expiration.
-- [ ] `journal` de l'officine et `journal_console` ont chacun une ligne d'ouverture et une ligne de fermeture.
-- [ ] Aucun passe-droit si le nom de l'officine contient « Sambo ».
-- [ ] `pytest` racine vert.
+- [x] Sans ouverture du pharmacien, la console n'a aucun jeton et l'appel maintenance échoue.
+- [x] Avec ouverture, la santé détaillée est lisible par l'opérateur, puis ne l'est plus après fermeture ou expiration.
+- [x] `journal` de l'officine et `journal_console` ont chacun une ligne d'ouverture et une ligne de fermeture.
+- [x] Aucun passe-droit si le nom de l'officine contient « Sambo ».
+- [x] `pytest` racine vert.
 
 ### Tests à écrire d'abord
 
@@ -912,13 +912,13 @@ Une licence échue ou suspendue empêche les **nouvelles** ventes, pas la lectur
 
 ### Critères d'acceptation
 
-- [ ] URL vide + licence absente → vente 201 (comportement historique).
-- [ ] `en_attente` + URL vide ou console muette **avant** toute activation → vente 201.
-- [ ] `expire_le` hier → vente refusée, `GET /api/medicaments` encore 200, sauvegarde encore possible.
-- [ ] Suspension vue au prochain échange → vente refusée. L'autre officine vend toujours.
-- [ ] 15 jours sans contact après activation → vente refusée. 13 jours → vente acceptée.
-- [ ] Aucune ligne de `ventes` ou de `journal` en trop quand la vente est refusée (transaction non commencée, ou annulée).
-- [ ] `pytest` racine vert, y compris tous les tests de vente existants (ils n'ont pas d'URL console).
+- [x] URL vide + licence absente → vente 201 (comportement historique).
+- [x] `en_attente` + URL vide ou console muette **avant** toute activation → vente 201.
+- [x] `expire_le` hier → vente refusée, `GET /api/medicaments` encore 200, sauvegarde encore possible.
+- [x] Suspension vue au prochain échange → vente refusée. L'autre officine vend toujours.
+- [x] 15 jours sans contact après activation → vente refusée. 13 jours → vente acceptée.
+- [x] Aucune ligne de `ventes` ou de `journal` en trop quand la vente est refusée (transaction non commencée, ou annulée).
+- [x] `pytest` racine vert, y compris tous les tests de vente existants (ils n'ont pas d'URL console).
 
 ### Tests à écrire d'abord
 
